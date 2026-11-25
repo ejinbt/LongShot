@@ -10,12 +10,33 @@ class DerbySoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private loopNoiseBuffer: AudioBuffer | null = null;
   private muted = false;
 
   private gallopTimer: number | null = null;
   private gallopStep = 0;
   private gallopMuddy = false;
   private gallopIntensity = 0;
+
+  // Rain ambience state
+  private rainSource: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+  private rainDropTimer: number | null = null;
+  private isRainActive = false;
+
+  // Crowd murmur state (pre-race grandstand chatter)
+  private murmurSource: AudioBufferSourceNode | null = null;
+  private murmurGain: GainNode | null = null;
+  private murmurLfo: OscillatorNode | null = null;
+  private isMurmurActive = false;
+
+  // Live crowd cheer/roar state (racing excitement)
+  private cheerSource: AudioBufferSourceNode | null = null;
+  private cheerGain: GainNode | null = null;
+  private cheerFilter: BiquadFilterType | null = null;
+  private cheerFilterNode: BiquadFilterNode | null = null;
+  private isCheerActive = false;
+  private crowdType: 'quiet' | 'loud' = 'loud';
 
   constructor() {
     try {
@@ -28,6 +49,7 @@ class DerbySoundEngine {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.stopGallop();
+        this.stopAllAmbience();
         if (this.ctx && this.ctx.state === 'running') {
           this.ctx.suspend().catch(() => {});
         }
@@ -49,6 +71,7 @@ class DerbySoundEngine {
 
     if (this.muted) {
       this.stopGallop();
+      this.stopAllAmbience();
       if (this.masterGain && this.ctx) {
         this.masterGain.gain.setValueAtTime(0, this.ctx.currentTime);
       }
@@ -85,6 +108,7 @@ class DerbySoundEngine {
         this.masterGain.connect(comp);
         comp.connect(this.ctx.destination);
         this.noiseBuffer = this.createNoiseBuffer(this.ctx);
+        this.loopNoiseBuffer = this.createPinkNoiseBuffer(this.ctx, 3.2);
       }
 
       if (this.ctx.state === 'suspended') {
@@ -104,6 +128,37 @@ class DerbySoundEngine {
       data[i] = Math.random() * 2 - 1;
     }
     return buf;
+  }
+
+  /**
+   * Paul Kellet 1/f filter generating smooth, natural pink noise for rain and crowd beds.
+   */
+  private createPinkNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
+    const length = Math.floor(ctx.sampleRate * seconds);
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      const pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+      b6 = white * 0.115926;
+      data[i] = pink * 0.11; // scale to safe normalized bounds
+    }
+    return buf;
+  }
+
+  private getLoopNoiseBuffer(): AudioBuffer {
+    if (!this.loopNoiseBuffer && this.ctx) {
+      this.loopNoiseBuffer = this.createPinkNoiseBuffer(this.ctx, 3.2);
+    }
+    return this.loopNoiseBuffer || this.createNoiseBuffer(this.ctx || new AudioContext());
   }
 
   private playFilteredNoise(
@@ -322,6 +377,293 @@ class DerbySoundEngine {
       window.clearTimeout(this.gallopTimer);
       this.gallopTimer = null;
     }
+  }
+
+  /* ------------------------------------------------------------------------
+     2B. CROWD & WEATHER AMBIENCE ENGINE
+     ------------------------------------------------------------------------ */
+
+  /**
+   * Authentic ambient rain with continuous pink-filtered turf patter
+   * and organic micro-droplet clicks.
+   */
+  public startRain() {
+    if (this.muted || !this.unlock() || !this.ctx || !this.masterGain) return;
+    if (this.isRainActive) return;
+    this.isRainActive = true;
+
+    try {
+      const t = this.ctx.currentTime;
+      const buffer = this.getLoopNoiseBuffer();
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      // Warm turf rain filter
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2100, t);
+      filter.Q.value = 0.85;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      // Soft, pleasing rain bed: 0.048 volume
+      gain.gain.linearRampToValueAtTime(0.048, t + 0.35);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+
+      src.start(t);
+      this.rainSource = src;
+      this.rainGain = gain;
+
+      // Micro-droplet generator (random grass & rail droplet transients)
+      const scheduleDrop = () => {
+        if (!this.isRainActive || this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const dropFreq = 3400 + Math.random() * 2400;
+        const dropGain = 0.012 + Math.random() * 0.022;
+        this.playFilteredNoise(now, 0.016, 'bandpass', dropFreq, 2.8, dropGain);
+        const delay = 40 + Math.floor(Math.random() * 95);
+        this.rainDropTimer = window.setTimeout(scheduleDrop, delay);
+      };
+      scheduleDrop();
+    } catch {
+      this.isRainActive = false;
+    }
+  }
+
+  public stopRain() {
+    this.isRainActive = false;
+    if (this.rainDropTimer !== null) {
+      window.clearTimeout(this.rainDropTimer);
+      this.rainDropTimer = null;
+    }
+    if (this.rainGain && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.rainGain.gain.setValueAtTime(Math.max(0.0001, this.rainGain.gain.value), t);
+      this.rainGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      const src = this.rainSource;
+      window.setTimeout(() => {
+        try {
+          src?.stop();
+          src?.disconnect();
+        } catch {}
+      }, 280);
+    }
+    this.rainSource = null;
+    this.rainGain = null;
+  }
+
+  /**
+   * Pre-race grandstand murmur with human vocal formant resonances
+   * (480Hz & 1120Hz) modulated by slow conversation waves.
+   */
+  public startCrowdMurmur(crowdType: 'quiet' | 'loud' = 'loud') {
+    if (this.muted || !this.unlock() || !this.ctx || !this.masterGain) return;
+    if (this.isMurmurActive) return;
+    this.isMurmurActive = true;
+    this.crowdType = crowdType;
+
+    try {
+      const t = this.ctx.currentTime;
+      const buffer = this.getLoopNoiseBuffer();
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      // Dual vocal formants
+      const f1 = this.ctx.createBiquadFilter();
+      f1.type = 'bandpass';
+      f1.frequency.setValueAtTime(480, t);
+      f1.Q.value = 2.4;
+
+      const f2 = this.ctx.createBiquadFilter();
+      f2.type = 'bandpass';
+      f2.frequency.setValueAtTime(1120, t);
+      f2.Q.value = 2.0;
+
+      // Subtle LFO wave
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      lfo.frequency.setValueAtTime(0.42, t);
+      lfoGain.gain.setValueAtTime(0.008, t);
+      lfo.connect(lfoGain.gain);
+
+      const targetVol = crowdType === 'loud' ? 0.046 : 0.026;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(targetVol, t + 0.35);
+
+      src.connect(f1);
+      src.connect(f2);
+      f1.connect(gain);
+      f2.connect(gain);
+      gain.connect(this.masterGain);
+
+      src.start(t);
+      lfo.start(t);
+
+      this.murmurSource = src;
+      this.murmurGain = gain;
+      this.murmurLfo = lfo;
+    } catch {
+      this.isMurmurActive = false;
+    }
+  }
+
+  public stopCrowdMurmur() {
+    this.isMurmurActive = false;
+    if (this.murmurLfo) {
+      try {
+        this.murmurLfo.stop();
+        this.murmurLfo.disconnect();
+      } catch {}
+      this.murmurLfo = null;
+    }
+    if (this.murmurGain && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.murmurGain.gain.setValueAtTime(Math.max(0.0001, this.murmurGain.gain.value), t);
+      this.murmurGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      const src = this.murmurSource;
+      window.setTimeout(() => {
+        try {
+          src?.stop();
+          src?.disconnect();
+        } catch {}
+      }, 220);
+    }
+    this.murmurSource = null;
+    this.murmurGain = null;
+  }
+
+  /**
+   * Live race crowd cheering and roar that builds dynamically as the pack
+   * reaches the final stretch and crosses the wire.
+   */
+  public startRaceCrowd(crowdType: 'quiet' | 'loud' = 'loud') {
+    this.stopCrowdMurmur();
+    if (this.muted || !this.unlock() || !this.ctx || !this.masterGain) return;
+    if (this.isCheerActive) return;
+    this.isCheerActive = true;
+    this.crowdType = crowdType;
+
+    try {
+      const t = this.ctx.currentTime;
+      const buffer = this.getLoopNoiseBuffer();
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      // Resonant roar filter
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(560, t);
+      filter.Q.value = 1.8;
+
+      const gain = this.ctx.createGain();
+      const initialVol = crowdType === 'loud' ? 0.075 : 0.045;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(initialVol, t + 0.25);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+
+      src.start(t);
+
+      this.cheerSource = src;
+      this.cheerGain = gain;
+      this.cheerFilterNode = filter;
+    } catch {
+      this.isCheerActive = false;
+    }
+  }
+
+  /**
+   * Dynamically swells crowd roar and opens frequency spectrum towards the finish line.
+   */
+  public setCrowdCheerIntensity(progressZeroToOne: number) {
+    if (!this.isCheerActive || !this.cheerGain || !this.cheerFilterNode || !this.ctx) return;
+    const p = Math.max(0, Math.min(1, progressZeroToOne));
+    const t = this.ctx.currentTime;
+
+    const maxVol = this.crowdType === 'loud' ? 0.26 : 0.17;
+    const baseVol = this.crowdType === 'loud' ? 0.075 : 0.045;
+    const targetVol = baseVol + Math.pow(p, 1.8) * (maxVol - baseVol);
+
+    const targetFreq = 560 + Math.pow(p, 1.5) * 880; // 560Hz -> 1440Hz
+
+    this.cheerGain.gain.setValueAtTime(this.cheerGain.gain.value, t);
+    this.cheerGain.gain.linearRampToValueAtTime(targetVol, t + 0.15);
+
+    this.cheerFilterNode.frequency.setValueAtTime(this.cheerFilterNode.frequency.value, t);
+    this.cheerFilterNode.frequency.linearRampToValueAtTime(targetFreq, t + 0.15);
+  }
+
+  /**
+   * Smoothly settles crowd roar after the photo-finish flash.
+   */
+  public settleRaceCrowd() {
+    if (!this.isCheerActive || !this.cheerGain || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.cheerGain.gain.setValueAtTime(Math.max(0.0001, this.cheerGain.gain.value), t);
+    this.cheerGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    const src = this.cheerSource;
+    window.setTimeout(() => {
+      try {
+        src?.stop();
+        src?.disconnect();
+      } catch {}
+    }, 1250);
+    this.isCheerActive = false;
+    this.cheerSource = null;
+    this.cheerGain = null;
+    this.cheerFilterNode = null;
+  }
+
+  public stopRaceCrowd() {
+    this.isCheerActive = false;
+    if (this.cheerGain && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.cheerGain.gain.setValueAtTime(Math.max(0.0001, this.cheerGain.gain.value), t);
+      this.cheerGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      const src = this.cheerSource;
+      window.setTimeout(() => {
+        try {
+          src?.stop();
+          src?.disconnect();
+        } catch {}
+      }, 220);
+    }
+    this.cheerSource = null;
+    this.cheerGain = null;
+    this.cheerFilterNode = null;
+  }
+
+  /**
+   * Starts on-track weather and crowd murmur for pre-race countdown.
+   */
+  public startTrackAmbience(isMuddy: boolean, crowdType: 'quiet' | 'loud' = 'loud') {
+    if (isMuddy) {
+      this.startRain();
+    } else {
+      this.stopRain();
+    }
+    this.startCrowdMurmur(crowdType);
+  }
+
+  /**
+   * Stops all continuous ambient tracks (weather, murmur, roar).
+   */
+  public stopAllAmbience() {
+    this.stopRain();
+    this.stopCrowdMurmur();
+    this.stopRaceCrowd();
   }
 
   /** Muffled low skid/thud when a horse stumbles */

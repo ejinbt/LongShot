@@ -238,6 +238,9 @@ class DerbyApp {
     this.stopActiveRace();
     this.stopIdleLoop();
     this.stopCountdownLoop();
+    if (screenId !== 'race') {
+      sound.stopAllAmbience();
+    }
 
     if (screenId === 'paddock') {
       this.renderSpotlightHero(true);
@@ -278,6 +281,7 @@ class DerbyApp {
 
     document.getElementById('btn-skip-to-finish')?.addEventListener('click', () => {
       sound.stopGallop();
+      sound.stopAllAmbience();
       sound.playPhotoShutter();
       this.showScreen('results');
     });
@@ -613,6 +617,12 @@ class DerbyApp {
     this.trackRenderer.setTipHorse(horse.id);
     this.startIdleLoop();
 
+    // Start track weather and crowd murmur ambience
+    sound.startTrackAmbience(
+      this.todayData.conditions.track === 'muddy',
+      this.todayData.conditions.crowd
+    );
+
     // Start live ticking 12:00 countdown right on the track
     this.startCountdownLoop();
   }
@@ -712,10 +722,14 @@ class DerbyApp {
     if (hudPhase) hudPhase.textContent = 'GATES OPEN · FURLONG 1';
     if (commentary) commentary.textContent = "The gates burst open and they're off!";
 
-    // Gate-break micro-shake + bugle call + hoofbeat cadence!
+    // Gate-break micro-shake + bugle call + hoofbeat cadence + live crowd cheer!
     if (theater) this.retriggerClass(theater, 'anim-shake');
     sound.playGateOpenAndBugle();
+    sound.startRaceCrowd(this.todayData.conditions.crowd);
     sound.startGallop(this.todayData.conditions.track === 'muddy');
+    if (this.todayData.conditions.track === 'muddy') {
+      sound.startRain();
+    }
 
     let frameIdx = 0;
     let flashFired = false;
@@ -751,6 +765,7 @@ class DerbyApp {
       if (anyFinished && !flashFired) {
         flashFired = true;
         sound.stopGallop();
+        sound.settleRaceCrowd();
         sound.playPhotoShutter();
         if (photoFlash) this.retriggerClass(photoFlash, 'fire');
       }
@@ -774,6 +789,7 @@ class DerbyApp {
       if (frameIdx % 6 === 0) {
         const progressPct = Math.min(100, Math.floor((frameIdx / frames.length) * 100));
         sound.setGallopIntensity(progressPct / 100);
+        sound.setCrowdCheerIntensity(progressPct / 100);
         const furlong = Math.min(6, Math.max(1, Math.floor((progressPct / 100) * 6) + 1));
         if (hudPhase) hudPhase.textContent = `FURLONG ${furlong} OF 6 · ${progressPct}%`;
 
@@ -805,6 +821,7 @@ class DerbyApp {
   private stopActiveRace() {
     this.isRacing = false;
     sound.stopGallop();
+    sound.stopRaceCrowd();
     if (this.raceTimer) {
       window.clearInterval(this.raceTimer);
       this.raceTimer = null;
