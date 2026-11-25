@@ -7,28 +7,22 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <!-- Feed Preview Card (Section 06 of Plan) -->
     <div class="splash-card">
       <div class="brand">
-        <span class="badge">RACE DAY 01</span>
+        <span class="badge" id="splash-day">RACE DAY 01</span>
         <h1>DAILY DERBY</h1>
       </div>
-      <p class="subtitle">Muddy Mile Track / Tips close at 00:00 UTC</p>
-      
-      <div class="gate-preview">
-        <div class="gate-horse"><span class="lane">1</span> Thunderhoof</div>
-        <div class="gate-horse"><span class="lane">2</span> Mudlark</div>
-        <div class="gate-horse"><span class="lane">3</span> Biscuit</div>
-        <div class="gate-horse"><span class="lane">4</span> Lady Zoom</div>
-        <div class="gate-horse"><span class="lane">5</span> Old Rusty</div>
-        <div class="gate-horse"><span class="lane">6</span> Comet Kid</div>
+      <p class="subtitle" id="splash-conditions">Muddy Mile Track · Tips close at 00:00 UTC</p>
+
+      <div class="splash-track-wrap">
+        <canvas id="splashCanvas" width="416" height="192"></canvas>
       </div>
 
       <button id="btn-open-game" class="btn-play">
-        ENTER TODAY'S DERBY
+        OPEN RACE CARD
       </button>
 
-      <div class="hint">Read the track. Back the underdog. No stakes.</div>
+      <div class="hint">Read the track. Back the underdog. Free points only.</div>
     </div>
 
     <script type="module" src="./splash.ts"></script>

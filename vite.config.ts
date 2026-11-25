@@ -6,8 +6,8 @@ export default defineConfig({
   publicDir: '../../public',
   resolve: {
     alias: {
-      '@shared': path.resolve(__dirname, './src/shared'),
-      '@mock': path.resolve(__dirname, './mock'),
+      '@shared': path.resolve(import.meta.dirname, './src/shared'),
+      '@mock': path.resolve(import.meta.dirname, './mock'),
     },
   },
   build: {
@@ -15,8 +15,8 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        splash: path.resolve(__dirname, 'src/client/splash.html'),
-        game: path.resolve(__dirname, 'src/client/game.html'),
+        splash: path.resolve(import.meta.dirname, 'src/client/splash.html'),
+        game: path.resolve(import.meta.dirname, 'src/client/game.html'),
       },
     },
   },
