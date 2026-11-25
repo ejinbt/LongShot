@@ -30,7 +30,9 @@ class DerbyApp {
   private actionKind: 'carrot' | 'bell' | null = null;
   private bellTargetId: number | null = null;
   private lockedTip: Tip | null = null;
-  private userBasePoints = 290;
+  private userBasePoints = 0;
+  private userHandle = 'Tipster';
+  private standingsTab: 'players' | 'horses' = 'players';
 
   private trackRenderer!: RaceTrackRenderer;
   private canvasCtx!: CanvasRenderingContext2D;
@@ -150,6 +152,7 @@ class DerbyApp {
     setIcon('icon-photo-cam', ICONS.camera);
     setIcon('icon-download-photo', ICONS.download);
     setIcon('icon-download-ticket', ICONS.download);
+    setIcon('icon-masthead-trophy', ICONS.trophy);
   }
 
   /* ------------------------------------------------------------------------
@@ -301,6 +304,35 @@ class DerbyApp {
       const crowdText = crowd === 'loud' ? 'Loud crowd packing the stands.' : 'Quiet crowd in the stands.';
       introLead.textContent = `${trackLabel} ${dist} today. ${crowdText}`;
     }
+
+    // Dynamic Reddit handle & season points (replaces hardcoded placeholder)
+    let resolvedHandle = 'Tipster';
+    if (this.leaderboardData?.me) {
+      this.userBasePoints = this.leaderboardData.me.points;
+      const matched = this.leaderboardData.season[this.leaderboardData.me.rank - 1];
+      if (matched?.user) resolvedHandle = `u/${matched.user}`;
+    } else {
+      this.userBasePoints = 0;
+    }
+
+    this.userHandle = resolvedHandle;
+    const userEl = document.getElementById('masthead-user');
+    const scoreEl = document.getElementById('masthead-score');
+    if (userEl) userEl.textContent = this.userHandle;
+    if (scoreEl) scoreEl.textContent = `${this.userBasePoints} pts`;
+
+    // Prefer live Reddit Devvit username when running inside Reddit host
+    void import('@devvit/web/client')
+      .then((mod) => {
+        const ctx = (mod as { context?: { username?: string } }).context;
+        if (ctx?.username && typeof ctx.username === 'string') {
+          this.userHandle = `u/${ctx.username}`;
+          if (userEl) userEl.textContent = this.userHandle;
+        }
+      })
+      .catch(() => {
+        // Running outside Reddit Devvit host
+      });
   }
 
   /* ------------------------------------------------------------------------
@@ -1291,11 +1323,13 @@ class DerbyApp {
     const noteScrim = document.getElementById('steward-note-scrim');
     const photoScrim = document.getElementById('photo-lightbox-scrim');
     const ticketScrim = document.getElementById('ticket-slip-scrim');
+    const standingsScrim = document.getElementById('standings-scrim');
 
     const closeAll = () => {
       noteScrim?.classList.add('hidden');
       photoScrim?.classList.add('hidden');
       ticketScrim?.classList.add('hidden');
+      standingsScrim?.classList.add('hidden');
     };
 
     document.getElementById('btn-close-note')?.addEventListener('click', () => {
@@ -1310,14 +1344,36 @@ class DerbyApp {
       sound.playSwitchClick();
       closeAll();
     });
+    document.getElementById('btn-close-standings')?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      closeAll();
+    });
 
-    [noteScrim, photoScrim, ticketScrim].forEach((scrim) => {
+    [noteScrim, photoScrim, ticketScrim, standingsScrim].forEach((scrim) => {
       scrim?.addEventListener('click', (e) => {
         if (e.target === scrim) {
           sound.playSwitchClick();
           closeAll();
         }
       });
+    });
+
+    // Season Standings modal trigger & tabs
+    document.getElementById('btn-open-standings')?.addEventListener('click', () => {
+      if (!this.todayData) return;
+      this.openStandingsModal();
+    });
+    document.getElementById('tab-standings-players')?.addEventListener('click', () => {
+      if (this.standingsTab === 'players') return;
+      sound.playSwitchClick();
+      this.standingsTab = 'players';
+      this.renderStandingsList();
+    });
+    document.getElementById('tab-standings-horses')?.addEventListener('click', () => {
+      if (this.standingsTab === 'horses') return;
+      sound.playSwitchClick();
+      this.standingsTab = 'horses';
+      this.renderStandingsList();
     });
 
     document.addEventListener('keydown', (e) => {
@@ -1732,6 +1788,92 @@ class DerbyApp {
     link.href = exp.toDataURL('image/png');
     link.click();
     this.showToast('Official pari-mutuel ticket saved');
+  }
+
+  private openStandingsModal() {
+    const scrim = document.getElementById('standings-scrim');
+    if (!scrim) return;
+    sound.playCardFlip();
+    this.renderStandingsList();
+    scrim.classList.remove('hidden');
+  }
+
+  private renderStandingsList() {
+    const listEl = document.getElementById('standings-list');
+    const tabPlayers = document.getElementById('tab-standings-players');
+    const tabHorses = document.getElementById('tab-standings-horses');
+    const meBar = document.getElementById('standings-me-bar');
+    const meRank = document.getElementById('standings-me-rank');
+    const mePts = document.getElementById('standings-me-pts');
+    if (!listEl) return;
+
+    const isPlayers = this.standingsTab === 'players';
+    tabPlayers?.classList.toggle('active', isPlayers);
+    tabPlayers?.setAttribute('aria-selected', String(isPlayers));
+    tabHorses?.classList.toggle('active', !isPlayers);
+    tabHorses?.setAttribute('aria-selected', String(!isPlayers));
+
+    listEl.innerHTML = '';
+
+    if (isPlayers) {
+      const season = this.leaderboardData?.season ?? [];
+      if (season.length === 0) {
+        listEl.innerHTML =
+          '<div class="standings-empty">Season standings will appear once the first daily race finishes.</div>';
+      } else {
+        const cleanMe = this.userHandle.replace(/^u\//, '');
+        season.slice(0, 6).forEach((entry, idx) => {
+          const isMe = entry.user === cleanMe || this.leaderboardData?.me?.rank === idx + 1;
+          const row = document.createElement('div');
+          row.className = `standings-row ${isMe ? 'is-me' : ''}`;
+          row.innerHTML = `
+            <div class="standings-row-left">
+              <span class="standings-rank">#${idx + 1}</span>
+              <span class="standings-name">u/${entry.user}</span>
+            </div>
+            <div class="standings-row-right">
+              <span class="standings-sub">${entry.winners}W</span>
+              <span class="standings-pts">${entry.points} pts</span>
+            </div>
+          `;
+          listEl.appendChild(row);
+        });
+      }
+
+      if (meBar && this.leaderboardData?.me) {
+        meBar.classList.remove('hidden');
+        if (meRank) meRank.textContent = `YOUR RANK: #${this.leaderboardData.me.rank}`;
+        if (mePts) mePts.textContent = `${this.leaderboardData.me.points} PTS`;
+      } else {
+        meBar?.classList.add('hidden');
+      }
+    } else {
+      meBar?.classList.add('hidden');
+      const horses = this.leaderboardData?.horses ?? [];
+      if (horses.length === 0) {
+        listEl.innerHTML =
+          '<div class="standings-empty">Runner win records will appear after today\'s race concludes.</div>';
+      } else {
+        horses.slice(0, 6).forEach((entry, idx) => {
+          const horse = this.todayData.horses.find((h) => h.id === entry.horseId);
+          const pal = HORSE_PALETTES[entry.horseId] || HORSE_PALETTES[1];
+          const row = document.createElement('div');
+          row.className = `standings-row ${idx === 0 ? 'is-me' : ''}`;
+          row.innerHTML = `
+            <div class="standings-row-left">
+              <span class="standings-rank">#${idx + 1}</span>
+              <span class="podium-silk-bar" style="background:${pal.silk}"></span>
+              <span class="standings-name">#${entry.horseId} ${horse?.name ?? pal.name}</span>
+            </div>
+            <div class="standings-row-right">
+              <span class="standings-sub">${entry.top3} top-3</span>
+              <span class="standings-pts">${entry.wins}W</span>
+            </div>
+          `;
+          listEl.appendChild(row);
+        });
+      }
+    }
   }
 
   /* ------------------------------------------------------------------------

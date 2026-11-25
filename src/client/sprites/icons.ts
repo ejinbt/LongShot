@@ -135,4 +135,13 @@ export const ICONS = {
     <rect x="7" y="10" width="2" height="1" fill="currentColor"/>
     <rect x="2" y="12" width="12" height="2" fill="currentColor"/>
   </svg>`,
+
+  trophy: `<svg viewBox="0 0 16 16" width="13" height="13" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="4" y="2" width="8" height="6" fill="#D9A638"/>
+    <rect x="2" y="3" width="2" height="3" fill="#B08227"/>
+    <rect x="12" y="3" width="2" height="3" fill="#B08227"/>
+    <rect x="6" y="8" width="4" height="3" fill="#B08227"/>
+    <rect x="4" y="11" width="8" height="2" fill="#8C651B"/>
+    <rect x="3" y="13" width="10" height="1" fill="#1E1B16"/>
+  </svg>`,
 };

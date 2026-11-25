@@ -1,9 +1,12 @@
 import './style.css';
 import { fetchToday } from './api.js';
 import { renderSplashGateScene } from './sprites/track.js';
-import { getSignatureRibbonCss } from './sprites/patterns.js';
+import { getSignatureRibbonCss, getBackgroundPatternCss } from './sprites/patterns.js';
 
 async function initSplash() {
+  const bg = document.getElementById('splash-bg-pattern');
+  if (bg) bg.style.backgroundImage = getBackgroundPatternCss();
+
   const ribbon = document.getElementById('splash-ribbon');
   if (ribbon) ribbon.style.backgroundImage = getSignatureRibbonCss();
 
@@ -11,8 +14,24 @@ async function initSplash() {
     const today = await fetchToday();
     const dayEl = document.getElementById('splash-day');
     const condEl = document.getElementById('splash-conditions');
+    const timerEl = document.getElementById('splash-timer');
 
-    if (dayEl) dayEl.textContent = `RACE DAY ${String(today.day).padStart(2, '0')}`;
+    if (dayEl) dayEl.textContent = `DAY ${String(today.day).padStart(2, '0')}`;
+    if (timerEl) {
+      if (today.status === 'finished') {
+        timerEl.textContent = 'OFFICIAL';
+      } else if (today.closesAt) {
+        const diffSec = Math.max(0, Math.floor((new Date(today.closesAt).getTime() - Date.now()) / 1000));
+        if (Number.isFinite(diffSec) && diffSec > 0) {
+          const hrs = Math.floor(diffSec / 3600);
+          const mins = Math.floor((diffSec % 3600) / 60);
+          timerEl.textContent = hrs > 0 ? `POST IN ${hrs}H ${mins}M` : `POST IN ${mins}M`;
+        } else {
+          timerEl.textContent = 'POST TIME';
+        }
+      }
+    }
+
     if (condEl) {
       const trackLabel = today.conditions.track === 'muddy' ? 'Muddy' : 'Dry';
       const crowdSentence =
@@ -42,7 +61,18 @@ async function initSplash() {
   }
 
   const btn = document.getElementById('btn-open-game');
-  btn?.addEventListener('click', () => {
+  btn?.addEventListener('click', async (event) => {
+    try {
+      const mod = (await import('@devvit/web/client')) as {
+        requestExpandedMode?: (ev: MouseEvent, entry: string) => void | Promise<void>;
+      };
+      if (typeof mod.requestExpandedMode === 'function') {
+        await mod.requestExpandedMode(event, 'game');
+        return;
+      }
+    } catch {
+      // Local browser fallback outside Reddit Devvit host
+    }
     window.location.href = './game.html';
   });
 }

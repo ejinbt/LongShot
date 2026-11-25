@@ -5,14 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Daily Derby</title>
     <link rel="stylesheet" href="./style.css" />
+    <script>
+      (function () {
+        try {
+          if (window.localStorage.getItem('daily_derby_theme_v1') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="splash-body">
-    <main class="splash-card">
-      <div class="signature-ribbon" id="splash-ribbon" aria-hidden="true"></div>
+    <div class="bg-pattern-layer" id="splash-bg-pattern" aria-hidden="true"></div>
+    <main class="racecard splash-card">
+      <div class="card-silk-strip" id="splash-ribbon" aria-hidden="true"></div>
       <div class="splash-inner">
         <header class="splash-head">
           <div class="splash-title-group">
-            <span class="eyebrow" id="splash-day">RACE DAY 01</span>
+            <span class="day-stamp" id="splash-day">DAY 01</span>
             <h1 class="splash-logo">Daily Derby</h1>
           </div>
           <span class="splash-meta" id="splash-timer">00:00 UTC</span>
@@ -21,10 +31,10 @@
         <p class="splash-conditions" id="splash-conditions">Muddy mile today. Quiet crowd in the stands.</p>
 
         <div class="splash-track-wrap">
-          <canvas id="splashCanvas" width="220" height="196" aria-label="Six pixel horses lined up at the starting gate"></canvas>
+          <canvas id="splashCanvas" width="240" height="162" aria-label="Six pixel horses lined up at the starting gate"></canvas>
         </div>
 
-        <button id="btn-open-game" class="btn-primary btn-full" type="button">
+        <button id="btn-open-game" class="btn-crimson btn-full btn-sheen" type="button">
           Open Race Card
         </button>
 

@@ -66,10 +66,17 @@
           </button>
         </div>
         <div class="header-actions">
-          <div class="club-user stamp-pop">
-            <span class="user-handle" id="masthead-user">u/Trickstreet955</span>
-            <span class="user-pts" id="masthead-score">290 pts</span>
-          </div>
+          <button
+            id="btn-open-standings"
+            class="club-user club-user-btn stamp-pop"
+            type="button"
+            title="View Season Standings and Top Horses"
+            aria-label="Open Season Standings"
+          >
+            <span class="icon-slot" id="icon-masthead-trophy" aria-hidden="true"></span>
+            <span class="user-handle" id="masthead-user">Tipster</span>
+            <span class="user-pts" id="masthead-score">0 pts</span>
+          </button>
           <button
             id="btn-sound-toggle"
             class="theme-btn sound-btn stamp-pop"
@@ -513,6 +520,39 @@
                 <span>Save Ticket</span>
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================
+           SEASON STANDINGS & TOP HORSES MODAL
+           ============================================== -->
+      <div class="overlay-scrim hidden" id="standings-scrim" role="dialog" aria-modal="true" aria-labelledby="standings-modal-title">
+        <div class="standings-modal-card">
+          <div class="standings-head">
+            <div>
+              <span class="brass-eyebrow">DAILY DERBY TURF CLUB</span>
+              <h3 class="standings-title" id="standings-modal-title">Season Standings</h3>
+            </div>
+            <button id="btn-close-standings" class="modal-close-btn" type="button" aria-label="Close standings">✕</button>
+          </div>
+
+          <div class="standings-tabs" role="tablist">
+            <button id="tab-standings-players" class="standings-tab active" type="button" role="tab" aria-selected="true">
+              Top Tipsters
+            </button>
+            <button id="tab-standings-horses" class="standings-tab" type="button" role="tab" aria-selected="false">
+              Top Runners
+            </button>
+          </div>
+
+          <div class="standings-list" id="standings-list">
+            <!-- Populated with season tipsters or top runners -->
+          </div>
+
+          <div class="standings-me-bar hidden" id="standings-me-bar">
+            <span id="standings-me-rank">YOUR RANK: #2</span>
+            <strong id="standings-me-pts">290 PTS</strong>
           </div>
         </div>
       </div>
