@@ -11,9 +11,11 @@ async function initSplash() {
     if (dayEl) dayEl.textContent = `RACE DAY ${String(today.day).padStart(2, '0')}`;
     if (condEl) {
       const trackLabel = today.conditions.track === 'muddy' ? 'Muddy' : 'Dry';
-      const distLabel = today.conditions.dist.charAt(0).toUpperCase() + today.conditions.dist.slice(1);
-      const crowdLabel = today.conditions.crowd === 'loud' ? 'Loud crowd' : 'Quiet crowd';
-      condEl.textContent = `${trackLabel} ${distLabel} · ${crowdLabel} · Closes 00:00 UTC`;
+      const crowdSentence =
+        today.conditions.crowd === 'loud'
+          ? 'Loud crowd in the stands.'
+          : 'Quiet crowd in the stands.';
+      condEl.textContent = `${trackLabel} ${today.conditions.dist} today. ${crowdSentence}`;
     }
 
     const canvas = document.getElementById('splashCanvas') as HTMLCanvasElement | null;
