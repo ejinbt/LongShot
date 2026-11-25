@@ -1,0 +1,23 @@
+{
+  "day": 1,
+  "engineVersion": "0.1.0",
+  "seed": 20261201,
+  "order": [2, 4, 3, 5, 1, 6],
+  "margin": "by a neck",
+  "events": [
+    { "t": 20, "text": "And they're off! Thunderhoof surges ahead early." },
+    { "t": 110, "text": "Thunderhoof feels the mud pulling on his hooves!" },
+    { "t": 180, "text": "Mudlark finds his stride in the muck, moving up on the outside!" },
+    { "t": 235, "text": "Comet Kid stumbles! Biscuit pushes into third!" },
+    { "t": 275, "text": "Mudlark takes the lead at the post by a neck over Lady Zoom!", "highlight": true }
+  ],
+  "frames": [
+    [0, 0, 0, 0, 0, 0],
+    [5, 3, 4, 4, 3, 4],
+    [12, 7, 8, 9, 6, 8],
+    [500, 480, 470, 485, 450, 460],
+    [1000, 1000, 985, 995, 960, 940]
+  ],
+  "myPoints": 78,
+  "myPlace": 1
+}

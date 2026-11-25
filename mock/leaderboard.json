@@ -1,0 +1,21 @@
+{
+  "season": [
+    { "user": "DerbyKing99", "points": 340, "winners": 4 },
+    { "user": "Trickstreet955", "points": 290, "winners": 3 },
+    { "user": "TurfWhisperer", "points": 265, "winners": 3 },
+    { "user": "MudLover", "points": 210, "winners": 2 },
+    { "user": "PixelJockey", "points": 185, "winners": 2 }
+  ],
+  "me": {
+    "rank": 2,
+    "points": 290
+  },
+  "horses": [
+    { "horseId": 2, "wins": 3, "top3": 5 },
+    { "horseId": 4, "wins": 2, "top3": 4 },
+    { "horseId": 1, "wins": 2, "top3": 3 },
+    { "horseId": 3, "wins": 1, "top3": 3 },
+    { "horseId": 5, "wins": 1, "top3": 2 },
+    { "horseId": 6, "wins": 0, "top3": 2 }
+  ]
+}

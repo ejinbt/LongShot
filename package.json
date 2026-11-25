@@ -1,0 +1,20 @@
+{
+  "name": "daily-derby",
+  "version": "0.1.0",
+  "description": "Daily Derby - A daily pixel-art horse race prediction game on Reddit",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev:ui": "vite webroot",
+    "build:ui": "vite build webroot --outDir ../dist/webroot",
+    "build:devvit": "tsc -p tsconfig.json",
+    "build": "npm run build:ui && npm run build:devvit",
+    "upload": "devvit upload"
+  },
+  "dependencies": {
+    "@devvit/public-api": "^0.11.5"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "vite": "^5.1.0"
+  }
+}

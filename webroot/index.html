@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Daily Derby</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="derby-header">
+        <div class="brand">
+          <span class="badge">RACE DAY #<span id="race-day">1</span></span>
+          <h1 class="logo">DAILY DERBY</h1>
+        </div>
+        <div class="user-pill">
+          <span class="user-label">TIPSTER:</span>
+          <span class="user-name" id="user-display">Trickstreet955</span>
+          <span class="user-pts" id="user-points">290 PTS</span>
+        </div>
+      </header>
+
+      <!-- Main Navigation / View Switcher -->
+      <nav class="view-tabs">
+        <button class="tab-btn active" data-view="card-view">Race Card</button>
+        <button class="tab-btn" data-view="crowd-view">Crowd Odds</button>
+        <button class="tab-btn" data-view="replay-view">Live Replay</button>
+        <button class="tab-btn" data-view="leaderboard-view">Leaderboard</button>
+      </nav>
+
+      <main class="view-container">
+        <!-- 1. RACE CARD & TIPPING VIEW -->
+        <section id="card-view" class="view-panel active">
+          <div class="conditions-banner" id="conditions-banner">
+            <span class="cond-pill" id="cond-track">🌧️ MUDDY TRACK</span>
+            <span class="cond-pill" id="cond-dist">📏 MILE (MEDIUM)</span>
+            <span class="cond-pill" id="cond-crowd">🤫 QUIET CROWD</span>
+          </div>
+
+          <div class="horses-grid" id="horses-grid">
+            <!-- Horses dynamically populated -->
+          </div>
+
+          <div class="action-dock">
+            <div class="action-helpers">
+              <span class="helper-label">STABLE ACTION (OPTIONAL):</span>
+              <button class="action-btn" id="btn-carrot" data-action="carrot">🥕 CARROT (+STAMINA)</button>
+              <button class="action-btn" id="btn-bell" data-action="bell">🔔 BELL (+STUMBLE RISK)</button>
+            </div>
+            <button class="lock-in-btn" id="btn-lock-in" disabled>
+              SELECT A HORSE TO TIP
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. CROWD ODDS VIEW -->
+        <section id="crowd-view" class="view-panel">
+          <div class="crowd-summary">
+            <h2>Crowd Predictions (<span id="crowd-total-players">142</span> Tipsters)</h2>
+            <p class="small-note">Unpopular winners pay the highest points. Points: 10 + 100 × (1 − pick share)</p>
+          </div>
+          <div class="crowd-list" id="crowd-list">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- 3. RACE REPLAY VIEW -->
+        <section id="replay-view" class="view-panel">
+          <div class="replay-stage">
+            <div class="track-header">
+              <span id="replay-status">PREPARING AT THE GATES...</span>
+              <button id="btn-start-race" class="control-btn">▶ START REPLAY</button>
+            </div>
+            <canvas id="raceCanvas" width="800" height="240"></canvas>
+            <div class="commentary-bar">
+              <span class="comm-badge">CALL:</span>
+              <span id="commentary-text">Horses approaching the starting gate...</span>
+            </div>
+          </div>
+          <div id="results-summary" class="results-box hidden">
+            <h3>Race Finished!</h3>
+            <div id="results-order"></div>
+          </div>
+        </section>
+
+        <!-- 4. LEADERBOARD VIEW -->
+        <section id="leaderboard-view" class="view-panel">
+          <h2>Season Tipsters</h2>
+          <table class="derby-table" id="leaderboard-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Tipster</th>
+                <th>Winners</th>
+                <th>Points</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>
