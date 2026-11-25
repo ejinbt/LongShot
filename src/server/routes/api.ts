@@ -1,75 +1,120 @@
 import { Hono } from 'hono';
-import { context, reddit, redis } from '@devvit/web/server';
+import { context, redis } from '@devvit/web/server';
+import type { CrowdView, Tip } from '../../shared/types.ts';
+import { crowdShares } from '../../shared/engine.ts';
+import { parseTip } from '../../shared/tip.ts';
+import { cardStatus, ensureCard, publicCard, resolveDay, type StoredCard } from '../core/card.ts';
+import { DAY_DATA_TTL_SECONDS, keys } from '../core/keys.ts';
 
 export const api = new Hono();
 
-// Shared Contract Endpoints (Section 08 of daily-derby-plan.html)
+// Shared contract: section 08 of daily-derby-plan.html, types in src/shared/types.ts.
 
-// 1. GET /api/today — Race Card
+// GET /api/today — the race card for this post's day, plus the caller's tip if any.
 api.get('/today', async (c) => {
-  const currentDay = (await redis.get('derby:currentDay')) || '1';
-  const cardJson = await redis.get(`day:${currentDay}:card`);
-  
-  if (!cardJson) {
-    return c.json({ error: 'No race card found for today' }, 404);
-  }
+  const now = Date.now();
+  const day = await resolveDay(now);
+  const card = await ensureCard(day, now);
+  const hasResult = (await redis.exists(keys.result(day))) > 0;
 
-  return c.json(JSON.parse(cardJson));
+  const myTip = context.userId ? parseStoredTip(await redis.hGet(keys.tips(day), context.userId)) : undefined;
+  return c.json({ ...publicCard(card, cardStatus(card, hasResult, now)), ...(myTip ? { myTip } : {}) });
 });
 
-// 2. POST /api/tip — Lock in tip
+// POST /api/tip — lock in one tip per user per day. Body: Tip.
 api.post('/tip', async (c) => {
-  const user = await reddit.getCurrentUsername();
-  if (!user) return c.json({ error: 'Must be logged in to tip' }, 401);
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Log in to tip a horse.' }, 401);
 
-  const body = await c.req.json();
-  const currentDay = (await redis.get('derby:currentDay')) || '1';
+  const tip = parseTip(await c.req.json().catch(() => null));
+  if (!tip) return c.json({ error: 'Invalid tip.' }, 400);
 
-  // Atomic check if already tipped
-  const existingTip = await redis.hGet(`day:${currentDay}:tips`, user);
-  if (existingTip) {
-    return c.json({ error: 'You have already locked in a tip for today' }, 400);
+  const now = Date.now();
+  const day = await resolveDay(now);
+  const card = await ensureCard(day, now);
+  const hasResult = (await redis.exists(keys.result(day))) > 0;
+  if (cardStatus(card, hasResult, now) !== 'open') {
+    return c.json({ error: 'Tips for this race are closed.' }, 409);
   }
 
-  await redis.hSet(`day:${currentDay}:tips`, { [user]: JSON.stringify(body) });
-  await redis.hIncrBy(`day:${currentDay}:counts`, String(body.horseId), 1);
+  // hSetNX checks and writes in one step, so a double tap can never record two tips.
+  const added = await redis.hSetNX(keys.tips(day), userId, JSON.stringify({ ...tip, at: now }));
+  if (!added) return c.json({ error: 'You have already locked in a tip for this race.' }, 409);
 
-  if (body.action) {
-    const actionKey = body.action.kind === 'carrot' ? `day:${currentDay}:carrots` : `day:${currentDay}:bells`;
-    await redis.hIncrBy(actionKey, String(body.action.horseId), 1);
+  // Live counters for the crowd view. The daily job recounts from `tips`, so a failure here can't corrupt results.
+  await redis.hIncrBy(keys.counts(day), String(tip.horseId), 1);
+  if (tip.action) {
+    const key = tip.action.kind === 'carrot' ? keys.carrots(day) : keys.bells(day);
+    await redis.hIncrBy(key, String(tip.action.horseId), 1);
   }
+  await expireDayKeys(day);
 
   return c.json({ status: 'ok', message: 'Tip locked in!' });
 });
 
-// 3. GET /api/crowd/:day
+// GET /api/crowd/:day — crowd picks; hidden until you've tipped (or the race has closed).
 api.get('/crowd/:day', async (c) => {
-  const day = c.req.param('day');
-  const user = await reddit.getCurrentUsername();
-  
-  // Only reveal if user has tipped or after race
-  const hasTipped = user ? await redis.hGet(`day:${day}:tips`, user) : null;
-  if (!hasTipped) {
-    return c.json({ error: 'Crowd picks locked until you tip' }, 403);
+  const day = parseDay(c.req.param('day'));
+  if (!day) return c.json({ error: 'Invalid race day.' }, 400);
+
+  const now = Date.now();
+  const cardJson = await redis.get(keys.card(day));
+  if (!cardJson) return c.json({ error: 'No race for that day.' }, 404);
+  const card = JSON.parse(cardJson) as StoredCard;
+
+  const hasResult = (await redis.exists(keys.result(day))) > 0;
+  const tipped = context.userId ? Boolean(await redis.hGet(keys.tips(day), context.userId)) : false;
+  if (!tipped && cardStatus(card, hasResult, now) === 'open') {
+    return c.json({ error: 'Crowd picks are revealed after you tip.' }, 403);
   }
 
-  const counts = await redis.hGetAll(`day:${day}:counts`);
-  const carrots = await redis.hGetAll(`day:${day}:carrots`);
-  const bells = await redis.hGetAll(`day:${day}:bells`);
-
-  return c.json({ counts, carrots, bells });
+  return c.json(await crowdView(day, card));
 });
 
-// 4. GET /api/result/:day
+// GET /api/result/:day — the stored race once it has run.
 api.get('/result/:day', async (c) => {
-  const day = c.req.param('day');
-  const resultJson = await redis.get(`day:${day}:result`);
-  if (!resultJson) return c.json({ error: 'Race not yet run' }, 404);
+  const day = parseDay(c.req.param('day'));
+  if (!day) return c.json({ error: 'Invalid race day.' }, 400);
+  const resultJson = await redis.get(keys.result(day));
+  if (!resultJson) return c.json({ error: 'Race not yet run.' }, 404);
   return c.json(JSON.parse(resultJson));
 });
 
-// 5. GET /api/leaderboard
-api.get('/leaderboard', async (c) => {
-  // Season rankings from Redis sorted set
-  return c.json({ message: 'Leaderboard endpoint ready' });
-});
+// GET /api/leaderboard — implemented in step 4 (season sorted set).
+api.get('/leaderboard', (c) => c.json({ season: [], horses: [] }));
+
+// ---- helpers ----
+
+async function crowdView(day: number, card: StoredCard): Promise<CrowdView> {
+  const [counts, carrots, bells, players] = await Promise.all([
+    redis.hGetAll(keys.counts(day)),
+    redis.hGetAll(keys.carrots(day)),
+    redis.hGetAll(keys.bells(day)),
+    redis.hLen(keys.tips(day)),
+  ]);
+  const aligned = (hash: Record<string, string>) => card.horses.map((h) => Number(hash[String(h.id)] ?? 0) || 0);
+  const tipCounts = aligned(counts);
+  return { players, share: crowdShares(tipCounts), carrots: aligned(carrots), bells: aligned(bells) };
+}
+
+async function expireDayKeys(day: number): Promise<void> {
+  await Promise.all(
+    [keys.tips(day), keys.counts(day), keys.carrots(day), keys.bells(day)].map((k) =>
+      redis.expire(k, DAY_DATA_TTL_SECONDS)
+    )
+  );
+}
+
+function parseDay(value: string | undefined): number | null {
+  const day = Number(value);
+  return Number.isInteger(day) && day >= 1 ? day : null;
+}
+
+function parseStoredTip(value: string | null | undefined): Tip | undefined {
+  if (!value) return undefined;
+  try {
+    return parseTip(JSON.parse(value)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}

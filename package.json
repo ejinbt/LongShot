@@ -8,7 +8,10 @@
     "dev:ui": "vite",
     "build": "vite build",
     "dev": "devvit playtest",
-    "deploy": "devvit upload",
+    "test:types": "tsc --noEmit -p .",
+    "test:unit": "node --test \"src/**/*.test.ts\"",
+    "test": "npm run test:types && npm run test:unit",
+    "deploy": "npm test && devvit upload",
     "publish": "devvit publish"
   },
   "engines": {

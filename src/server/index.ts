@@ -14,6 +14,13 @@ internal.route('/triggers', triggers);
 app.route('/api', api);
 app.route('/internal', internal);
 
+// Any unexpected failure (e.g. a Redis write blocked by storage limits) returns a clean JSON error
+// instead of crashing the request. Details go to the logs, not to players.
+app.onError((err, c) => {
+  console.error(`[${c.req.method} ${c.req.path}]`, err);
+  return c.json({ error: 'Something went wrong. Please try again.' }, 500);
+});
+
 serve({
   fetch: app.fetch,
   createServer,
