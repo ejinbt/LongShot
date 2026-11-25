@@ -22,6 +22,7 @@ export default defineConfig({
         index: path.resolve(import.meta.dirname, 'src/client/index.html'),
         splash: path.resolve(import.meta.dirname, 'src/client/splash.html'),
         game: path.resolve(import.meta.dirname, 'src/client/game.html'),
+        spotlight: path.resolve(import.meta.dirname, 'src/client/spotlight.html'),
       },
     },
   },
