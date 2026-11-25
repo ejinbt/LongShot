@@ -10,17 +10,19 @@ export default defineConfig({
       '@mock': path.resolve(import.meta.dirname, './mock'),
     },
   },
+  server: {
+    port: 3000,
+    open: '/game.html',
+  },
   build: {
     outDir: '../../dist/client',
     emptyOutDir: true,
     rollupOptions: {
       input: {
+        index: path.resolve(import.meta.dirname, 'src/client/index.html'),
         splash: path.resolve(import.meta.dirname, 'src/client/splash.html'),
         game: path.resolve(import.meta.dirname, 'src/client/game.html'),
       },
     },
-  },
-  server: {
-    port: 3000,
   },
 });
