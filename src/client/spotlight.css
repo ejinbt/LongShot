@@ -1,4 +1,4 @@
-/* Turf Club & Paddock Spotlight Theme (Self-hosted SIL OFL fonts) */
+/* Daily Derby Spotlight: Normal (Warm Racecard Paper) & Turf Club (Dark Forest & Brass) */
 @font-face {
   font-family: 'Fraunces';
   src: url('./fonts/fraunces-700.woff2') format('woff2');
@@ -48,26 +48,180 @@
 }
 
 :root {
-  --turf-bg: #162B1F;
-  --turf-surface: #1F3B2B;
-  --turf-border: #2F523E;
-  --brass: #DFB04C;
-  --brass-dim: #A68132;
-  --cream: #FAF5E8;
-  --cream-soft: #EFE7D3;
-  --cream-lip: #CFC3A6;
+  /* Normal (Light) Racecard Paper Aesthetic */
+  --page-bg: #F2ECE0;
+  --page-ink: #1E1B16;
+  --bar-bg: #E6DEC9;
+  --bar-border: #C5BAA2;
+  --tabs-bg: #E6DEC9;
+  --tab-inactive: #5E584D;
+  --tab-active-bg: #FAF6EC;
+  --tab-active-ink: #1E1B16;
+  --tab-active-lip: #CFC5B0;
+  --ribbon-border: #1E1B16;
+
+  --header-pill-bg: #FAF6EC;
+  --header-pill-border: #C5BAA2;
+  --handle-ink: #1E1B16;
+  --pts-ink: #8A5E10;
+
+  --cond-icon-bg: #FAF6EC;
+  --cond-icon-border: #C5BAA2;
+  --cond-sub-ink: #5E584D;
+
+  --outline-btn-bg: #FAF6EC;
+  --outline-btn-ink: #1E1B16;
+  --outline-btn-border: #1E1B16;
+  --outline-btn-active-bg: #1E1B16;
+  --outline-btn-active-ink: #FAF6EC;
+
+  --tile-bg: #FAF6EC;
+  --tile-border: #C5BAA2;
+  --tile-hover-border: #B03224;
+  --tile-ink: #1E1B16;
+  --tile-active-bg: #FFF7E2;
+  --tile-active-border: #B03224;
+  --tile-active-lip: #8A2419;
+  --tile-active-ink: #1E1B16;
+
+  --card-bg: #FAF6EC;
+  --card-soft: #EDE5D4;
+  --card-sub-border: #D6CCB6;
+  --card-lip: #CFC5B0;
+  --card-shadow: #CFC5B0;
+  --pedestal-bg: #E6DEC9;
+  --table-row-border: #E5DCC8;
+  --ink: #1E1B16;
+  --muted: #5E584D;
+
+  --brass: #B08227;
+  --brass-dim: #8C651B;
+  --crimson: #B03224;
+  --crimson-lip: #7D2116;
+  --turf-accent: #2F6637;
+  --turf-accent-lip: #1D4223;
+  --turf-accent-ink: #FAF6EC;
+
+  --good-bg: #E2F0E4;
+  --good-ink: #2F6637;
+  --warn-bg: #FCE8E4;
+  --warn-ink: #9E291B;
+
+  --highlight-bg: #FFF7E2;
+  --highlight-border: #B08227;
+  --win-pill-bg: rgba(176, 130, 39, 0.24);
+  --win-pill-ink: #634306;
+
+  --footer-border: #CFC5B0;
+  --footer-ink: #5E584D;
+  --footer-link: #1E1B16;
+  --footer-dot: #B3A892;
+  --stage-chip-bg: #FAF6EC;
+  --stage-chip-border: #C5BAA2;
+  --stage-chip-ink: #1E1B16;
+  --stage-chip-active-bg: #B08227;
+  --stage-chip-active-ink: #1E1B16;
+
+  /* Broadcast Track Theater stays dark (#1C1915) in both modes */
+  --theater-bg: #1C1915;
+  --theater-bar-bg: #25211C;
+  --theater-bar-border: #3A342C;
+  --theater-border: #5E584D;
+  --theater-shadow: #CFC5B0;
+  --theater-ink: #FAF6EC;
+  --theater-brass: #DFB04C;
+  --theater-btn-bg: #332E27;
+  --theater-btn-border: #4D453B;
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  /* Turf Club Dark Forest Green & Brass Aesthetic */
+  --page-bg: #162B1F;
+  --page-ink: #FAF5E8;
+  --bar-bg: #1F3B2B;
+  --bar-border: #2F523E;
+  --tabs-bg: #102017;
+  --tab-inactive: #9FB3A5;
+  --tab-active-bg: #FAF5E8;
+  --tab-active-ink: #1C1915;
+  --tab-active-lip: #CFC3A6;
+  --ribbon-border: #0E1B13;
+
+  --header-pill-bg: #1F3B2B;
+  --header-pill-border: #2F523E;
+  --handle-ink: #C7D4CA;
+  --pts-ink: #DFB04C;
+
+  --cond-icon-bg: rgba(250, 245, 232, 0.12);
+  --cond-icon-border: transparent;
+  --cond-sub-ink: #DFB04C;
+
+  --outline-btn-bg: transparent;
+  --outline-btn-ink: #DFB04C;
+  --outline-btn-border: #DFB04C;
+  --outline-btn-active-bg: #DFB04C;
+  --outline-btn-active-ink: #1C1915;
+
+  --tile-bg: #1F3B2B;
+  --tile-border: #2F523E;
+  --tile-hover-border: #DFB04C;
+  --tile-ink: #C7D4CA;
+  --tile-active-bg: #FAF5E8;
+  --tile-active-border: #DFB04C;
+  --tile-active-lip: #A68132;
+  --tile-active-ink: #1C1915;
+
+  --card-bg: #FAF5E8;
+  --card-soft: #EFE7D3;
+  --card-sub-border: #DFD4BC;
+  --card-lip: #CFC3A6;
+  --card-shadow: #0C1A11;
+  --pedestal-bg: #E5DCC7;
+  --table-row-border: #E8DFCA;
   --ink: #1C1915;
   --muted: #5C5549;
+
+  --brass: #DFB04C;
+  --brass-dim: #A68132;
   --crimson: #B83525;
   --crimson-lip: #7F2115;
+  --turf-accent: #162B1F;
+  --turf-accent-lip: #0E1B13;
+  --turf-accent-ink: #FAF5E8;
+
   --good-bg: #E2F0E4;
   --good-ink: #245A2D;
   --warn-bg: #FCE8E4;
   --warn-ink: #9E291B;
 
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --highlight-bg: #FFF6DC;
+  --highlight-border: #DFC583;
+  --win-pill-bg: rgba(223, 176, 76, 0.35);
+  --win-pill-ink: #634306;
+
+  --footer-border: #2F523E;
+  --footer-ink: #9FB3A5;
+  --footer-link: #FAF5E8;
+  --footer-dot: #2F523E;
+  --stage-chip-bg: #1F3B2B;
+  --stage-chip-border: #2F523E;
+  --stage-chip-ink: #FAF5E8;
+  --stage-chip-active-bg: #DFB04C;
+  --stage-chip-active-ink: #1C1915;
+
+  --theater-bg: #141715;
+  --theater-bar-bg: #1D211E;
+  --theater-bar-border: #303732;
+  --theater-border: #A68132;
+  --theater-shadow: #0C140F;
+  --theater-ink: #FAF5E8;
+  --theater-brass: #DFB04C;
+  --theater-btn-bg: #2E3430;
+  --theater-btn-border: #454E48;
 }
 
 *,
@@ -84,8 +238,8 @@ html {
 }
 
 body {
-  background: var(--turf-bg);
-  color: var(--cream);
+  background: var(--page-bg);
+  color: var(--page-ink);
   font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.45;
@@ -103,7 +257,7 @@ body {
   width: 100%;
   background-repeat: repeat-x;
   background-size: 120px 9px;
-  border-bottom: 1.5px solid #0E1B13;
+  border-bottom: 1.5px solid var(--ribbon-border);
 }
 
 .turf-shell {
@@ -134,7 +288,7 @@ body {
 .club-logo {
   font-family: var(--font-display);
   font-size: clamp(20px, 5.5vw, 25px);
-  color: var(--cream);
+  color: var(--page-ink);
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
@@ -150,35 +304,78 @@ body {
   border-radius: 999px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .club-user {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--turf-surface);
-  border: 1px solid var(--turf-border);
+  min-height: 38px;
+  background: var(--header-pill-bg);
+  border: 1px solid var(--header-pill-border);
   border-radius: 999px;
   padding: 4px 11px;
   font-size: 12px;
 }
 
 .user-handle {
-  color: #C7D4CA;
+  color: var(--handle-ink);
   font-weight: 600;
 }
 
 .user-pts {
   font-family: var(--font-mono);
   font-weight: 700;
-  color: var(--brass);
+  color: var(--pts-ink);
   font-variant-numeric: tabular-nums;
+}
+
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  min-width: 44px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--header-pill-bg);
+  border: 1px solid var(--header-pill-border);
+  color: var(--handle-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--brass);
+}
+
+.theme-toggle-btn:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.theme-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pts-ink);
 }
 
 .club-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  background: #102017;
-  border: 1px solid var(--turf-border);
+  background: var(--tabs-bg);
+  border: 1px solid var(--bar-border);
   border-radius: 11px;
   padding: 4px;
   margin-bottom: 12px;
@@ -188,7 +385,7 @@ body {
   background: transparent;
   border: none;
   border-radius: 8px;
-  color: #9FB3A5;
+  color: var(--tab-inactive);
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
@@ -199,9 +396,9 @@ body {
 }
 
 .club-tab.active {
-  background: var(--cream);
-  color: var(--ink);
-  box-shadow: 0 2px 0 var(--cream-lip);
+  background: var(--tab-active-bg);
+  color: var(--tab-active-ink);
+  box-shadow: 0 2px 0 var(--tab-active-lip);
 }
 
 .tab-panel {
@@ -232,13 +429,13 @@ body {
 }
 
 .onboard-card {
-  background: var(--cream);
+  background: var(--card-bg);
   color: var(--ink);
   border: 1.5px solid var(--ink);
   border-radius: 12px;
   padding: 12px 14px;
   margin-bottom: 12px;
-  box-shadow: 0 3px 0 #0D1A12;
+  box-shadow: 0 3px 0 var(--card-shadow);
 }
 
 .onboard-head {
@@ -262,8 +459,8 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  background: var(--turf-surface);
-  border: 1px solid var(--turf-border);
+  background: var(--bar-bg);
+  border: 1px solid var(--bar-border);
   border-radius: 12px;
   padding: 10px 12px;
   margin-bottom: 12px;
@@ -282,27 +479,28 @@ body {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: rgba(250, 245, 232, 0.12);
+  background: var(--cond-icon-bg);
+  border: 1px solid var(--cond-icon-border);
   flex-shrink: 0;
 }
 
 .cond-sentence {
   font-size: 13px;
   font-weight: 700;
-  color: var(--cream);
+  color: var(--page-ink);
 }
 
 .cond-sub {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--brass);
+  color: var(--cond-sub-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .btn-brass-outline {
-  background: transparent;
-  color: var(--brass);
-  border: 1.5px solid var(--brass);
+  background: var(--outline-btn-bg);
+  color: var(--outline-btn-ink);
+  border: 1.5px solid var(--outline-btn-border);
   border-radius: 8px;
   font-family: var(--font-body);
   font-size: 12px;
@@ -314,19 +512,20 @@ body {
 }
 
 .btn-brass-outline.active {
-  background: var(--brass);
-  color: var(--ink);
+  background: var(--outline-btn-active-bg);
+  color: var(--outline-btn-active-ink);
+  border-color: var(--outline-btn-active-bg);
 }
 
 /* =========================================================
    RACECOURSE THEATER (Pixel Canvas Viewport)
    ========================================================= */
 .track-theater {
-  background: #141715;
-  border: 1.5px solid var(--brass-dim);
+  background: var(--theater-bg);
+  border: 1.5px solid var(--theater-border);
   border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 4px 0 #0C140F;
+  box-shadow: 0 4px 0 var(--theater-shadow);
   margin-bottom: 14px;
 }
 
@@ -337,8 +536,8 @@ body {
   flex-wrap: wrap;
   gap: 6px 10px;
   padding: 8px 12px;
-  background: #1D211E;
-  border-bottom: 1px solid #303732;
+  background: var(--theater-bar-bg);
+  border-bottom: 1px solid var(--theater-bar-border);
 }
 
 .hud-left {
@@ -358,7 +557,7 @@ body {
 }
 
 .hud-dot.locked {
-  background: var(--brass);
+  background: var(--theater-brass);
 }
 
 .hud-dot.live {
@@ -369,7 +568,7 @@ body {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  color: var(--cream);
+  color: var(--theater-ink);
 }
 
 .hud-right {
@@ -382,7 +581,7 @@ body {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  color: var(--brass);
+  color: var(--theater-brass);
   font-variant-numeric: tabular-nums;
 }
 
@@ -417,8 +616,8 @@ body {
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 12px;
-  background: #1D211E;
-  border-top: 1px solid #303732;
+  background: var(--theater-bar-bg);
+  border-top: 1px solid var(--theater-bar-border);
 }
 
 .call-line {
@@ -426,7 +625,7 @@ body {
   align-items: baseline;
   gap: 7px;
   font-size: 12px;
-  color: var(--cream);
+  color: var(--theater-ink);
   flex: 1;
   min-width: 180px;
 }
@@ -436,8 +635,8 @@ body {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  background: var(--brass);
-  color: var(--ink);
+  background: var(--theater-brass);
+  color: #1C1915;
   padding: 2px 6px;
   border-radius: 4px;
   flex-shrink: 0;
@@ -450,9 +649,9 @@ body {
 }
 
 .btn-hud {
-  background: #2E3430;
-  color: var(--cream);
-  border: 1px solid #454E48;
+  background: var(--theater-btn-bg);
+  color: var(--theater-ink);
+  border: 1px solid var(--theater-btn-border);
   border-radius: 7px;
   font-family: var(--font-body);
   font-size: 11px;
@@ -484,8 +683,8 @@ body {
 }
 
 .portrait-tile {
-  background: var(--turf-surface);
-  border: 2px solid var(--turf-border);
+  background: var(--tile-bg);
+  border: 2px solid var(--tile-border);
   border-radius: 11px;
   padding: 4px;
   cursor: pointer;
@@ -498,14 +697,14 @@ body {
 }
 
 .portrait-tile:hover {
-  border-color: var(--brass);
+  border-color: var(--tile-hover-border);
 }
 
 .portrait-tile.active {
-  background: var(--cream);
-  border-color: var(--brass);
+  background: var(--tile-active-bg);
+  border-color: var(--tile-active-border);
   transform: translateY(-2px);
-  box-shadow: 0 3px 0 var(--brass-dim);
+  box-shadow: 0 3px 0 var(--tile-active-lip);
 }
 
 .tile-canvas {
@@ -522,7 +721,7 @@ body {
 .tile-name {
   font-size: 10px;
   font-weight: 700;
-  color: #C7D4CA;
+  color: var(--tile-ink);
   line-height: 1.1;
   text-align: center;
   white-space: nowrap;
@@ -532,17 +731,17 @@ body {
 }
 
 .portrait-tile.active .tile-name {
-  color: var(--ink);
+  color: var(--tile-active-ink);
 }
 
 /* Big Zero-Truncation Spotlight Card */
 .spotlight-card {
-  background: var(--cream);
+  background: var(--card-bg);
   color: var(--ink);
   border: 1.5px solid var(--ink);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 5px 0 #0C1A11;
+  box-shadow: 0 5px 0 var(--card-shadow);
 }
 
 .spotlight-silk-bar {
@@ -566,12 +765,12 @@ body {
 }
 
 .portrait-pedestal {
-  background: #E5DCC7;
+  background: var(--pedestal-bg);
   border: 2px solid var(--ink);
   border-radius: 12px;
   padding: 3px;
   flex-shrink: 0;
-  box-shadow: 0 3px 0 var(--cream-lip);
+  box-shadow: 0 3px 0 var(--card-lip);
 }
 
 .spotlight-portrait {
@@ -601,7 +800,7 @@ body {
   font-size: 10px;
   font-weight: 700;
   background: var(--ink);
-  color: var(--cream);
+  color: var(--card-bg);
   padding: 2px 7px;
   border-radius: 5px;
 }
@@ -618,13 +817,13 @@ body {
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
-  background: var(--cream-soft);
+  background: var(--card-soft);
   color: var(--ink);
 }
 
 .form-pill.win {
-  background: rgba(223, 176, 76, 0.35);
-  color: #634306;
+  background: var(--win-pill-bg);
+  color: var(--win-pill-ink);
 }
 
 .spot-name {
@@ -657,8 +856,8 @@ body {
 }
 
 .spot-trait-box {
-  background: var(--cream-soft);
-  border: 1px solid #DFD4BC;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
   border-radius: 10px;
   padding: 9px 11px;
   display: flex;
@@ -730,7 +929,7 @@ body {
 
 /* Integrated Action Panel inside Spotlight Card */
 .spot-action-panel {
-  border-top: 1.5px dashed var(--cream-lip);
+  border-top: 1.5px dashed var(--card-lip);
   padding-top: 12px;
   display: flex;
   flex-direction: column;
@@ -757,8 +956,8 @@ body {
 }
 
 .action-chip {
-  background: var(--cream-soft);
-  border: 1.5px solid var(--cream-lip);
+  background: var(--card-soft);
+  border: 1.5px solid var(--card-lip);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 12px;
@@ -771,12 +970,12 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  box-shadow: 0 2px 0 var(--cream-lip);
+  box-shadow: 0 2px 0 var(--card-lip);
 }
 
 .action-chip.active {
   background: var(--ink);
-  color: var(--cream);
+  color: var(--card-bg);
   border-color: var(--ink);
   box-shadow: 0 2px 0 #000000;
 }
@@ -791,8 +990,8 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  background: var(--cream-soft);
-  border: 1px solid #DFD4BC;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
   border-radius: 10px;
   padding: 8px;
 }
@@ -810,8 +1009,8 @@ body {
 }
 
 .rival-chip {
-  background: var(--cream);
-  border: 1px solid var(--cream-lip);
+  background: var(--card-bg);
+  border: 1px solid var(--card-lip);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -827,7 +1026,7 @@ body {
 
 .rival-chip.active {
   background: var(--ink);
-  color: var(--cream);
+  color: var(--card-bg);
   border-color: var(--ink);
 }
 
@@ -853,9 +1052,9 @@ body {
 }
 
 .btn-turf {
-  background: var(--turf-bg);
-  color: var(--cream);
-  border: 1.5px solid #0E1B13;
+  background: var(--turf-accent);
+  color: var(--turf-accent-ink);
+  border: 1.5px solid var(--turf-accent-lip);
   border-radius: 10px;
   font-family: var(--font-body);
   font-size: 13px;
@@ -863,7 +1062,7 @@ body {
   min-height: 44px;
   padding: 10px 16px;
   cursor: pointer;
-  box-shadow: 0 3px 0 #0E1B13;
+  box-shadow: 0 3px 0 var(--turf-accent-lip);
 }
 
 .btn-turf:disabled {
@@ -889,7 +1088,7 @@ body {
 .btn-link-light {
   background: transparent;
   border: none;
-  color: var(--cream);
+  color: var(--footer-link);
   font-family: inherit;
   font-size: inherit;
   font-weight: 600;
@@ -902,12 +1101,12 @@ body {
    ========================================================= */
 .ticket-stub {
   display: flex;
-  background: var(--cream);
+  background: var(--card-bg);
   color: var(--ink);
   border: 1.5px solid var(--ink);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 4px 0 #0C1A11;
+  box-shadow: 0 4px 0 var(--card-shadow);
   margin-bottom: 14px;
 }
 
@@ -916,7 +1115,7 @@ body {
   flex-shrink: 0;
   background-repeat: repeat-y;
   background-size: 12px 24px;
-  border-right: 1.5px dashed var(--cream-lip);
+  border-right: 1.5px dashed var(--card-lip);
 }
 
 .ticket-content {
@@ -956,12 +1155,12 @@ body {
 }
 
 .tote-board {
-  background: var(--cream);
+  background: var(--card-bg);
   color: var(--ink);
   border: 1.5px solid var(--ink);
   border-radius: 14px;
   padding: 14px;
-  box-shadow: 0 4px 0 #0C1A11;
+  box-shadow: 0 4px 0 var(--card-shadow);
 }
 
 .tote-head {
@@ -996,14 +1195,14 @@ body {
 }
 
 .tote-row {
-  background: var(--cream-soft);
-  border: 1px solid #DFD4BC;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
   border-radius: 10px;
   padding: 9px 11px;
 }
 
 .tote-row.my-pick {
-  background: #FFF6DC;
+  background: var(--highlight-bg);
   border: 1.5px solid var(--crimson);
 }
 
@@ -1031,8 +1230,8 @@ body {
 
 .tote-bar-track {
   height: 7px;
-  background: var(--cream);
-  border: 1px solid #D3C8AE;
+  background: var(--card-bg);
+  border: 1px solid var(--card-lip);
   border-radius: 999px;
   overflow: hidden;
   margin: 6px 0;
@@ -1061,12 +1260,12 @@ body {
    ========================================================= */
 .results-card,
 .cream-panel {
-  background: var(--cream);
+  background: var(--card-bg);
   color: var(--ink);
   border: 1.5px solid var(--ink);
   border-radius: 14px;
   padding: 14px;
-  box-shadow: 0 4px 0 #0C1A11;
+  box-shadow: 0 4px 0 var(--card-shadow);
   margin-bottom: 14px;
 }
 
@@ -1075,7 +1274,7 @@ body {
   align-items: center;
   gap: 12px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--cream-soft);
+  border-bottom: 1px solid var(--card-soft);
   margin-bottom: 12px;
 }
 
@@ -1110,8 +1309,8 @@ body {
 }
 
 .your-score-pill {
-  background: #FFF6DC;
-  border: 1px solid #DFC583;
+  background: var(--highlight-bg);
+  border: 1px solid var(--highlight-border);
   border-radius: 9px;
   padding: 8px 12px;
   font-size: 13px;
@@ -1130,7 +1329,7 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 6px 0;
-  border-bottom: 1px dashed #DFD4BC;
+  border-bottom: 1px dashed var(--card-sub-border);
   font-size: 13px;
 }
 
@@ -1151,8 +1350,8 @@ body {
 }
 
 .share-box {
-  background: var(--cream-soft);
-  border: 1px solid #DFD4BC;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
   border-radius: 10px;
   padding: 10px 12px;
 }
@@ -1188,8 +1387,8 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 10px;
-  background: #FFF6DC;
-  border: 1px solid #DFC583;
+  background: var(--highlight-bg);
+  border: 1px solid var(--highlight-border);
   border-radius: 9px;
   padding: 8px 11px;
   margin-bottom: 12px;
@@ -1202,7 +1401,7 @@ body {
 
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid #DFD4BC;
+  border: 1px solid var(--card-sub-border);
   border-radius: 10px;
 }
 
@@ -1215,7 +1414,7 @@ body {
 .derby-table td {
   padding: 9px 10px;
   text-align: left;
-  border-bottom: 1px solid #E8DFCA;
+  border-bottom: 1px solid var(--table-row-border);
   font-size: 13px;
 }
 
@@ -1230,11 +1429,11 @@ body {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  background: var(--cream-soft);
+  background: var(--card-soft);
 }
 
 .derby-table tr.me-row {
-  background: #FFF6DC;
+  background: var(--highlight-bg);
   font-weight: 700;
 }
 
@@ -1278,9 +1477,9 @@ body {
 .club-footer {
   margin-top: 22px;
   padding-top: 12px;
-  border-top: 1px solid var(--turf-border);
+  border-top: 1px solid var(--footer-border);
   font-size: 12px;
-  color: #9FB3A5;
+  color: var(--footer-ink);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1294,12 +1493,12 @@ body {
 }
 
 .footer-links a {
-  color: var(--cream);
+  color: var(--footer-link);
   font-weight: 600;
 }
 
 .dot {
-  color: var(--turf-border);
+  color: var(--footer-dot);
 }
 
 .mock-stage-bar {
@@ -1312,13 +1511,13 @@ body {
 
 .mock-label {
   font-family: var(--font-mono);
-  color: #9FB3A5;
+  color: var(--footer-ink);
 }
 
 .stage-chip {
-  background: var(--turf-surface);
-  border: 1px solid var(--turf-border);
-  color: var(--cream);
+  background: var(--stage-chip-bg);
+  border: 1px solid var(--stage-chip-border);
+  color: var(--stage-chip-ink);
   font-family: var(--font-mono);
   font-size: 11px;
   padding: 5px 9px;
@@ -1327,14 +1526,22 @@ body {
 }
 
 .stage-chip.active {
-  background: var(--brass);
-  color: var(--ink);
-  border-color: var(--brass);
+  background: var(--stage-chip-active-bg);
+  color: var(--stage-chip-active-ink);
+  border-color: var(--stage-chip-active-bg);
   font-weight: 700;
 }
 
 /* Smallest phone polish (320px - 380px) */
 @media (max-width: 380px) {
+  .club-user {
+    padding: 4px 9px;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  .theme-toggle-btn {
+    padding: 5px 9px;
+  }
   .selector-rail {
     gap: 4px;
   }

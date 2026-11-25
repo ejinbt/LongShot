@@ -11,8 +11,34 @@ import {
 import { ICONS } from './sprites/icons.js';
 
 type Stage = 'pick' | 'waiting' | 'finished';
+type ThemeMode = 'light' | 'dark';
 
 const ONBOARD_KEY = 'daily_derby_spotlight_onboard_v1';
+const THEME_KEY = 'daily_derby_theme_v1';
+
+const THEME_ICONS: Record<ThemeMode, string> = {
+  // Shown when in light mode (button switches to dark)
+  dark: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="6" y="2" width="5" height="2" fill="currentColor"/>
+    <rect x="4" y="4" width="4" height="2" fill="currentColor"/>
+    <rect x="3" y="6" width="3" height="4" fill="currentColor"/>
+    <rect x="4" y="10" width="4" height="2" fill="currentColor"/>
+    <rect x="6" y="12" width="6" height="2" fill="currentColor"/>
+    <rect x="11" y="10" width="2" height="2" fill="currentColor"/>
+  </svg>`,
+  // Shown when in dark mode (button switches to light)
+  light: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="7" y="1" width="2" height="2" fill="currentColor"/>
+    <rect x="7" y="13" width="2" height="2" fill="currentColor"/>
+    <rect x="1" y="7" width="2" height="2" fill="currentColor"/>
+    <rect x="13" y="7" width="2" height="2" fill="currentColor"/>
+    <rect x="3" y="3" width="2" height="2" fill="currentColor"/>
+    <rect x="11" y="3" width="2" height="2" fill="currentColor"/>
+    <rect x="3" y="11" width="2" height="2" fill="currentColor"/>
+    <rect x="11" y="11" width="2" height="2" fill="currentColor"/>
+    <rect x="5" y="5" width="6" height="6" fill="currentColor"/>
+  </svg>`,
+};
 
 class SpotlightDerby {
   private todayData!: RaceCard;
@@ -38,6 +64,7 @@ class SpotlightDerby {
   private stumbleUntil: Record<number, number> = {};
 
   async init() {
+    this.setupTheme();
     this.applyPatternsAndIcons();
     this.setupTabs();
     this.setupOnboarding();
@@ -61,6 +88,51 @@ class SpotlightDerby {
       this.setStage('waiting');
     } else {
       this.setStage('pick');
+    }
+  }
+
+  private setupTheme() {
+    let saved: ThemeMode = 'light';
+    try {
+      const raw = window.localStorage.getItem(THEME_KEY);
+      if (raw === 'dark' || raw === 'light') saved = raw;
+    } catch {
+      saved = 'light';
+    }
+    this.applyTheme(saved);
+
+    document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const next: ThemeMode = isDark ? 'light' : 'dark';
+      this.applyTheme(next);
+      try {
+        window.localStorage.setItem(THEME_KEY, next);
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
+    });
+  }
+
+  private applyTheme(mode: ThemeMode) {
+    const isDark = mode === 'dark';
+    if (isDark) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+
+    const btn = document.getElementById('btn-theme-toggle');
+    const iconEl = document.getElementById('theme-toggle-icon');
+    const labelEl = document.getElementById('theme-toggle-label');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(isDark));
+      btn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+    }
+    if (iconEl) {
+      iconEl.innerHTML = isDark ? THEME_ICONS.light : THEME_ICONS.dark;
+    }
+    if (labelEl) {
+      labelEl.textContent = isDark ? 'Light' : 'Dark';
     }
   }
 

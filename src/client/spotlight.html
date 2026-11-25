@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Daily Derby - Paddock Spotlight Preview</title>
     <link rel="stylesheet" href="./spotlight.css" />
+    <script>
+      (function () {
+        try {
+          if (window.localStorage.getItem('daily_derby_theme_v1') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <!-- Signature Equestrian Geometric Ribbon -->
@@ -17,9 +26,21 @@
           <h1 class="club-logo">Daily Derby</h1>
           <span class="day-badge" id="race-day-badge">DAY 01</span>
         </div>
-        <div class="club-user">
-          <span class="user-handle" id="user-display">u/Trickstreet955</span>
-          <span class="user-pts" id="user-points">290 pts</span>
+        <div class="header-actions">
+          <div class="club-user">
+            <span class="user-handle" id="user-display">u/Trickstreet955</span>
+            <span class="user-pts" id="user-points">290 pts</span>
+          </div>
+          <button
+            id="btn-theme-toggle"
+            class="theme-toggle-btn"
+            type="button"
+            aria-pressed="false"
+            aria-label="Switch to dark theme"
+          >
+            <span class="theme-icon" id="theme-toggle-icon" aria-hidden="true"></span>
+            <span class="theme-label" id="theme-toggle-label">Dark</span>
+          </button>
         </div>
       </header>
 
