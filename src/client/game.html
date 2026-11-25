@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Daily Derby - Play</title>
+    <title>Daily Derby</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <div id="app">
       <header class="derby-header">
         <div class="brand">
-          <span class="badge">RACE DAY #<span id="race-day">1</span></span>
+          <span class="badge">DAY <span id="race-day">1</span></span>
           <h1 class="logo">DAILY DERBY</h1>
         </div>
         <div class="user-pill">
@@ -20,10 +20,10 @@
         </div>
       </header>
 
-      <!-- Main Navigation / View Switcher -->
+      <!-- Navigation Tabs -->
       <nav class="view-tabs">
         <button class="tab-btn active" data-view="card-view">Race Card</button>
-        <button class="tab-btn" data-view="crowd-view">Crowd Odds</button>
+        <button class="tab-btn" data-view="crowd-view">Crowd Picks</button>
         <button class="tab-btn" data-view="replay-view">Live Replay</button>
         <button class="tab-btn" data-view="leaderboard-view">Leaderboard</button>
       </nav>
@@ -32,20 +32,26 @@
         <!-- 1. RACE CARD & TIPPING VIEW -->
         <section id="card-view" class="view-panel active">
           <div class="conditions-banner" id="conditions-banner">
-            <span class="cond-pill" id="cond-track">🌧️ MUDDY TRACK</span>
-            <span class="cond-pill" id="cond-dist">📏 MILE (MEDIUM)</span>
-            <span class="cond-pill" id="cond-crowd">🤫 QUIET CROWD</span>
+            <span class="cond-pill" id="cond-track">MUDDY TRACK</span>
+            <span class="cond-pill" id="cond-dist">DISTANCE: MILE</span>
+            <span class="cond-pill" id="cond-crowd">CROWD: QUIET</span>
           </div>
 
           <div class="horses-grid" id="horses-grid">
-            <!-- Horses dynamically populated -->
+            <!-- Horses populated via script -->
           </div>
 
           <div class="action-dock">
             <div class="action-helpers">
               <span class="helper-label">STABLE ACTION (OPTIONAL):</span>
-              <button class="action-btn" id="btn-carrot" data-action="carrot">🥕 CARROT (+STAMINA)</button>
-              <button class="action-btn" id="btn-bell" data-action="bell">🔔 BELL (+STUMBLE RISK)</button>
+              <button class="action-btn" id="btn-carrot" data-action="carrot">
+                <svg class="icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                CARROT (+STAMINA)
+              </button>
+              <button class="action-btn" id="btn-bell" data-action="bell">
+                <svg class="icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                BELL (+STUMBLE RISK)
+              </button>
             </div>
             <button class="lock-in-btn" id="btn-lock-in" disabled>
               SELECT A HORSE TO TIP
@@ -53,14 +59,14 @@
           </div>
         </section>
 
-        <!-- 2. CROWD ODDS VIEW -->
+        <!-- 2. CROWD PICKS VIEW -->
         <section id="crowd-view" class="view-panel">
           <div class="crowd-summary">
-            <h2>Crowd Predictions (<span id="crowd-total-players">142</span> Tipsters)</h2>
-            <p class="small-note">Unpopular winners pay the highest points. Points: 10 + 100 × (1 − pick share)</p>
+            <h2>Crowd Picks (<span id="crowd-total-players">142</span> Tipsters)</h2>
+            <p class="small-note">Unpopular winners pay the highest score. Reward: 10 + 100 * (1 - pick share).</p>
           </div>
           <div class="crowd-list" id="crowd-list">
-            <!-- Dynamically populated -->
+            <!-- Populated via script -->
           </div>
         </section>
 
@@ -68,8 +74,8 @@
         <section id="replay-view" class="view-panel">
           <div class="replay-stage">
             <div class="track-header">
-              <span id="replay-status">PREPARING AT THE GATES...</span>
-              <button id="btn-start-race" class="control-btn">▶ START REPLAY</button>
+              <span id="replay-status">AT THE GATES</span>
+              <button id="btn-start-race" class="control-btn">START REPLAY</button>
             </div>
             <canvas id="raceCanvas" width="800" height="240"></canvas>
             <div class="commentary-bar">
@@ -77,21 +83,40 @@
               <span id="commentary-text">Horses approaching the starting gate...</span>
             </div>
           </div>
+
           <div id="results-summary" class="results-box hidden">
-            <h3>Race Finished!</h3>
-            <div id="results-order"></div>
+            <div class="results-header">
+              <h3>OFFICIAL RESULT</h3>
+              <span id="result-margin" class="result-margin">Won by a neck</span>
+            </div>
+            <div id="results-order" class="results-order-grid"></div>
+            
+            <div class="share-box">
+              <p class="share-desc">Share your score to the post comments as a reply to the official race results:</p>
+              <button id="btn-share-result" class="btn-share">
+                Share My Result as u/Trickstreet955
+              </button>
+            </div>
           </div>
         </section>
 
         <!-- 4. LEADERBOARD VIEW -->
         <section id="leaderboard-view" class="view-panel">
-          <h2>Season Tipsters</h2>
+          <div class="lb-header">
+            <h2>Season Standings</h2>
+            <div class="flair-toggle-wrap">
+              <label class="toggle-label" for="flair-opt-in">
+                <input type="checkbox" id="flair-opt-in" />
+                <span>Show Top Tipster user flair</span>
+              </label>
+            </div>
+          </div>
           <table class="derby-table" id="leaderboard-table">
             <thead>
               <tr>
                 <th>Rank</th>
                 <th>Tipster</th>
-                <th>Winners</th>
+                <th>Wins</th>
                 <th>Points</th>
               </tr>
             </thead>
@@ -99,6 +124,14 @@
           </table>
         </section>
       </main>
+
+      <footer class="derby-footer">
+        <a id="link-report" href="https://www.reddit.com/message/compose?to=r/YourSubreddit" target="_blank" rel="noopener">
+          Report an issue to moderators
+        </a>
+        <span class="footer-sep">/</span>
+        <span>A daily prediction game. Free points only, no real or virtual stakes.</span>
+      </footer>
     </div>
 
     <script type="module" src="./game.ts"></script>
