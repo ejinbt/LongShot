@@ -1,0 +1,74 @@
+{
+  "day": 1,
+  "dateUtc": "2026-12-01",
+  "conditions": {
+    "track": "muddy",
+    "dist": "mile",
+    "crowd": "quiet"
+  },
+  "horses": [
+    {
+      "id": 1,
+      "name": "Thunderhoof",
+      "speed": 5,
+      "stamina": 2,
+      "mud": "hates",
+      "nerves": "calm",
+      "silk": "#E63946",
+      "form": [1, 4, 2]
+    },
+    {
+      "id": 2,
+      "name": "Mudlark",
+      "speed": 2,
+      "stamina": 4,
+      "mud": "loves",
+      "nerves": "calm",
+      "silk": "#457B9D",
+      "form": [3, 1, 1]
+    },
+    {
+      "id": 3,
+      "name": "Biscuit",
+      "speed": 3,
+      "stamina": 3,
+      "mud": "loves",
+      "nerves": "nervous",
+      "silk": "#E9C46A",
+      "form": [2, 5, 2]
+    },
+    {
+      "id": 4,
+      "name": "Lady Zoom",
+      "speed": 4,
+      "stamina": 3,
+      "mud": "neutral",
+      "nerves": "calm",
+      "silk": "#F4A261",
+      "form": [1, 2, 3]
+    },
+    {
+      "id": 5,
+      "name": "Old Rusty",
+      "speed": 2,
+      "stamina": 5,
+      "mud": "neutral",
+      "nerves": "calm",
+      "silk": "#2A9D8F",
+      "form": [4, 3, 4]
+    },
+    {
+      "id": 6,
+      "name": "Comet Kid",
+      "speed": 4,
+      "stamina": 4,
+      "mud": "hates",
+      "nerves": "nervous",
+      "silk": "#9B5DE5",
+      "form": [5, 1, 6]
+    }
+  ],
+  "status": "open",
+  "closesAt": 1796169600000,
+  "myTip": null
+}
