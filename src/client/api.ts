@@ -7,6 +7,7 @@ import resultMock from '../../mock/result.json' with { type: 'json' };
 import leaderboardMock from '../../mock/leaderboard.json' with { type: 'json' };
 
 const USE_MOCK = true;
+export const IS_MOCK_MODE = USE_MOCK;
 
 export async function fetchToday(): Promise<RaceCard> {
   if (USE_MOCK) {
@@ -33,16 +34,25 @@ export async function submitTip(tip: Tip): Promise<{ status: string; message: st
   return res.json();
 }
 
-export async function fetchCrowd(day: number): Promise<CrowdView> {
+/**
+ * Fetches community crowd shares. Returns null if the server responds 403
+ * (crowd picks stay hidden until the player locks in their tip).
+ */
+export async function fetchCrowd(day: number): Promise<CrowdView | null> {
   if (USE_MOCK) {
     return structuredClone(crowdMock) as CrowdView;
   }
   const res = await fetch(`/api/crowd/${day}`);
-  if (!res.ok) throw new Error('Crowd picks locked');
+  if (res.status === 403) return null;
+  if (!res.ok) throw new Error('Failed to load crowd picks');
   return res.json();
 }
 
-export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdView): Promise<RaceResult> {
+/**
+ * Fetches official stored race result. Returns null if the server responds 404
+ * (the daily race has not run yet).
+ */
+export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdView | null): Promise<RaceResult | null> {
   if (USE_MOCK) {
     // Generate full ~280-tick deterministic frames from the shared engine so the mock replay
     // renders real gallops, stumbles, and commentary synced to today's conditions.
@@ -66,7 +76,8 @@ export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdVie
     return structuredClone(resultMock) as RaceResult;
   }
   const res = await fetch(`/api/result/${day}`);
-  if (!res.ok) throw new Error('Race result not available yet');
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Failed to load race result');
   return res.json();
 }
 
@@ -75,6 +86,6 @@ export async function fetchLeaderboard(): Promise<Leaderboard> {
     return structuredClone(leaderboardMock) as Leaderboard;
   }
   const res = await fetch('/api/leaderboard');
-  if (!res.ok) throw new Error('Failed to load leaderboard');
+  if (!res.ok) return { season: [], horses: [] };
   return res.json();
 }

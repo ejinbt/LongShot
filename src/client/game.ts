@@ -1,5 +1,5 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
-import { fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
+import { IS_MOCK_MODE, fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
 import { renderHorsePortraitToCanvas, HORSE_PALETTES } from './sprites/horses.js';
 import { RaceTrackRenderer } from './sprites/track.js';
 import {
@@ -21,8 +21,8 @@ const STORAGE_SKIP_INTRO_KEY = 'daily_derby_skip_intro_v1';
 
 class DerbyApp {
   private todayData!: RaceCard;
-  private crowdData!: CrowdView;
-  private resultData!: RaceResult;
+  private crowdData: CrowdView | null = null;
+  private resultData: RaceResult | null = null;
   private leaderboardData!: Leaderboard;
 
   private currentScreen: ScreenId = 'intro';
@@ -182,16 +182,33 @@ class DerbyApp {
   private async loadData() {
     this.todayData = await fetchToday();
     const day = this.todayData.day;
+
+    // On the real server, /api/crowd/:day returns 403 until the player tips,
+    // and /api/result/:day returns 404 until the daily race has run.
     const [crowd, leaderboard] = await Promise.all([
       fetchCrowd(day),
       fetchLeaderboard(),
     ]);
     this.crowdData = crowd;
     this.leaderboardData = leaderboard;
-    this.resultData = await fetchResult(day, this.todayData, this.crowdData);
 
-    // Restore server tip or returning-player locally locked daily tip
-    const restoredTip = this.todayData.myTip ?? this.loadPersistedTip(day);
+    if (IS_MOCK_MODE || this.todayData.status === 'finished') {
+      this.resultData = await fetchResult(day, this.todayData, this.crowdData);
+    } else {
+      this.resultData = null;
+    }
+
+    // Drive countdown from real server post-time (`closesAt`) in live mode;
+    // keep the 12:00 demo clock in local mock mode.
+    if (!IS_MOCK_MODE && this.todayData.closesAt) {
+      const closesMs = new Date(this.todayData.closesAt).getTime();
+      if (Number.isFinite(closesMs)) {
+        this.remainingCountdownSeconds = Math.max(0, Math.floor((closesMs - Date.now()) / 1000));
+      }
+    }
+
+    // Restore server tip (or returning-player locally locked daily tip in mock mode)
+    const restoredTip = this.todayData.myTip ?? (IS_MOCK_MODE ? this.loadPersistedTip(day) : null);
     if (restoredTip) {
       this.lockedTip = restoredTip;
       this.selectedHorseId = restoredTip.horseId;
@@ -613,13 +630,16 @@ class DerbyApp {
     }
 
     if (btnLock) {
-      const isFinalLocked =
-        (this.todayData.status === 'finished' || this.todayData.status === 'closed' || this.hasWatchedOfficialFinish) &&
-        this.lockedTip !== null;
+      const isRaceOver =
+        this.todayData.status === 'finished' || this.todayData.status === 'closed' || this.hasWatchedOfficialFinish;
+      const isServerLocked = !IS_MOCK_MODE && this.lockedTip !== null;
 
-      if (isFinalLocked) {
+      if (isRaceOver && this.lockedTip !== null) {
         const backed = this.todayData.horses.find((h) => h.id === this.lockedTip?.horseId);
         btnLock.textContent = `Daily Ticket Locked (#${backed?.id ?? ''}) · View Results`;
+      } else if (isServerLocked) {
+        const backed = this.todayData.horses.find((h) => h.id === this.lockedTip?.horseId);
+        btnLock.textContent = `Daily Ticket Locked (#${backed?.id ?? ''}) · Return to Track`;
       } else if (this.lockedTip && this.lockedTip.horseId === horse.id) {
         btnLock.textContent = `Return to Track (#${horse.id} ${horse.name})`;
       } else if (this.lockedTip) {
@@ -667,13 +687,23 @@ class DerbyApp {
   }
 
   private async confirmAndLockTip() {
-    const isFinalLocked =
-      (this.todayData.status === 'finished' || this.todayData.status === 'closed' || this.hasWatchedOfficialFinish) &&
-      this.lockedTip !== null;
+    const isRaceOver =
+      this.todayData.status === 'finished' || this.todayData.status === 'closed' || this.hasWatchedOfficialFinish;
 
-    if (isFinalLocked) {
+    if (isRaceOver && this.lockedTip !== null) {
       sound.playButtonTap();
-      this.showScreen('results');
+      if (this.resultData) {
+        this.showScreen('results');
+      } else {
+        this.showScreen('race', { autoStartRace: false });
+      }
+      return;
+    }
+
+    // On the real server, tips are permanently locked once submitted (1 per user per day)
+    if (!IS_MOCK_MODE && this.lockedTip !== null) {
+      sound.playButtonTap();
+      this.showScreen('race', { autoStartRace: false });
       return;
     }
 
@@ -687,16 +717,32 @@ class DerbyApp {
       actionPayload = { kind: 'bell', horseId: this.bellTargetId };
     }
 
-    this.lockedTip = {
+    const candidateTip: Tip = {
       horseId: horse.id,
       action: actionPayload,
     };
-    this.savePersistedTip(this.todayData.day, this.lockedTip);
 
     try {
-      await submitTip(this.lockedTip);
+      await submitTip(candidateTip);
+    } catch (err) {
+      if (!IS_MOCK_MODE) {
+        const msg = err instanceof Error ? err.message : 'Could not submit tip';
+        this.showToast(msg);
+        return;
+      }
+    }
+
+    this.lockedTip = candidateTip;
+    if (IS_MOCK_MODE) {
+      this.savePersistedTip(this.todayData.day, this.lockedTip);
+    }
+
+    // Crowd picks unlock right after tipping on the live server!
+    try {
+      const freshCrowd = await fetchCrowd(this.todayData.day);
+      if (freshCrowd) this.crowdData = freshCrowd;
     } catch {
-      // Mock fallback
+      // Keep existing crowd state if unavailable
     }
 
     this.refreshLockedBannerAndRail();
@@ -754,12 +800,26 @@ class DerbyApp {
     const tacticIcon = document.getElementById('ticket-tactic-icon');
     const tacticText = document.getElementById('ticket-tactic-text');
     const preraceHint = document.getElementById('prerace-hint');
+    const changeTipBtn = document.getElementById('btn-change-tip');
+    const startNowBtn = document.getElementById('btn-start-race-now');
+
+    // In live mode, server locks 1 tip per day and starts at scheduled UTC post time
+    if (changeTipBtn) {
+      changeTipBtn.textContent = IS_MOCK_MODE ? 'Change Pick' : 'Paddock';
+    }
+    if (startNowBtn) {
+      startNowBtn.classList.toggle('hidden', !IS_MOCK_MODE && !this.resultData);
+    }
 
     if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
 
-    const share = this.crowdData.share[horse.id - 1] ?? 0.16;
-    const estPts = Math.max(25, Math.round(100 * (1 - share)));
-    if (payoffEl) payoffEl.textContent = `IF WINS: +${estPts} PTS`;
+    if (this.crowdData) {
+      const share = this.crowdData.share[horse.id - 1] ?? 0.16;
+      const estPts = Math.max(25, Math.round(100 * (1 - share)));
+      if (payoffEl) payoffEl.textContent = `IF WINS: +${estPts} PTS`;
+    } else if (payoffEl) {
+      payoffEl.textContent = 'LOCKED · ODDS UPDATING';
+    }
 
     if (this.lockedTip?.action?.kind === 'carrot') {
       if (tacticIcon) tacticIcon.innerHTML = ICONS.carrot;
@@ -774,7 +834,8 @@ class DerbyApp {
     }
 
     if (preraceHint) {
-      preraceHint.textContent = `Gates open at 00:00 · ${this.crowdData.players} tipsters`;
+      const tipsterText = this.crowdData ? ` · ${this.crowdData.players} tipsters` : '';
+      preraceHint.textContent = `Gates open at 00:00${tipsterText}`;
     }
 
     // Start live idle animation of the 6 horses waiting in the starting gates!
@@ -788,7 +849,7 @@ class DerbyApp {
       this.todayData.conditions.crowd
     );
 
-    // Start live ticking 12:00 countdown right on the track
+    // Start live ticking countdown right on the track
     this.startCountdownLoop();
   }
 
@@ -822,9 +883,37 @@ class DerbyApp {
         this.updateTimerDisplay(true);
       } else {
         this.stopCountdownLoop();
-        this.startLiveRace();
+        if (this.resultData) {
+          this.startLiveRace();
+        } else {
+          this.pollForOfficialResult();
+        }
       }
     }, 1000);
+  }
+
+  private async pollForOfficialResult() {
+    const hudPhase = document.getElementById('hud-phase-label');
+    if (hudPhase) hudPhase.textContent = 'POST TIME · CALLING HORSES TO GATE...';
+
+    try {
+      const res = await fetchResult(this.todayData.day, this.todayData, this.crowdData);
+      if (res) {
+        this.resultData = res;
+        this.startLiveRace();
+        return;
+      }
+    } catch {
+      // Wait and retry
+    }
+
+    if (this.currentScreen === 'race' && !this.isRacing) {
+      window.setTimeout(() => {
+        if (this.currentScreen === 'race' && !this.isRacing) {
+          this.pollForOfficialResult();
+        }
+      }, 4000);
+    }
   }
 
   private stopCountdownLoop() {
@@ -835,9 +924,13 @@ class DerbyApp {
   }
 
   private updateTimerDisplay(animateTick: boolean) {
-    const mins = Math.floor(this.remainingCountdownSeconds / 60);
+    const hrs = Math.floor(this.remainingCountdownSeconds / 3600);
+    const mins = Math.floor((this.remainingCountdownSeconds % 3600) / 60);
     const secs = this.remainingCountdownSeconds % 60;
-    const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    const formatted =
+      hrs > 0
+        ? `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+        : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
     const bigEl = document.getElementById('big-timer-display');
     const inlineEl = document.getElementById('hud-timer-inline');
@@ -858,6 +951,10 @@ class DerbyApp {
      SCREEN 3B: LIVE RACE EXECUTION + ARCADE PHYSICS FX
      ------------------------------------------------------------------------ */
   private startLiveRace() {
+    if (!this.resultData) {
+      this.showToast('Official race results are not ready yet');
+      return;
+    }
     this.stopIdleLoop();
     this.stopCountdownLoop();
     this.stopActiveRace();
@@ -1040,6 +1137,7 @@ class DerbyApp {
      SCREEN 4: RESULTS, PHOTO-FINISH PRINT, ROSETTE FLUTTER & CONFETTI
      ------------------------------------------------------------------------ */
   private ensurePhotoFinishRendered(targetCanvas: HTMLCanvasElement) {
+    if (!this.resultData) return;
     const winnerId = this.resultData.order[0];
     const frames = this.resultData.frames;
     let positions = this.photoFinishPositions;
@@ -1065,11 +1163,13 @@ class DerbyApp {
   }
 
   private renderOfficialResults() {
-    const winnerId = this.resultData.order[0];
+    if (!this.resultData) return;
+    const result = this.resultData;
+    const winnerId = result.order[0];
     const winner = this.todayData.horses.find((h) => h.id === winnerId) || this.todayData.horses[0];
     const winnerPal = HORSE_PALETTES[winner.id];
     const tippedId = this.lockedTip?.horseId ?? this.selectedHorseId;
-    const userRank = this.resultData.order.indexOf(tippedId) + 1;
+    const userRank = result.order.indexOf(tippedId) + 1;
     const userWon = userRank === 1;
 
     const portrait = document.getElementById('winner-portrait') as HTMLCanvasElement | null;
@@ -1097,7 +1197,7 @@ class DerbyApp {
     }
     if (photoPlateCode) photoPlateCode.textContent = `DAY ${dayStr} · OFFICIAL`;
     if (photoWinnerCap) photoWinnerCap.textContent = `#${winner.id} ${winner.name}`;
-    if (photoMarginCap) photoMarginCap.textContent = `Won ${this.resultData.margin} at the wire`;
+    if (photoMarginCap) photoMarginCap.textContent = `Won ${result.margin} at the wire`;
 
     const eyebrow = document.getElementById('result-eyebrow');
     const headline = document.getElementById('verdict-headline');
@@ -1107,13 +1207,13 @@ class DerbyApp {
     if (headline) headline.textContent = `${winner.name} wins`;
 
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
-    const share = this.crowdData.share[winner.id - 1] ?? 0.16;
+    const share = this.crowdData?.share[winner.id - 1] ?? 0.16;
     const ptsEarned = Math.max(25, Math.round(100 * (1 - share)));
 
     if (sub) {
       if (userWon) {
         sound.playVictoryFanfare();
-        animateCounter(sub, 0, ptsEarned, 650, (v) => `Won ${this.resultData.margin} · +${v} pts earned`);
+        animateCounter(sub, 0, ptsEarned, 650, (v) => `Won ${result.margin} · +${v} pts earned`);
         const mastheadScore = document.getElementById('masthead-score');
         if (mastheadScore) {
           animateCounter(
@@ -1131,7 +1231,7 @@ class DerbyApp {
         }
       } else {
         sound.playFinishCadence();
-        sub.textContent = `Won ${this.resultData.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
+        sub.textContent = `Won ${result.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
       }
     }
 
@@ -1139,7 +1239,7 @@ class DerbyApp {
     if (!podiumList) return;
     podiumList.innerHTML = '';
 
-    this.resultData.order.forEach((horseId, idx) => {
+    result.order.forEach((horseId, idx) => {
       const h = this.todayData.horses.find((item) => item.id === horseId);
       if (!h) return;
       const pal = HORSE_PALETTES[h.id];
@@ -1161,6 +1261,7 @@ class DerbyApp {
   }
 
   private shareResultToClipboard() {
+    if (!this.resultData) return;
     const winnerId = this.resultData.order[0];
     const tippedId = this.lockedTip?.horseId ?? this.selectedHorseId;
     const picked = this.todayData.horses.find((h) => h.id === tippedId);
@@ -1349,7 +1450,7 @@ class DerbyApp {
     const plateCode = document.getElementById('lightbox-plate-code');
     const titleEl = document.getElementById('lightbox-photo-title');
     const subEl = document.getElementById('lightbox-photo-sub');
-    if (!scrim || !lbCanvas) return;
+    if (!scrim || !lbCanvas || !this.resultData) return;
 
     sound.playCardFlip();
     this.ensurePhotoFinishRendered(lbCanvas);
@@ -1369,7 +1470,7 @@ class DerbyApp {
 
   private downloadPhotoFinishPrint() {
     const srcCanvas = document.getElementById('lightbox-photo-canvas') as HTMLCanvasElement | null;
-    if (!srcCanvas) return;
+    if (!srcCanvas || !this.resultData) return;
 
     const winnerId = this.resultData.order[0];
     const winner = this.todayData.horses.find((h) => h.id === winnerId) || this.todayData.horses[0];
@@ -1473,14 +1574,15 @@ class DerbyApp {
       }
     }
 
-    const share = this.crowdData.share[horse.id - 1] ?? 0.16;
-    const estPts = Math.max(25, Math.round(100 * (1 - share)));
-    if (shareEl) shareEl.textContent = `${Math.round(share * 100)}%`;
-    if (payoffEl) payoffEl.textContent = `+${estPts} PTS`;
+    const share = this.crowdData?.share[horse.id - 1];
+    const estPts = share !== undefined ? Math.max(25, Math.round(100 * (1 - share))) : null;
+    if (shareEl) shareEl.textContent = share !== undefined ? `${Math.round(share * 100)}%` : 'TBD';
+    if (payoffEl) payoffEl.textContent = estPts !== null ? `+${estPts} PTS` : 'UPDATING';
 
-    const finished = this.hasWatchedOfficialFinish || this.todayData.status === 'finished';
-    const winnerId = this.resultData.order[0];
-    const userRank = this.resultData.order.indexOf(horse.id) + 1;
+    const finished =
+      (this.hasWatchedOfficialFinish || this.todayData.status === 'finished') && this.resultData !== null;
+    const winnerId = this.resultData?.order[0] ?? -1;
+    const userRank = this.resultData ? this.resultData.order.indexOf(horse.id) + 1 : 0;
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
 
     if (stampEl && statusEl) {
@@ -1488,7 +1590,7 @@ class DerbyApp {
       if (finished && winnerId === horse.id) {
         stampEl.textContent = 'PAID WINNER';
         stampEl.classList.add('winner');
-        statusEl.textContent = `1ST (+${estPts})`;
+        statusEl.textContent = estPts !== null ? `1ST (+${estPts})` : '1ST PLACE';
       } else if (finished) {
         stampEl.textContent = 'SETTLED';
         statusEl.textContent = `PLACED ${userRank}${suffix[userRank - 1]?.toUpperCase() || 'TH'}`;
@@ -1508,10 +1610,11 @@ class DerbyApp {
     const dayStr = String(this.todayData.day).padStart(2, '0');
     const { track, dist } = this.todayData.conditions;
     const condLabel = `${track === 'muddy' ? 'MUDDY' : 'DRY'} ${dist.toUpperCase()}`;
-    const share = this.crowdData.share[horse.id - 1] ?? 0.16;
-    const estPts = Math.max(25, Math.round(100 * (1 - share)));
-    const finished = this.hasWatchedOfficialFinish || this.todayData.status === 'finished';
-    const won = finished && this.resultData.order[0] === horse.id;
+    const share = this.crowdData?.share[horse.id - 1];
+    const estPts = share !== undefined ? Math.max(25, Math.round(100 * (1 - share))) : null;
+    const finished =
+      (this.hasWatchedOfficialFinish || this.todayData.status === 'finished') && this.resultData !== null;
+    const won = finished && this.resultData?.order[0] === horse.id;
 
     const exp = document.createElement('canvas');
     exp.width = 560;
@@ -1598,8 +1701,8 @@ class DerbyApp {
 
     // Ledger row
     const cols = [
-      { k: 'CROWD BACKING', v: `${Math.round(share * 100)}%` },
-      { k: 'WIN PAYOFF', v: `+${estPts} PTS` },
+      { k: 'CROWD BACKING', v: share !== undefined ? `${Math.round(share * 100)}%` : 'TBD' },
+      { k: 'WIN PAYOFF', v: estPts !== null ? `+${estPts} PTS` : 'UPDATING' },
       { k: 'STATUS', v: won ? '1ST PLACE' : finished ? 'OFFICIAL' : 'AT POST' },
     ];
     cols.forEach((col, i) => {

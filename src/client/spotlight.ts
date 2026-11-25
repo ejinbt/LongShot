@@ -182,8 +182,15 @@ class SpotlightDerby {
 
   private async loadData() {
     this.todayData = await fetchToday();
-    this.crowdData = await fetchCrowd(this.todayData.day);
-    this.resultData = await fetchResult(this.todayData.day, this.todayData, this.crowdData);
+    const crowd = await fetchCrowd(this.todayData.day);
+    this.crowdData = crowd ?? {
+      players: 0,
+      share: [0, 0, 0, 0, 0, 0],
+      carrots: [0, 0, 0, 0, 0, 0],
+      bells: [0, 0, 0, 0, 0, 0],
+    };
+    const res = await fetchResult(this.todayData.day, this.todayData, this.crowdData);
+    if (res) this.resultData = res;
     this.leaderboardData = await fetchLeaderboard();
     this.inspectedId = this.todayData.horses[0]?.id ?? 1;
   }
@@ -642,7 +649,8 @@ class SpotlightDerby {
         this.todayData.day
       );
       this.trackRenderer.setTipHorse(this.lockedTip?.horseId ?? this.inspectedId);
-      this.resultData = await fetchResult(this.todayData.day, this.todayData, this.crowdData);
+      const res = await fetchResult(this.todayData.day, this.todayData, this.crowdData);
+      if (res) this.resultData = res;
       this.renderMastheadAndConditions();
       this.renderSpotlightCard();
       this.startIdleLoop();
