@@ -77,11 +77,13 @@
             <div class="track-header">
               <span id="replay-status">AT THE STARTING GATE</span>
               <div class="track-controls">
+                <button id="btn-toggle-track" class="control-btn control-btn-secondary" type="button" title="Preview Dry vs Muddy track">MUDDY</button>
+                <button id="btn-toggle-crowd" class="control-btn control-btn-secondary" type="button" title="Preview Quiet vs Loud crowd">QUIET CROWD</button>
                 <button id="btn-start-race" class="control-btn" type="button">START REPLAY</button>
                 <button id="btn-skip-race" class="control-btn control-btn-secondary hidden" type="button">SKIP</button>
               </div>
             </div>
-            <canvas id="raceCanvas" width="960" height="384"></canvas>
+            <canvas id="raceCanvas" width="440" height="240"></canvas>
             <div class="commentary-bar">
               <span class="comm-badge">CALL:</span>
               <span id="commentary-text">Horses lined up at the starting gate.</span>
