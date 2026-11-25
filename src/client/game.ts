@@ -1,24 +1,20 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Horse, Tip } from '../shared/types.js';
 import { fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
 import { renderHorsePortraitToCanvas, HORSE_PALETTES } from './sprites/horses.js';
-import { RaceTrackRenderer, CANVAS_W, CANVAS_H } from './sprites/track.js';
+import { RaceTrackRenderer } from './sprites/track.js';
+import {
+  getSignatureRibbonCss,
+  getHorseSilkStripCss,
+  getTicketStubCss,
+  getWinnerRosetteSvg,
+  getBackgroundPatternCss,
+} from './sprites/patterns.js';
+import { ICONS } from './sprites/icons.js';
 
 type ScreenId = 'intro' | 'paddock' | 'countdown' | 'race' | 'results';
 
 const STORAGE_THEME_KEY = 'daily_derby_theme_v1';
 const STORAGE_SKIP_INTRO_KEY = 'daily_derby_skip_intro_v1';
-
-function getHorseOdds(horse: Horse): string {
-  const oddsMap: Record<number, string> = {
-    1: '3-1',
-    2: '8-1',
-    3: '5-2',
-    4: '12-1',
-    5: '4-1',
-    6: '6-1',
-  };
-  return oddsMap[horse.id] || `${6 - horse.speed + 1}-1`;
-}
 
 class DerbyApp {
   private todayData!: RaceCard;
@@ -32,25 +28,24 @@ class DerbyApp {
   private bellTargetId: number | null = null;
   private lockedTip: Tip | null = null;
 
-  // Race & Canvas state
   private trackRenderer!: RaceTrackRenderer;
   private canvasCtx!: CanvasRenderingContext2D;
   private raceTimer: number | null = null;
   private countdownInterval: number | null = null;
-  private remainingCountdownSeconds: number = 12 * 60; // 12 minutes
+  private remainingCountdownSeconds = 12 * 60;
   private isRacing = false;
   private stumbleUntil: Record<number, number> = {};
 
   async init() {
+    this.applyPatternsAndIcons();
     this.setupTheme();
     await this.loadData();
     this.setupCanvasRenderer();
     this.populateMasthead();
-    this.setupScreensNavigation();
-    this.setupPaddockUI();
-    this.setupRaceControls();
+    this.setupNavigation();
+    this.buildPortraitRail();
+    this.setupPaddockActions();
 
-    // Determine starting screen
     const skipIntro = localStorage.getItem(STORAGE_SKIP_INTRO_KEY) === 'true';
     if (this.todayData.status === 'finished') {
       this.showScreen('results');
@@ -63,6 +58,35 @@ class DerbyApp {
     } else {
       this.showScreen('intro');
     }
+  }
+
+  /* ------------------------------------------------------------------------
+     HANDCRAFTED PATTERNS & PIXEL ICONS
+     ------------------------------------------------------------------------ */
+  private applyPatternsAndIcons() {
+    const bgLayer = document.getElementById('bg-pattern-layer');
+    if (bgLayer) {
+      bgLayer.style.backgroundImage = getBackgroundPatternCss();
+    }
+
+    const ribbonCss = getSignatureRibbonCss();
+    const topRibbon = document.getElementById('turf-ribbon');
+    const introBar = document.getElementById('intro-ribbon-bar');
+    if (topRibbon) topRibbon.style.backgroundImage = ribbonCss;
+    if (introBar) introBar.style.backgroundImage = ribbonCss;
+
+    const ticketEdge = document.getElementById('ticket-pattern-edge');
+    if (ticketEdge) ticketEdge.style.backgroundImage = getTicketStubCss();
+
+    // Inject pixel carrot & bell icons everywhere they appear
+    const iconCarrot = document.getElementById('icon-carrot');
+    const iconBell = document.getElementById('icon-bell');
+    const introCarrot = document.getElementById('intro-carrot-icon');
+    const introBell = document.getElementById('intro-bell-icon');
+    if (iconCarrot) iconCarrot.innerHTML = ICONS.carrot;
+    if (iconBell) iconBell.innerHTML = ICONS.bell;
+    if (introCarrot) introCarrot.innerHTML = ICONS.carrot;
+    if (introBell) introBell.innerHTML = ICONS.bell;
   }
 
   /* ------------------------------------------------------------------------
@@ -85,30 +109,34 @@ class DerbyApp {
   }
 
   /* ------------------------------------------------------------------------
-     THEME MANAGEMENT
+     THEME MANAGEMENT (Warm Paper Light <-> Turf Club Dark)
      ------------------------------------------------------------------------ */
   private setupTheme() {
-    const themeBtn = document.getElementById('btn-theme-toggle');
-    const themeLabel = document.getElementById('theme-label');
-    const savedTheme = localStorage.getItem(STORAGE_THEME_KEY);
+    const btn = document.getElementById('btn-theme-toggle');
+    const label = document.getElementById('theme-label');
+    const icon = document.getElementById('theme-icon');
+    const saved = localStorage.getItem(STORAGE_THEME_KEY);
 
-    const applyTheme = (isDark: boolean) => {
+    const apply = (isDark: boolean) => {
       if (isDark) {
         document.documentElement.setAttribute('data-theme', 'dark');
-        if (themeLabel) themeLabel.textContent = 'Light';
+        if (label) label.textContent = 'PAPER';
+        if (icon) icon.innerHTML = ICONS.sun;
+        btn?.setAttribute('aria-pressed', 'true');
       } else {
         document.documentElement.removeAttribute('data-theme');
-        if (themeLabel) themeLabel.textContent = 'Dark';
+        if (label) label.textContent = 'TURF';
+        if (icon) icon.innerHTML = ICONS.moon;
+        btn?.setAttribute('aria-pressed', 'false');
       }
     };
 
-    applyTheme(savedTheme === 'dark');
+    apply(saved === 'dark');
 
-    themeBtn?.addEventListener('click', () => {
-      const isCurrentlyDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      const nextIsDark = !isCurrentlyDark;
-      applyTheme(nextIsDark);
-      localStorage.setItem(STORAGE_THEME_KEY, nextIsDark ? 'dark' : 'light');
+    btn?.addEventListener('click', () => {
+      const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+      apply(nextDark);
+      localStorage.setItem(STORAGE_THEME_KEY, nextDark ? 'dark' : 'light');
     });
   }
 
@@ -116,21 +144,25 @@ class DerbyApp {
      MASTHEAD
      ------------------------------------------------------------------------ */
   private populateMasthead() {
-    const dayBadge = document.getElementById('masthead-day');
-    const weatherPill = document.getElementById('masthead-weather');
-    const userHandle = document.getElementById('masthead-user');
-    const userScore = document.getElementById('masthead-score');
+    const dayEl = document.getElementById('masthead-day');
+    const weatherIcon = document.getElementById('masthead-weather-icon');
+    const weatherText = document.getElementById('masthead-weather-text');
+    const introLead = document.getElementById('intro-condition-lead');
+    const ticketDay = document.getElementById('ticket-day');
 
-    if (dayBadge) dayBadge.textContent = `DAY ${String(this.todayData.day).padStart(2, '0')}`;
-    if (weatherPill) {
-      const trackName = this.todayData.conditions.track === 'muddy' ? 'Muddy Mile' : 'Firm Turf';
-      weatherPill.textContent = trackName;
-    }
-    if (userHandle) {
-      userHandle.textContent = 'u/Trickstreet955';
-    }
-    if (userScore) {
-      userScore.textContent = '290 pts';
+    const dayStr = String(this.todayData.day).padStart(2, '0');
+    if (dayEl) dayEl.textContent = `DAY ${dayStr}`;
+    if (ticketDay) ticketDay.textContent = dayStr;
+
+    const { track, dist, crowd } = this.todayData.conditions;
+    const trackLabel = track === 'muddy' ? 'Muddy' : 'Dry';
+    const distLabel = dist.charAt(0).toUpperCase() + dist.slice(1);
+    if (weatherIcon) weatherIcon.innerHTML = track === 'muddy' ? ICONS.muddy : ICONS.dry;
+    if (weatherText) weatherText.textContent = `${trackLabel} ${distLabel}`;
+
+    if (introLead) {
+      const crowdText = crowd === 'loud' ? 'Loud crowd packing the stands.' : 'Quiet crowd in the stands.';
+      introLead.textContent = `${trackLabel} ${dist} today. ${crowdText}`;
     }
   }
 
@@ -139,17 +171,11 @@ class DerbyApp {
      ------------------------------------------------------------------------ */
   private showScreen(screenId: ScreenId) {
     this.currentScreen = screenId;
-    const screens = document.querySelectorAll<HTMLElement>('.game-screen');
-    screens.forEach((el) => {
+    document.querySelectorAll<HTMLElement>('.game-screen').forEach((el) => {
       el.classList.remove('active');
     });
+    document.getElementById(`screen-${screenId}`)?.classList.add('active');
 
-    const target = document.getElementById(`screen-${screenId}`);
-    if (target) {
-      target.classList.add('active');
-    }
-
-    // Screen specific hooks
     if (screenId === 'race') {
       this.startLiveRace();
     } else {
@@ -157,14 +183,14 @@ class DerbyApp {
     }
 
     if (screenId === 'countdown') {
-      this.startCountdownLoop();
       this.renderCountdownTicket();
+      this.startCountdownLoop();
     } else {
       this.stopCountdownLoop();
     }
 
     if (screenId === 'paddock') {
-      this.renderPaddockHero();
+      this.renderSpotlightHero();
     }
 
     if (screenId === 'results') {
@@ -172,214 +198,238 @@ class DerbyApp {
     }
   }
 
-  private setupScreensNavigation() {
-    // Screen 1: How to play -> Enter Paddock
-    const btnEnterPaddock = document.getElementById('btn-enter-paddock');
-    const chkSkipIntro = document.getElementById('chk-skip-intro') as HTMLInputElement | null;
-
-    btnEnterPaddock?.addEventListener('click', () => {
-      if (chkSkipIntro?.checked) {
+  private setupNavigation() {
+    const chkSkip = document.getElementById('chk-skip-intro') as HTMLInputElement | null;
+    document.getElementById('btn-enter-paddock')?.addEventListener('click', () => {
+      if (chkSkip?.checked) {
         localStorage.setItem(STORAGE_SKIP_INTRO_KEY, 'true');
       }
       this.showScreen('paddock');
     });
 
-    // Screen 2: Paddock -> View Rules
-    const btnBackToRules = document.getElementById('btn-back-to-rules');
-    btnBackToRules?.addEventListener('click', () => {
+    document.getElementById('btn-back-to-rules')?.addEventListener('click', () => {
       this.showScreen('intro');
     });
 
-    // Screen 3: Countdown -> Change Tip
-    const btnChangeTip = document.getElementById('btn-change-tip');
-    btnChangeTip?.addEventListener('click', () => {
+    document.getElementById('btn-change-tip')?.addEventListener('click', () => {
       this.showScreen('paddock');
     });
 
-    // Screen 3: Countdown -> Start Race Now
-    const btnStartRaceNow = document.getElementById('btn-start-race-now');
-    btnStartRaceNow?.addEventListener('click', () => {
+    document.getElementById('btn-start-race-now')?.addEventListener('click', () => {
       this.showScreen('race');
     });
 
-    // Screen 4: Race -> Skip / Fast-Forward
-    const btnSkip = document.getElementById('btn-skip-to-finish');
-    btnSkip?.addEventListener('click', () => {
+    document.getElementById('btn-skip-to-finish')?.addEventListener('click', () => {
       this.showScreen('results');
     });
 
-    // Screen 5: Results -> Replay Race
-    const btnReplay = document.getElementById('btn-replay-race');
-    btnReplay?.addEventListener('click', () => {
+    document.getElementById('btn-replay-race')?.addEventListener('click', () => {
       this.showScreen('race');
     });
 
-    // Screen 5: Results -> Back to Paddock
-    const btnNewPick = document.getElementById('btn-new-pick');
-    btnNewPick?.addEventListener('click', () => {
+    document.getElementById('btn-new-pick')?.addEventListener('click', () => {
       this.showScreen('paddock');
     });
 
-    // Screen 5: Results -> Share to Reddit
-    const btnShare = document.getElementById('btn-share-reddit');
-    btnShare?.addEventListener('click', () => {
+    document.getElementById('btn-share-reddit')?.addEventListener('click', () => {
       this.shareResultToClipboard();
     });
   }
 
   /* ------------------------------------------------------------------------
-     SCREEN 2: PADDOCK & HORSE SELECTION
+     SCREEN 2: 6-PORTRAIT RAIL + HANDCRAFTED SPOTLIGHT CARD
      ------------------------------------------------------------------------ */
-  private setupPaddockUI() {
-    const rail = document.getElementById('runners-rail');
+  private buildPortraitRail() {
+    const rail = document.getElementById('selector-rail');
     if (!rail) return;
-
     rail.innerHTML = '';
+
     this.todayData.horses.forEach((horse) => {
-      const pal = HORSE_PALETTES[horse.id];
-      const odds = getHorseOdds(horse);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `rail-btn ${horse.id === this.selectedHorseId ? 'active' : ''}`;
-      btn.id = `rail-btn-${horse.id}`;
-      btn.innerHTML = `
-        <span class="rail-swatch" style="background: ${pal.silk}"></span>
-        <span class="rail-name">#${horse.id} ${horse.name.split(' ')[0]}</span>
-        <span class="rail-odds">${odds}</span>
-      `;
-      btn.addEventListener('click', () => {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = `portrait-tile ${horse.id === this.selectedHorseId ? 'active' : ''}`;
+      tile.setAttribute('role', 'tab');
+      tile.setAttribute('aria-selected', String(horse.id === this.selectedHorseId));
+
+      const canvas = document.createElement('canvas');
+      canvas.className = 'tile-canvas';
+      renderHorsePortraitToCanvas(canvas, horse.id, 2);
+
+      const label = document.createElement('span');
+      label.className = 'tile-name';
+      label.textContent = horse.name.split(' ')[0];
+
+      tile.appendChild(canvas);
+      tile.appendChild(label);
+
+      tile.addEventListener('click', () => {
         this.selectedHorseId = horse.id;
-        document.querySelectorAll('.rail-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.renderPaddockHero();
-      });
-      rail.appendChild(btn);
-    });
-
-    // Setup Edge Buttons
-    const edgeBtns = document.querySelectorAll<HTMLButtonElement>('.edge-btn');
-    edgeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        edgeBtns.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const edge = btn.getAttribute('data-edge');
-        const bellRow = document.getElementById('bell-target-row');
-
-        if (edge === 'carrot') {
-          this.actionKind = 'carrot';
-          this.bellTargetId = null;
-          bellRow?.classList.add('hidden');
-        } else if (edge === 'bell') {
-          this.actionKind = 'bell';
-          bellRow?.classList.remove('hidden');
-          this.populateBellRivals();
-        } else {
-          this.actionKind = null;
-          this.bellTargetId = null;
-          bellRow?.classList.add('hidden');
+        if (this.bellTargetId === horse.id) {
+          const other = this.todayData.horses.find((h) => h.id !== horse.id);
+          this.bellTargetId = other ? other.id : null;
         }
-        this.updatePayoutHint();
+        rail.querySelectorAll('.portrait-tile').forEach((t, idx) => {
+          const isAct = this.todayData.horses[idx].id === horse.id;
+          t.classList.toggle('active', isAct);
+          t.setAttribute('aria-selected', String(isAct));
+        });
+        this.renderSpotlightHero();
       });
+
+      rail.appendChild(tile);
+    });
+  }
+
+  private setupPaddockActions() {
+    const btnCarrot = document.getElementById('btn-carrot');
+    const btnBell = document.getElementById('btn-bell');
+    const btnLock = document.getElementById('btn-lock-tip');
+
+    btnCarrot?.addEventListener('click', () => {
+      this.actionKind = this.actionKind === 'carrot' ? null : 'carrot';
+      this.bellTargetId = null;
+      this.refreshActionButtons();
     });
 
-    // Setup Lock In Tip Button
-    const btnLock = document.getElementById('btn-lock-tip');
+    btnBell?.addEventListener('click', () => {
+      this.actionKind = this.actionKind === 'bell' ? null : 'bell';
+      if (this.actionKind === 'bell') {
+        const defaultRival = this.todayData.horses.find((h) => h.id !== this.selectedHorseId);
+        this.bellTargetId = defaultRival ? defaultRival.id : null;
+      } else {
+        this.bellTargetId = null;
+      }
+      this.refreshActionButtons();
+    });
+
     btnLock?.addEventListener('click', async () => {
       await this.confirmAndLockTip();
     });
   }
 
-  private populateBellRivals() {
-    const select = document.getElementById('select-bell-target') as HTMLSelectElement | null;
-    if (!select) return;
-    select.innerHTML = '';
-
-    const rivals = this.todayData.horses.filter((h) => h.id !== this.selectedHorseId);
-    rivals.forEach((r) => {
-      const opt = document.createElement('option');
-      opt.value = String(r.id);
-      opt.textContent = `#${r.id} ${r.name} (${getHorseOdds(r)})`;
-      select.appendChild(opt);
-    });
-
-    if (rivals.length > 0) {
-      this.bellTargetId = rivals[0].id;
-    }
-
-    select.onchange = () => {
-      this.bellTargetId = Number(select.value);
-    };
-  }
-
-  private renderPaddockHero() {
+  private renderSpotlightHero() {
     const horse = this.todayData.horses.find((h) => h.id === this.selectedHorseId);
     if (!horse) return;
 
-    // Canvas Portrait
-    const portrait = document.getElementById('hero-portrait') as HTMLCanvasElement | null;
-    if (portrait) {
-      renderHorsePortraitToCanvas(portrait, horse.id, 2);
-    }
+    // Jockey silk geometric strip at top of card
+    const silkBar = document.getElementById('spotlight-silk-bar');
+    if (silkBar) silkBar.style.backgroundImage = getHorseSilkStripCss(horse.id);
 
-    // Number & Name
-    const numEl = document.getElementById('hero-number');
+    // Large crisp pixel portrait
+    const heroCanvas = document.getElementById('hero-portrait') as HTMLCanvasElement | null;
+    if (heroCanvas) renderHorsePortraitToCanvas(heroCanvas, horse.id, 3);
+
+    const laneEl = document.getElementById('hero-lane');
     const nameEl = document.getElementById('hero-name');
-    const oddsEl = document.getElementById('hero-odds');
-    const storyEl = document.getElementById('hero-story');
-    const mudTag = document.getElementById('hero-mud-tag');
-
-    if (numEl) numEl.textContent = `#${horse.id}`;
-    if (nameEl) nameEl.textContent = horse.name;
-    if (oddsEl) oddsEl.textContent = getHorseOdds(horse);
-    if (storyEl) {
-      const nerveText = horse.nerves === 'calm' ? 'Maintains composure in tight finishes.' : 'Prone to early gate jitters.';
-      storyEl.textContent = `Thoroughbred ${horse.name}. ${nerveText}`;
-    }
-
-    // Pips
+    const formEl = document.getElementById('hero-form');
+    const weatherNote = document.getElementById('hero-weather-note');
     const speedPips = document.getElementById('hero-speed-pips');
+    const speedNum = document.getElementById('hero-speed-num');
     const staminaPips = document.getElementById('hero-stamina-pips');
-    if (speedPips) speedPips.innerHTML = this.renderPipBars(horse.speed);
-    if (staminaPips) staminaPips.innerHTML = this.renderPipBars(horse.stamina);
+    const staminaNum = document.getElementById('hero-stamina-num');
+    const mudBox = document.getElementById('hero-mud-box');
+    const mudVal = document.getElementById('hero-mud-val');
+    const nervesBox = document.getElementById('hero-nerves-box');
+    const nervesVal = document.getElementById('hero-nerves-val');
 
-    // Mud Tag
-    if (mudTag) {
-      mudTag.className = `stat-tag ${horse.mud}`;
-      mudTag.textContent = horse.mud === 'loves' ? 'Loves Mud (+15%)' : horse.mud === 'hates' ? 'Hates Mud (-15%)' : 'Neutral';
+    if (laneEl) laneEl.textContent = `#${horse.id}`;
+    if (nameEl) nameEl.textContent = horse.name;
+    if (formEl) {
+      formEl.innerHTML = horse.form
+        .map((pos) => `<span class="form-stamp ${pos === 1 ? 'win' : ''}">${pos}</span>`)
+        .join('');
     }
 
-    // Update rival options in case selected horse changed
-    if (this.actionKind === 'bell') {
-      this.populateBellRivals();
+    // Weather fit note
+    const isMuddy = this.todayData.conditions.track === 'muddy';
+    if (weatherNote) {
+      if (isMuddy && horse.mud === 'loves') {
+        weatherNote.textContent = 'Thrives on today\'s muddy track';
+        weatherNote.className = 'spot-weather-note good';
+      } else if (isMuddy && horse.mud === 'hates') {
+        weatherNote.textContent = 'Struggles on today\'s muddy track';
+        weatherNote.className = 'spot-weather-note warn';
+      } else {
+        weatherNote.textContent = horse.nerves === 'calm' ? 'Steady composure in tight finishes' : 'Fast starter, sensitive to noise';
+        weatherNote.className = 'spot-weather-note';
+      }
     }
 
-    this.updatePayoutHint();
+    if (speedPips) speedPips.innerHTML = this.renderPips(horse.speed);
+    if (speedNum) speedNum.textContent = `${horse.speed}/5`;
+    if (staminaPips) staminaPips.innerHTML = this.renderPips(horse.stamina);
+    if (staminaNum) staminaNum.textContent = `${horse.stamina}/5`;
+
+    if (mudBox && mudVal) {
+      mudVal.textContent = horse.mud.charAt(0).toUpperCase() + horse.mud.slice(1);
+      mudBox.className = `spot-trait-box ${horse.mud === 'loves' ? 'good' : horse.mud === 'hates' ? 'warn' : ''}`;
+    }
+
+    if (nervesBox && nervesVal) {
+      nervesVal.textContent = horse.nerves.charAt(0).toUpperCase() + horse.nerves.slice(1);
+      nervesBox.className = `spot-trait-box ${horse.nerves === 'nervous' ? 'warn' : ''}`;
+    }
+
+    this.refreshActionButtons();
   }
 
-  private renderPipBars(val: number): string {
-    let out = '';
-    for (let i = 1; i <= 5; i++) {
-      out += `<span class="stat-pip ${i <= val ? 'filled' : ''}"></span>`;
-    }
-    return out;
-  }
-
-  private updatePayoutHint() {
-    const hint = document.getElementById('payout-hint');
-    if (!hint) return;
+  private refreshActionButtons() {
     const horse = this.todayData.horses.find((h) => h.id === this.selectedHorseId);
     if (!horse) return;
 
-    const [num, den] = getHorseOdds(horse).split('-').map(Number);
-    const estimatedPayout = Math.round((num / (den || 1)) * 30 + 30);
-    hint.textContent = `Estimated Payout: +${estimatedPayout} pts`;
+    const btnCarrot = document.getElementById('btn-carrot');
+    const btnBell = document.getElementById('btn-bell');
+    const labelCarrot = document.getElementById('label-carrot');
+    const bellRow = document.getElementById('bell-target-row');
+    const bellChips = document.getElementById('bell-target-chips');
+    const btnLock = document.getElementById('btn-lock-tip');
+
+    btnCarrot?.classList.toggle('active', this.actionKind === 'carrot');
+    btnBell?.classList.toggle('active', this.actionKind === 'bell');
+
+    if (labelCarrot) {
+      labelCarrot.textContent = `Carrot (${horse.name.split(' ')[0]})`;
+    }
+
+    if (this.actionKind === 'bell' && bellRow && bellChips) {
+      bellRow.classList.remove('hidden');
+      bellChips.innerHTML = '';
+      this.todayData.horses
+        .filter((h) => h.id !== horse.id)
+        .forEach((rival) => {
+          const pal = HORSE_PALETTES[rival.id];
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `rival-chip ${this.bellTargetId === rival.id ? 'active' : ''}`;
+          chip.innerHTML = `<span class="silk-dot" style="background:${pal.silk}"></span>#${rival.id} ${rival.name.split(' ')[0]}`;
+          chip.addEventListener('click', () => {
+            this.bellTargetId = rival.id;
+            this.refreshActionButtons();
+          });
+          bellChips.appendChild(chip);
+        });
+    } else {
+      bellRow?.classList.add('hidden');
+    }
+
+    if (btnLock) {
+      btnLock.textContent = `Back #${horse.id} ${horse.name}`;
+    }
+  }
+
+  private renderPips(val: number): string {
+    let html = '';
+    for (let i = 1; i <= 5; i++) {
+      html += `<span class="pip ${i <= val ? 'filled' : ''}"></span>`;
+    }
+    return html;
   }
 
   private async confirmAndLockTip() {
     const horse = this.todayData.horses.find((h) => h.id === this.selectedHorseId);
     if (!horse) return;
 
-    let actionPayload: { kind: 'carrot' | 'bell'; horseId: number } | undefined = undefined;
+    let actionPayload: { kind: 'carrot' | 'bell'; horseId: number } | undefined;
     if (this.actionKind === 'carrot') {
       actionPayload = { kind: 'carrot', horseId: horse.id };
     } else if (this.actionKind === 'bell' && this.bellTargetId) {
@@ -393,38 +443,51 @@ class DerbyApp {
 
     try {
       await submitTip(this.lockedTip);
-    } catch (e) {
-      console.warn('Using local mock tip submission');
+    } catch {
+      // Mock fallback
     }
 
-    this.showToast(`Tip locked for #${horse.id} ${horse.name}!`);
+    this.showToast(`Backed #${horse.id} ${horse.name}`);
     this.showScreen('countdown');
   }
 
   /* ------------------------------------------------------------------------
-     SCREEN 3: COUNTDOWN & WAITING ROOM
+     SCREEN 3: COUNTDOWN & TICKET STUB
      ------------------------------------------------------------------------ */
   private renderCountdownTicket() {
-    if (!this.lockedTip) return;
-    const horse = this.todayData.horses.find((h) => h.id === this.lockedTip!.horseId);
+    const horseId = this.lockedTip?.horseId ?? this.selectedHorseId;
+    const horse = this.todayData.horses.find((h) => h.id === horseId);
     if (!horse) return;
 
-    const horseNameEl = document.getElementById('ticket-horse-name');
-    const tacticsEl = document.getElementById('ticket-tactics');
-    const oddsVal = document.getElementById('ticket-odds-val');
+    const portrait = document.getElementById('ticket-portrait') as HTMLCanvasElement | null;
+    if (portrait) renderHorsePortraitToCanvas(portrait, horse.id, 2);
 
-    if (horseNameEl) horseNameEl.textContent = `#${horse.id} ${horse.name}`;
-    if (oddsVal) oddsVal.textContent = getHorseOdds(horse);
+    const nameEl = document.getElementById('ticket-horse-name');
+    const payoffEl = document.getElementById('ticket-payoff');
+    const tacticIcon = document.getElementById('ticket-tactic-icon');
+    const tacticText = document.getElementById('ticket-tactic-text');
+    const crowdLine = document.getElementById('countdown-crowd-line');
 
-    if (tacticsEl) {
-      if (this.lockedTip.action?.kind === 'carrot') {
-        tacticsEl.textContent = 'Equipped: Crisp Carrot (+2 Speed in stretch)';
-      } else if (this.lockedTip.action?.kind === 'bell') {
-        const rival = this.todayData.horses.find((h) => h.id === this.lockedTip!.action?.horseId);
-        tacticsEl.textContent = `Equipped: Post Bell (Rattling #${rival?.id || 'rival'} ${rival?.name || ''})`;
-      } else {
-        tacticsEl.textContent = 'No tactical item equipped.';
-      }
+    if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
+
+    const share = this.crowdData.share[horse.id - 1] ?? 0.16;
+    const estPts = Math.max(25, Math.round(100 * (1 - share)));
+    if (payoffEl) payoffEl.textContent = `If wins: +${estPts} pts`;
+
+    if (this.lockedTip?.action?.kind === 'carrot') {
+      if (tacticIcon) tacticIcon.innerHTML = ICONS.carrot;
+      if (tacticText) tacticText.textContent = `Carrot fed to ${horse.name} (+stamina)`;
+    } else if (this.lockedTip?.action?.kind === 'bell') {
+      const rival = this.todayData.horses.find((h) => h.id === this.lockedTip?.action?.horseId);
+      if (tacticIcon) tacticIcon.innerHTML = ICONS.bell;
+      if (tacticText) tacticText.textContent = `Bell rung on #${rival?.id ?? ''} ${rival?.name ?? 'rival'}`;
+    } else {
+      if (tacticIcon) tacticIcon.innerHTML = '';
+      if (tacticText) tacticText.textContent = 'No carrot or bell used';
+    }
+
+    if (crowdLine) {
+      crowdLine.textContent = `Gates open automatically at 00:00. ${this.crowdData.players} tipsters at the rails.`;
     }
   }
 
@@ -438,7 +501,6 @@ class DerbyApp {
         this.updateTimerDisplay();
       } else {
         this.stopCountdownLoop();
-        this.showToast('Post time reached! Starting race...');
         this.showScreen('race');
       }
     }, 1000);
@@ -460,7 +522,7 @@ class DerbyApp {
   }
 
   /* ------------------------------------------------------------------------
-     SCREEN 4: THE LIVE RACE
+     SCREEN 4: FULL-VIEWPORT LIVE RACE
      ------------------------------------------------------------------------ */
   private setupCanvasRenderer() {
     const canvas = document.getElementById('raceCanvas') as HTMLCanvasElement;
@@ -471,10 +533,6 @@ class DerbyApp {
       this.todayData.conditions,
       this.todayData.day
     );
-  }
-
-  private setupRaceControls() {
-    // Fast forward button handled in setupScreensNavigation
   }
 
   private startLiveRace() {
@@ -509,12 +567,11 @@ class DerbyApp {
     this.raceTimer = window.setInterval(() => {
       if (frameIdx >= frames.length) {
         this.stopActiveRace();
-        // Brief photo finish freeze, then proceed to results
-        if (hudPhase) hudPhase.textContent = 'PHOTO FINISH!';
-        if (commentary) commentary.textContent = 'Photo finish confirmed at the wire!';
+        if (hudPhase) hudPhase.textContent = 'PHOTO FINISH';
+        if (commentary) commentary.textContent = 'Official finish confirmed at the wire!';
         window.setTimeout(() => {
           this.showScreen('results');
-        }, 1200);
+        }, 1100);
         return;
       }
 
@@ -528,14 +585,10 @@ class DerbyApp {
         winnerId: anyFinished ? winnerId : undefined,
       });
 
-      // Update commentary
       const call = eventsByTick.get(frameIdx);
-      if (call && commentary) {
-        commentary.textContent = call;
-      }
+      if (call && commentary) commentary.textContent = call;
 
-      // Update HUD phase and running order every 8 ticks
-      if (frameIdx % 8 === 0) {
+      if (frameIdx % 6 === 0) {
         const progressPct = Math.min(100, Math.floor((frameIdx / frames.length) * 100));
         const furlong = Math.min(6, Math.max(1, Math.floor((progressPct / 100) * 6) + 1));
         if (hudPhase) hudPhase.textContent = `FURLONG ${furlong} OF 6 · ${progressPct}%`;
@@ -543,13 +596,14 @@ class DerbyApp {
         if (orderTicker) {
           const ranked = this.todayData.horses
             .map((h, i) => ({ id: h.id, pos: currentPositions[i] || 0 }))
-            .sort((a, b) => b.pos - a.pos);
+            .sort((a, b) => b.pos - a.pos)
+            .slice(0, 4);
 
           orderTicker.innerHTML = ranked
             .map((item) => {
               const pal = HORSE_PALETTES[item.id];
-              const isTipped = item.id === this.selectedHorseId;
-              return `<span class="order-pill ${isTipped ? 'tipped' : ''}" style="border-bottom: 2px solid ${pal.silk}">#${item.id}</span>`;
+              const isTip = item.id === this.selectedHorseId;
+              return `<span class="order-chip ${isTip ? 'tipped' : ''}" style="background:${pal.silk}">#${item.id}</span>`;
             })
             .join('');
         }
@@ -568,52 +622,56 @@ class DerbyApp {
   }
 
   /* ------------------------------------------------------------------------
-     SCREEN 5: RESULTS & PODIUM
+     SCREEN 5: RESULTS & REPLAY
      ------------------------------------------------------------------------ */
   private renderOfficialResults() {
     const winnerId = this.resultData.order[0];
-    const userWon = this.selectedHorseId === winnerId;
-    const banner = document.getElementById('result-verdict-banner');
+    const winner = this.todayData.horses.find((h) => h.id === winnerId) || this.todayData.horses[0];
+    const winnerPal = HORSE_PALETTES[winner.id];
+    const userRank = this.resultData.order.indexOf(this.selectedHorseId) + 1;
+    const userWon = userRank === 1;
+
+    const portrait = document.getElementById('winner-portrait') as HTMLCanvasElement | null;
+    if (portrait) renderHorsePortraitToCanvas(portrait, winner.id, 2);
+
+    const rosette = document.getElementById('winner-rosette');
+    if (rosette) rosette.innerHTML = getWinnerRosetteSvg(winnerPal.silk, winnerPal.silkAccent);
+
+    const eyebrow = document.getElementById('result-eyebrow');
     const headline = document.getElementById('verdict-headline');
     const sub = document.getElementById('verdict-sub');
 
-    if (banner) {
-      banner.className = `result-verdict-banner ${userWon ? 'win' : ''}`;
-    }
+    if (eyebrow) eyebrow.textContent = userWon ? 'YOU BACKED THE WINNER' : 'OFFICIAL WINNER';
+    if (headline) headline.textContent = `${winner.name} wins`;
 
-    if (headline) {
-      headline.textContent = userWon ? 'Victory! You Picked The Winner!' : `Race Complete: #${this.selectedHorseId} Placed`;
-    }
-
+    const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
     if (sub) {
-      const winnerHorse = this.todayData.horses.find((h) => h.id === winnerId);
+      const share = this.crowdData.share[winner.id - 1] ?? 0.16;
+      const pts = Math.max(25, Math.round(100 * (1 - share)));
       sub.textContent = userWon
-        ? `+120 Points Earned · ${winnerHorse?.name || 'Winner'} takes the cup!`
-        : `Official Winner: #${winnerId} ${winnerHorse?.name || ''} (${this.resultData.margin})`;
+        ? `Won ${this.resultData.margin} · +${pts} pts earned`
+        : `Won ${this.resultData.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
     }
 
-    // Render 6 placings
     const podiumList = document.getElementById('podium-list');
     if (!podiumList) return;
     podiumList.innerHTML = '';
 
-    const suffix = ['ST', 'ND', 'RD', 'TH', 'TH', 'TH'];
-    this.resultData.order.forEach((horseId, rankIdx) => {
+    this.resultData.order.forEach((horseId, idx) => {
       const h = this.todayData.horses.find((item) => item.id === horseId);
       if (!h) return;
       const pal = HORSE_PALETTES[h.id];
-      const isUserPick = h.id === this.selectedHorseId;
-      const isGold = rankIdx === 0;
+      const isTip = h.id === this.selectedHorseId;
 
       const row = document.createElement('div');
-      row.className = `podium-row ${isGold ? 'gold' : ''} ${isUserPick ? 'tipped' : ''}`;
+      row.className = `podium-row ${idx === 0 ? 'first' : ''} ${isTip ? 'tipped' : ''}`;
       row.innerHTML = `
         <div class="podium-left">
-          <span class="podium-rank">${rankIdx + 1}${suffix[rankIdx]}</span>
-          <span class="rail-swatch" style="background:${pal.silk}"></span>
-          <span class="podium-horse-name">#${h.id} ${h.name} ${isUserPick ? '(YOUR TIP)' : ''}</span>
+          <span class="podium-rank">${idx + 1}${suffix[idx] || 'th'}</span>
+          <span class="podium-silk-bar" style="background:${pal.silk}"></span>
+          <span class="podium-name">#${h.id} ${h.name}</span>
         </div>
-        <span class="podium-time">${getHorseOdds(h)}</span>
+        ${isTip ? '<span class="podium-tag">YOUR PICK</span>' : ''}
       `;
       podiumList.appendChild(row);
     });
@@ -622,44 +680,35 @@ class DerbyApp {
   private shareResultToClipboard() {
     const winnerId = this.resultData.order[0];
     const picked = this.todayData.horses.find((h) => h.id === this.selectedHorseId);
-    const userWon = this.selectedHorseId === winnerId;
-    const outcomeText = userWon ? '🏆 BACKED THE WINNER' : '🥈 RACED HARD';
+    const rank = this.resultData.order.indexOf(this.selectedHorseId) + 1;
+    const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
 
     const text = [
-      `🏇 **Daily Derby - Day ${String(this.todayData.day).padStart(2, '0')}**`,
-      `Outcome: ${outcomeText}`,
-      `My Tip: #${picked?.id} ${picked?.name} (${picked ? getHorseOdds(picked) : '3-1'})`,
-      `Track: ${this.todayData.conditions.track.toUpperCase()} MILE`,
-      `r/YourSubreddit Game of the Day`,
+      `Daily Derby - Day ${String(this.todayData.day).padStart(2, '0')}`,
+      `My Pick: #${picked?.id} ${picked?.name} (Finished ${rank}${suffix[rank - 1] || 'th'})`,
+      `Winner: #${winnerId} (${this.resultData.margin})`,
     ].join('\n');
 
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text).then(
-        () => this.showToast('Result copied to clipboard!'),
-        () => this.showToast('Could not copy result.')
+        () => this.showToast('Result copied to clipboard'),
+        () => this.showToast('Could not copy result')
       );
     } else {
-      this.showToast('Clipboard not supported in this browser.');
+      this.showToast('Clipboard not supported');
     }
   }
 
-  /* ------------------------------------------------------------------------
-     TOAST
-     ------------------------------------------------------------------------ */
   private showToast(msg: string) {
     const toast = document.getElementById('toast-message');
     if (!toast) return;
     toast.textContent = msg;
     toast.classList.add('show');
-    window.setTimeout(() => {
-      toast.classList.remove('show');
-    }, 2400);
+    window.setTimeout(() => toast.classList.remove('show'), 2200);
   }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
   const app = new DerbyApp();
-  app.init().catch((err) => {
-    console.error('Failed to initialize DerbyApp:', err);
-  });
+  app.init().catch((err) => console.error('DerbyApp failed:', err));
 });

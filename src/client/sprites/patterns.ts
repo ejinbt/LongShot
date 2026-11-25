@@ -113,3 +113,36 @@ export function getWinnerRosetteSvg(silkColor: string, accentColor: string): str
     <circle cx="18" cy="18" r="4" fill="#1E1B16"/>
   </svg>`;
 }
+
+// Mid-century equestrian geometric wallpaper tile for subtle low-opacity background texture
+export function getBackgroundPatternCss(): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+    <!-- Top row: racing stripes, horseshoe arc, harlequin diamond, starburst -->
+    <rect x="0" y="0" width="6" height="40" fill="#1E2A3A"/>
+    <rect x="10" y="0" width="6" height="40" fill="#A63423"/>
+    <rect x="20" y="0" width="6" height="40" fill="#1E2A3A"/>
+    <path d="M30 40 A15 15 0 0 1 60 40 Z" fill="#A63423"/>
+    <path d="M38 40 A7 7 0 0 1 52 40 Z" fill="#D9A638"/>
+    <polygon points="75,4 88,20 75,36 62,20" fill="#2D5939"/>
+    <polygon points="75,12 81,20 75,28 69,20" fill="#D9A638"/>
+    <rect x="92" y="0" width="28" height="40" fill="#3B6E94"/>
+    <circle cx="106" cy="20" r="9" fill="#FAF6EC"/>
+    <circle cx="106" cy="20" r="4" fill="#A63423"/>
+    <!-- Middle row: inverted arcs, chevron, split capsule -->
+    <path d="M0 44 A18 18 0 0 0 36 44 Z" fill="#D9A638"/>
+    <path d="M8 44 A10 10 0 0 0 28 44 Z" fill="#1E2A3A"/>
+    <rect x="40" y="44" width="18" height="34" rx="9" fill="#2D5939"/>
+    <circle cx="49" cy="61" r="4" fill="#FAF6EC"/>
+    <polygon points="62,78 78,44 94,78 86,78 78,60 70,78" fill="#A63423"/>
+    <rect x="98" y="44" width="6" height="34" fill="#D9A638"/>
+    <rect x="108" y="44" width="6" height="34" fill="#1E2A3A"/>
+    <!-- Bottom row: starburst, stepped diamonds, stripes -->
+    <polygon points="20,82 23,93 34,90 26,99 34,108 23,105 20,116 17,105 6,108 14,99 6,90 17,93" fill="#A63423"/>
+    <circle cx="20" cy="99" r="3.5" fill="#FAF6EC"/>
+    <rect x="40" y="84" width="32" height="32" fill="#1E2A3A"/>
+    <path d="M40 116 A16 16 0 0 1 72 116 Z" fill="#D9A638"/>
+    <polygon points="96,84 114,100 96,116 78,100" fill="#3B6E94"/>
+    <circle cx="96" cy="100" r="5" fill="#FAF6EC"/>
+  </svg>`;
+  return toSvgDataUri(svg);
+}
