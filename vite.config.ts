@@ -2,7 +2,8 @@ import { defineConfig } from 'vite';
 import path from 'path';
 
 export default defineConfig({
-  root: 'webroot',
+  root: 'src/client',
+  publicDir: '../../public',
   resolve: {
     alias: {
       '@shared': path.resolve(__dirname, './src/shared'),
@@ -10,7 +11,16 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../dist/webroot',
+    outDir: '../../dist/client',
     emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        splash: path.resolve(__dirname, 'src/client/splash.html'),
+        game: path.resolve(__dirname, 'src/client/game.html'),
+      },
+    },
+  },
+  server: {
+    port: 3000,
   },
 });
