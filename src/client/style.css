@@ -270,12 +270,13 @@ body {
 }
 
 .horse-portrait {
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   border: 1px solid var(--line-strong);
   image-rendering: pixelated;
+  image-rendering: crisp-edges;
   flex-shrink: 0;
-  background: #EFE8D8;
+  background: #EDE5D3;
 }
 
 .horse-identity {
@@ -494,6 +495,7 @@ body {
   background: #2C261F;
   display: block;
   image-rendering: pixelated;
+  image-rendering: crisp-edges;
   border: 1px solid #3F372C;
 }
 

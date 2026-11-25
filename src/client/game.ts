@@ -1,6 +1,7 @@
-import type { RaceCard, CrowdView, RaceResult, Leaderboard, Horse } from '../shared/types.js';
+import type { RaceCard, CrowdView, RaceResult, Leaderboard } from '../shared/types.js';
 import { fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
-import { drawHorseSprite, renderHorsePortraitToCanvas, HORSE_PALETTES } from './sprites/horses.js';
+import { renderHorsePortraitToCanvas, HORSE_PALETTES } from './sprites/horses.js';
+import { RaceTrackRenderer, CANVAS_W, CANVAS_H } from './sprites/track.js';
 import { ICONS } from './sprites/icons.js';
 
 class DerbyGame {
@@ -13,8 +14,12 @@ class DerbyGame {
   private selectedAction: 'carrot' | 'bell' | null = null;
   private lockedIn = false;
 
+  private trackRenderer!: RaceTrackRenderer;
   private raceTimer: number | null = null;
+  private idleTimer: number | null = null;
+  private idleTick = 0;
   private isRacing = false;
+  private hasFinished = false;
   private stumbleUntil: Record<number, number> = {};
 
   async init() {
@@ -140,6 +145,8 @@ class DerbyGame {
   private selectHorse(id: number) {
     if (this.lockedIn) return;
     this.selectedHorseId = id;
+    this.trackRenderer?.setTipHorse(id);
+
     const cards = document.querySelectorAll('.horse-card');
     cards.forEach((c) => {
       if (c.getAttribute('data-horse-id') === String(id)) {
@@ -224,19 +231,20 @@ class DerbyGame {
       const share = this.crowdData.share[idx] || 0;
       const sharePct = Math.round(share * 100);
       const pointsPayoff = Math.round(10 + 100 * (1 - share));
+      const pal = HORSE_PALETTES[horse.id];
 
       const item = document.createElement('div');
       item.className = 'crowd-item';
       item.innerHTML = `
         <div class="crowd-item-top">
           <div class="crowd-horse-label">
-            <span class="silk-swatch" style="background:${horse.silk}"></span>
+            <span class="silk-swatch" style="background:${pal ? pal.silk : horse.silk}"></span>
             <b>#${horse.id} ${horse.name}</b>
           </div>
           <span class="crowd-payoff">${sharePct}% picked (+${pointsPayoff} pts if wins)</span>
         </div>
         <div class="crowd-bar-container">
-          <div class="crowd-bar-fill" style="width: ${sharePct}%; background: ${horse.silk};"></div>
+          <div class="crowd-bar-fill" style="width: ${sharePct}%; background: ${pal ? pal.silk : horse.silk};"></div>
         </div>
         <div class="crowd-actions-meta">
           <span class="meta-chip">${ICONS.carrot} ${this.crowdData.carrots[idx]} carrots</span>
@@ -265,153 +273,68 @@ class DerbyGame {
 
   private setupReplayCanvas() {
     const canvas = document.getElementById('raceCanvas') as HTMLCanvasElement;
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
     const ctx = canvas.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
 
     const btnStart = document.getElementById('btn-start-race') as HTMLButtonElement;
     const btnSkip = document.getElementById('btn-skip-race') as HTMLButtonElement;
+    const btnTrack = document.getElementById('btn-toggle-track') as HTMLButtonElement | null;
+    const btnCrowd = document.getElementById('btn-toggle-crowd') as HTMLButtonElement | null;
     const commText = document.getElementById('commentary-text')!;
     const statusText = document.getElementById('replay-status')!;
     const resultsSummary = document.getElementById('results-summary')!;
     const resultsOrder = document.getElementById('results-order')!;
     const marginEl = document.getElementById('result-margin')!;
 
-    const isMuddy = this.todayData.conditions.track === 'muddy';
-    const isLoud = this.todayData.conditions.crowd === 'loud';
-
-    // Pre-generate deterministic mud puddles / turf speckles
-    const puddles: { x: number; y: number; w: number; h: number }[] = [];
-    for (let i = 0; i < 24; i++) {
-      const px = ((i * 173 + 47) % 780) + 80;
-      const lane = (i * 5) % 6;
-      const py = 70 + lane * 50 + ((i * 19) % 30) + 12;
-      puddles.push({ x: px, y: py, w: 18 + (i % 3) * 8, h: 6 });
-    }
-
-    const drawScene = (positions: number[], tick: number, finished: boolean) => {
-      ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // 1. Grandstand & Sky Strip (Y: 0..70)
-      ctx.fillStyle = isMuddy ? '#5B646B' : '#85A1B8';
-      ctx.fillRect(0, 0, canvas.width, 28);
-
-      // Grandstand wooden roof & canopy
-      ctx.fillStyle = '#3B2F26';
-      ctx.fillRect(0, 22, canvas.width, 44);
-      ctx.fillStyle = '#A83624';
-      ctx.fillRect(0, 22, canvas.width, 6);
-
-      // Spectators in stands (bounce based on quiet vs loud crowd)
-      const crowdStep = isLoud ? 14 : 26;
-      const bounceSpeed = isLoud ? 0.35 : 0.08;
-      const bounceAmp = isLoud ? 3 : 1;
-      for (let sx = 12; sx < canvas.width - 12; sx += crowdStep) {
-        const bounce = this.isRacing
-          ? Math.round(Math.sin(tick * bounceSpeed + sx) * bounceAmp)
-          : 0;
-        const shirtColors = ['#E63946', '#457B9D', '#E9C46A', '#F4EFE6', '#2A9D8F'];
-        ctx.fillStyle = shirtColors[(sx / crowdStep) % shirtColors.length | 0];
-        ctx.fillRect(sx, 48 + bounce, 6, 8);
-        ctx.fillStyle = '#F0C097';
-        ctx.fillRect(sx + 1, 43 + bounce, 4, 4);
+    const rebuildRenderer = async () => {
+      this.trackRenderer = new RaceTrackRenderer(
+        this.todayData.horses,
+        this.todayData.conditions,
+        this.todayData.day
+      );
+      if (this.selectedHorseId) {
+        this.trackRenderer.setTipHorse(this.selectedHorseId);
       }
-
-      // White track top rail
-      ctx.fillStyle = '#EAE3D2';
-      ctx.fillRect(0, 66, canvas.width, 4);
-
-      // 2. 6-Lane Dirt / Muddy Track (Y: 70..370)
-      const trackTop = 70;
-      const laneHeight = 50;
-      ctx.fillStyle = isMuddy ? '#634A32' : '#B58D5D';
-      ctx.fillRect(0, trackTop, canvas.width, laneHeight * 6);
-
-      // Mud puddles or dry turf texture
-      if (isMuddy) {
-        ctx.fillStyle = '#4A3623';
-        for (const p of puddles) {
-          ctx.fillRect(p.x, p.y, p.w, p.h);
-        }
-      } else {
-        ctx.fillStyle = '#A37B4D';
-        for (const p of puddles) {
-          ctx.fillRect(p.x, p.y, 6, 2);
-        }
+      this.resultData = await fetchResult(this.todayData.day, this.todayData, this.crowdData);
+      if (btnTrack) {
+        btnTrack.textContent = this.todayData.conditions.track === 'muddy' ? 'MUDDY' : 'DRY';
       }
-
-      // Lane dividers & Lane numbers
-      for (let i = 0; i < 6; i++) {
-        const ly = trackTop + i * laneHeight;
-        if (i > 0) {
-          ctx.fillStyle = isMuddy ? '#4D3926' : '#966F42';
-          ctx.fillRect(0, ly, canvas.width, 2);
-        }
-
-        // Lane number stenciled near starting gate
-        ctx.fillStyle = 'rgba(253, 251, 247, 0.35)';
-        ctx.font = 'bold 14px monospace';
-        ctx.fillText(String(i + 1), 16, ly + 31);
+      if (btnCrowd) {
+        btnCrowd.textContent = this.todayData.conditions.crowd === 'loud' ? 'LOUD CROWD' : 'QUIET CROWD';
       }
+    };
 
-      // Starting Gate (X: 38..62)
-      ctx.fillStyle = '#D8D1C2';
-      ctx.fillRect(40, trackTop, 3, laneHeight * 6);
-      ctx.fillStyle = '#24221C';
-      ctx.fillRect(43, trackTop, 2, laneHeight * 6);
+    this.trackRenderer = new RaceTrackRenderer(
+      this.todayData.horses,
+      this.todayData.conditions,
+      this.todayData.day
+    );
 
-      // Checkered Finish Line (X: 874..890)
-      const finishX = 874;
-      const sq = 8;
-      for (let ry = trackTop; ry < trackTop + laneHeight * 6; ry += sq) {
-        const rowParity = Math.floor((ry - trackTop) / sq) % 2;
-        ctx.fillStyle = rowParity === 0 ? '#FDFBF7' : '#1F1D17';
-        ctx.fillRect(finishX, ry, sq, sq);
-        ctx.fillStyle = rowParity === 0 ? '#1F1D17' : '#FDFBF7';
-        ctx.fillRect(finishX + sq, ry, sq, sq);
-      }
-      // Red finish pole
-      ctx.fillStyle = '#A83624';
-      ctx.fillRect(finishX + 4, trackTop - 16, 4, 16);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      // Bottom rail & turf strip (Y: 370..384)
-      ctx.fillStyle = '#EAE3D2';
-      ctx.fillRect(0, 370, canvas.width, 4);
-      ctx.fillStyle = '#3F6B3A';
-      ctx.fillRect(0, 374, canvas.width, 10);
+    const startIdleLoop = () => {
+      if (this.idleTimer) window.clearInterval(this.idleTimer);
+      this.trackRenderer.render(ctx, [0, 0, 0, 0, 0, 0], this.idleTick, {
+        isRacing: false,
+        finished: false,
+      });
+      if (reducedMotion) return;
 
-      // 3. Draw 6 Pixel Horses
-      const startX = 28;
-      const runDistance = finishX - startX - 52; // nose crosses finish line cleanly at progress = 1.0
-
-      for (let i = 0; i < 6; i++) {
-        const horse = this.todayData.horses[i];
-        const pos = positions[i] || 0;
-        const progress = Math.min(1.03, pos / 1000);
-        const hx = Math.round(startX + progress * runDistance);
-        const hy = trackTop + i * laneHeight + 1;
-
-        let kind: 'idle' | 'gallop' | 'stumble' = 'idle';
-        let frameIdx = 0;
-
-        if (this.isRacing && pos < 1000) {
-          if ((this.stumbleUntil[horse.id] || 0) > tick) {
-            kind = 'stumble';
-          } else {
-            kind = 'gallop';
-            // Offset phase per horse so they don't gallop in robotic unison
-            frameIdx = Math.floor((tick + i * 2) / 3) % 4;
-          }
-        } else if (finished) {
-          kind = 'idle';
-        }
-
-        drawHorseSprite(ctx, horse.id, kind, frameIdx, hx, hy, 2);
-      }
+      this.idleTimer = window.setInterval(() => {
+        if (this.isRacing || this.hasFinished) return;
+        this.idleTick++;
+        this.trackRenderer.render(ctx, [0, 0, 0, 0, 0, 0], this.idleTick, {
+          isRacing: false,
+          finished: false,
+        });
+      }, 66);
     };
 
     const showFinalResults = () => {
       this.isRacing = false;
+      this.hasFinished = true;
       if (this.raceTimer) {
         window.clearInterval(this.raceTimer);
         this.raceTimer = null;
@@ -419,9 +342,14 @@ class DerbyGame {
 
       const finalPositions =
         this.resultData.frames[this.resultData.frames.length - 1] || [1000, 1000, 1000, 1000, 1000, 1000];
-      drawScene(finalPositions, this.resultData.frames.length, true);
-
       const winnerId = this.resultData.order[0];
+
+      this.trackRenderer.render(ctx, finalPositions, this.resultData.frames.length, {
+        isRacing: false,
+        finished: true,
+        winnerId,
+      });
+
       const winner = this.todayData.horses.find((h) => h.id === winnerId);
       statusText.textContent = `OFFICIAL: ${winner?.name.toUpperCase()} WINS`;
       commText.textContent = `${winner?.name} wins ${this.resultData.margin}!`;
@@ -451,20 +379,41 @@ class DerbyGame {
         .join('');
     };
 
-    // Draw initial standing gate view
-    drawScene([0, 0, 0, 0, 0, 0], 0, false);
+    // Preview toggles for inspecting Dry/Muddy & Quiet/Loud track art immediately
+    btnTrack?.addEventListener('click', async () => {
+      if (this.isRacing) return;
+      this.todayData.conditions.track = this.todayData.conditions.track === 'muddy' ? 'dry' : 'muddy';
+      this.hasFinished = false;
+      resultsSummary.classList.add('hidden');
+      await rebuildRenderer();
+      this.renderRaceCard();
+      startIdleLoop();
+    });
+
+    btnCrowd?.addEventListener('click', async () => {
+      if (this.isRacing) return;
+      this.todayData.conditions.crowd = this.todayData.conditions.crowd === 'loud' ? 'quiet' : 'loud';
+      this.hasFinished = false;
+      resultsSummary.classList.add('hidden');
+      await rebuildRenderer();
+      this.renderRaceCard();
+      startIdleLoop();
+    });
+
+    startIdleLoop();
 
     btnStart.addEventListener('click', () => {
       if (this.isRacing) return;
 
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (reducedMotion) {
         showFinalResults();
         return;
       }
 
       this.isRacing = true;
+      this.hasFinished = false;
       this.stumbleUntil = {};
+      this.trackRenderer.resetCamera();
       resultsSummary.classList.add('hidden');
       btnStart.disabled = true;
       btnSkip.classList.remove('hidden');
@@ -483,6 +432,8 @@ class DerbyGame {
         }
       }
 
+      const winnerId = this.resultData.order[0];
+
       this.raceTimer = window.setInterval(() => {
         if (frameIdx >= frames.length) {
           showFinalResults();
@@ -490,7 +441,13 @@ class DerbyGame {
         }
 
         const currentPositions = frames[frameIdx];
-        drawScene(currentPositions, frameIdx, false);
+        const anyFinished = currentPositions.some((p) => p >= 1000);
+        this.trackRenderer.render(ctx, currentPositions, frameIdx, {
+          isRacing: true,
+          finished: anyFinished,
+          stumbleUntil: this.stumbleUntil,
+          winnerId: anyFinished ? winnerId : undefined,
+        });
 
         const call = eventsByTick.get(frameIdx);
         if (call) {

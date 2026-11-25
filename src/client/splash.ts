@@ -1,6 +1,6 @@
 import './style.css';
 import { fetchToday } from './api.js';
-import { drawHorseSprite } from './sprites/horses.js';
+import { renderSplashGateScene } from './sprites/track.js';
 
 async function initSplash() {
   try {
@@ -20,35 +20,14 @@ async function initSplash() {
     if (canvas) {
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        ctx.imageSmoothingEnabled = false;
-        const isMuddy = today.conditions.track === 'muddy';
-        const trackBg = isMuddy ? '#634A32' : '#A88255';
-        const laneLine = isMuddy ? '#4A3623' : '#8A673F';
-
-        // Draw mini paddock / starting gate preview with all 6 horses
-        ctx.fillStyle = trackBg;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        const laneH = canvas.height / 6;
-        for (let i = 0; i < 6; i++) {
-          const y = i * laneH;
-          ctx.fillStyle = laneLine;
-          ctx.fillRect(0, y, canvas.width, 1);
-
-          // Starting gate box
-          ctx.strokeStyle = '#D8D1C2';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(12, y + 3, 48, laneH - 6);
-
-          const horse = today.horses[i];
-          if (horse) {
-            drawHorseSprite(ctx, horse.id, 'idle', 0, 14, y + 4, 1);
-
-            // Horse name + lane label beside gate
-            ctx.fillStyle = '#FDFBF7';
-            ctx.font = 'bold 11px Georgia, serif';
-            ctx.fillText(`${horse.id}. ${horse.name}`, 72, y + 20);
-          }
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        renderSplashGateScene(ctx, today.horses, today.conditions, 0);
+        if (!reducedMotion) {
+          let tick = 0;
+          window.setInterval(() => {
+            tick++;
+            renderSplashGateScene(ctx, today.horses, today.conditions, tick);
+          }, 120);
         }
       }
     }
