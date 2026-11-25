@@ -57,10 +57,10 @@ class DerbyGame {
 
     document.getElementById('race-day')!.textContent = String(this.todayData.day);
     document.getElementById('cond-track')!.textContent =
-      this.todayData.conditions.track === 'muddy' ? '🌧️ MUDDY TRACK' : '☀️ DRY TRACK';
-    document.getElementById('cond-dist')!.textContent = `📏 ${this.todayData.conditions.dist.toUpperCase()}`;
+      this.todayData.conditions.track === 'muddy' ? 'TRACK: MUDDY' : 'TRACK: DRY';
+    document.getElementById('cond-dist')!.textContent = `DISTANCE: ${this.todayData.conditions.dist.toUpperCase()}`;
     document.getElementById('cond-crowd')!.textContent =
-      this.todayData.conditions.crowd === 'loud' ? '📣 LOUD CROWD' : '🤫 QUIET CROWD';
+      this.todayData.conditions.crowd === 'loud' ? 'CROWD: LOUD' : 'CROWD: QUIET';
 
     this.todayData.horses.forEach((horse) => {
       const card = document.createElement('div');
@@ -73,13 +73,26 @@ class DerbyGame {
           <div class="silk-indicator" style="background-color: ${horse.silk};"></div>
         </div>
         <div class="horse-stats">
-          <span>⚡ Speed: ${'★'.repeat(horse.speed)}${'☆'.repeat(5 - horse.speed)}</span>
-          <span>🫁 Stamina: ${'★'.repeat(horse.stamina)}${'☆'.repeat(5 - horse.stamina)}</span>
-          <span>🌧️ Mud: <b>${horse.mud}</b> · 😰 Nerves: <b>${horse.nerves}</b></span>
+          <div class="stat-row">
+            <span>Speed:</span>
+            <span>${horse.speed} / 5</span>
+          </div>
+          <div class="stat-row">
+            <span>Stamina:</span>
+            <span>${horse.stamina} / 5</span>
+          </div>
+          <div class="stat-row">
+            <span>Mud:</span>
+            <span>${horse.mud}</span>
+          </div>
+          <div class="stat-row">
+            <span>Temperament:</span>
+            <span>${horse.nerves}</span>
+          </div>
         </div>
         <div class="form-badges">
-          <span style="color: var(--muted); font-size: 11px;">Past Form:</span>
-          ${horse.form.map((pos) => `<span class="form-pill">#${pos}</span>`).join('')}
+          <span style="color: var(--muted); font-size: 11px;">Recent Form:</span>
+          ${horse.form.map((pos) => `<span class="form-pill">${pos}</span>`).join('')}
         </div>
       `;
 
@@ -135,8 +148,19 @@ class DerbyGame {
     lockBtn.addEventListener('click', () => {
       if (!this.selectedHorseId) return;
       const horse = this.todayData.horses.find((h) => h.id === this.selectedHorseId);
-      alert(`Tip locked in for ${horse?.name}! Switching to Crowd Odds...`);
+      alert(`Tip recorded for ${horse?.name}. Switching to Crowd Picks view.`);
       document.querySelector<HTMLButtonElement>('[data-view="crowd-view"]')?.click();
+    });
+
+    // Score sharing confirmation (Section 16 Devvit Rules Compliance)
+    const shareBtn = document.getElementById('btn-share-result');
+    shareBtn?.addEventListener('click', () => {
+      const confirmed = confirm(
+        'Post your score as a comment reply under the official results sticky using your Reddit username u/Trickstreet955?'
+      );
+      if (confirmed) {
+        alert('Score posted to comments.');
+      }
     });
   }
 
@@ -155,13 +179,13 @@ class DerbyGame {
       item.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <b>${horse.name}</b>
-          <span>${sharePct}% of players (<b>+${pointsPayoff} pts</b> if wins)</span>
+          <span style="font-size:12px;">${sharePct}% of tips (+${pointsPayoff} pts on win)</span>
         </div>
         <div class="crowd-bar-container">
           <div class="crowd-bar-fill" style="width: ${sharePct}%;"></div>
         </div>
-        <div style="font-size: 12px; color: var(--muted);">
-          🥕 ${this.crowdData.carrots[idx]} carrots · 🔔 ${this.crowdData.bells[idx]} bells
+        <div style="font-size: 11px; color: var(--muted);">
+          Actions applied: ${this.crowdData.carrots[idx]} carrots, ${this.crowdData.bells[idx]} bells
         </div>
       `;
       list.appendChild(item);
@@ -175,7 +199,7 @@ class DerbyGame {
     this.leaderboardData.season.forEach((entry, idx) => {
       const row = document.createElement('tr');
       row.innerHTML = `
-        <td><b>#${idx + 1}</b></td>
+        <td><b>${idx + 1}</b></td>
         <td>u/${entry.user}</td>
         <td>${entry.winners}</td>
         <td><b>${entry.points}</b></td>
@@ -189,6 +213,8 @@ class DerbyGame {
     const ctx = canvas.getContext('2d')!;
     const btn = document.getElementById('btn-start-race')!;
     const commText = document.getElementById('commentary-text')!;
+    const resultsSummary = document.getElementById('results-summary')!;
+    const resultsOrder = document.getElementById('results-order')!;
 
     const drawTrack = (positions: number[]) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -197,7 +223,7 @@ class DerbyGame {
 
       for (let i = 0; i < 6; i++) {
         // Lane line
-        ctx.strokeStyle = '#4e3b28';
+        ctx.strokeStyle = '#383025';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, i * laneHeight);
@@ -205,40 +231,39 @@ class DerbyGame {
         ctx.stroke();
 
         // Finish line
-        ctx.strokeStyle = '#fff';
-        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#D8D1C2';
+        ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.moveTo(canvas.width - 50, 0);
         ctx.lineTo(canvas.width - 50, canvas.height);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Horse sprite representation
+        // Horse block
         const horse = this.todayData.horses[i];
         const progress = (positions[i] || 0) / 1000;
         const x = Math.min(canvas.width - 60, progress * (canvas.width - 70));
         const y = i * laneHeight + laneHeight / 2 - 8;
 
         ctx.fillStyle = horse.silk;
-        ctx.fillRect(x, y, 22, 16);
+        ctx.fillRect(x, y, 20, 14);
 
         ctx.fillStyle = '#fff';
-        ctx.font = '10px monospace';
-        ctx.fillText(String(horse.id), x + 8, y + 12);
+        ctx.font = '10px sans-serif';
+        ctx.fillText(String(horse.id), x + 7, y + 11);
       }
     };
 
-    // Initial gate position
     drawTrack([0, 0, 0, 0, 0, 0]);
 
     btn.addEventListener('click', () => {
       btn.setAttribute('disabled', 'true');
+      resultsSummary.classList.add('hidden');
       let frameIdx = 0;
       const totalFrames = 280;
 
       const interval = setInterval(() => {
         frameIdx++;
-        // Interpolate rough test positions
         const progress = frameIdx / totalFrames;
         const simulatedPositions = [
           progress * 940,
@@ -251,15 +276,25 @@ class DerbyGame {
 
         drawTrack(simulatedPositions);
 
-        // Commentary events
-        if (frameIdx === 20) commText.textContent = "And they're off! Thunderhoof surges ahead early.";
-        if (frameIdx === 100) commText.textContent = "Thunderhoof feels the mud pulling on his hooves!";
-        if (frameIdx === 180) commText.textContent = "Mudlark finds his stride in the muck, moving up!";
-        if (frameIdx === 240) commText.textContent = "Comet Kid stumbles! Biscuit pushes into third!";
+        if (frameIdx === 20) commText.textContent = "The gates open and the field breaks cleanly.";
+        if (frameIdx === 100) commText.textContent = "Thunderhoof sets the early pace on the inside rail.";
+        if (frameIdx === 180) commText.textContent = "Mudlark finds footing on the turn and begins to close.";
+        if (frameIdx === 240) commText.textContent = "Comet Kid stumbles! Lady Zoom challenges down the stretch.";
         if (frameIdx >= totalFrames) {
           clearInterval(interval);
-          commText.textContent = "Mudlark takes the lead at the post by a neck! 🏆";
+          commText.textContent = "Mudlark claims victory by a neck at the wire.";
           btn.removeAttribute('disabled');
+
+          // Show results
+          resultsSummary.classList.remove('hidden');
+          resultsOrder.innerHTML = `
+            <div class="order-row"><span>1st: Mudlark (#2)</span><span>+78 pts</span></div>
+            <div class="order-row"><span>2nd: Lady Zoom (#4)</span><span>+20 pts</span></div>
+            <div class="order-row"><span>3rd: Biscuit (#3)</span><span>+10 pts</span></div>
+            <div class="order-row"><span>4th: Old Rusty (#5)</span><span>0 pts</span></div>
+            <div class="order-row"><span>5th: Thunderhoof (#1)</span><span>0 pts</span></div>
+            <div class="order-row"><span>6th: Comet Kid (#6)</span><span>0 pts</span></div>
+          `;
         }
       }, 33);
     });
