@@ -5,226 +5,311 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Daily Derby</title>
     <link rel="stylesheet" href="./style.css" />
+    <script>
+      (function () {
+        try {
+          if (window.localStorage.getItem('daily_derby_theme_v1') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
-    <!-- Signature Equestrian Geometric Accent Ribbon -->
-    <div class="signature-ribbon" id="app-ribbon" aria-hidden="true"></div>
+    <!-- Top Geometric Turf Ribbon -->
+    <div class="turf-ribbon" id="turf-ribbon" aria-hidden="true"></div>
 
-    <div id="app" class="app-shell">
-      <!-- Masthead -->
-      <header class="masthead">
+    <div id="app" class="app-viewport">
+      <!-- Fixed Persistent Masthead Header -->
+      <header class="app-masthead">
         <div class="masthead-left">
-          <h1 class="logo">Daily Derby</h1>
-          <span class="day-pill">DAY <span id="race-day">01</span></span>
+          <div class="brand-line">
+            <h1 class="brand-title">Daily Derby</h1>
+            <span class="day-badge" id="masthead-day">DAY 01</span>
+          </div>
+          <span class="weather-pill" id="masthead-weather">Muddy Mile</span>
         </div>
         <div class="masthead-right">
-          <span class="user-handle" id="user-display">u/Trickstreet955</span>
-          <span class="user-score" id="user-points">290 pts</span>
+          <div class="user-info">
+            <span class="user-handle" id="masthead-user">u/Trickstreet955</span>
+            <span class="user-score" id="masthead-score">290 pts</span>
+          </div>
+          <button
+            id="btn-theme-toggle"
+            class="theme-toggle-btn"
+            type="button"
+            aria-label="Toggle Theme"
+            title="Toggle theme (Light / Dark)"
+          >
+            <span class="theme-icon" id="theme-icon" aria-hidden="true"></span>
+            <span class="theme-label" id="theme-label">Dark</span>
+          </button>
         </div>
       </header>
 
-      <!-- Clean 2-Tab Segmented Switch -->
-      <nav class="primary-tabs" aria-label="Primary navigation">
-        <button class="tab-btn active" data-tab="today" type="button">Today's Race</button>
-        <button class="tab-btn" data-tab="standings" type="button">Standings</button>
-      </nav>
-
-      <!-- First-Time 3-Step Onboarding Card (dismissed permanently via localStorage) -->
-      <aside id="onboarding-slip" class="onboarding-card hidden" aria-label="How to play">
-        <div class="onboarding-head">
-          <span class="eyebrow">HOW TO PLAY</span>
-          <button id="btn-close-onboarding" class="btn-text" type="button">Got it</button>
-        </div>
-        <ol class="onboarding-steps">
-          <li>Check today's track conditions on the paddock view below.</li>
-          <li>Pick one winner. Unpopular winners earn far more points.</li>
-          <li>Optional: give your horse a carrot (+stamina) or ring a bell on a rival (+stumble risk). The race runs at 00:00 UTC.</li>
-        </ol>
-      </aside>
-
-      <!-- TAB 1: UNIFIED SINGLE-SCREEN RACE EXPERIENCE -->
-      <main id="tab-today" class="tab-panel active">
-        <!-- ALWAYS-VISIBLE LIVE PIXEL RACECOURSE VIEWPORT -->
-        <section class="broadcast-frame" aria-label="Live racecourse viewport">
-          <div class="broadcast-hud">
-            <div class="hud-left">
-              <span class="status-dot open" id="hud-dot"></span>
-              <span class="hud-label" id="hud-title">DAY 01 · MUDDY MILE</span>
+      <!-- Fixed Viewport Screens Container (No Page Scrolling) -->
+      <main class="screens-container" id="screens-container">
+        
+        <!-- ==============================================
+             SCREEN 1: HOW TO PLAY (BRIEFING)
+             ============================================== -->
+        <article class="game-screen active" id="screen-intro" aria-label="How to Play Daily Derby">
+          <div class="screen-content intro-content">
+            <div class="intro-headline-card">
+              <span class="eyebrow-accent">REDDIT GAME OF THE DAY</span>
+              <h2 class="intro-title">Daily Thoroughbred Stakes</h2>
+              <p class="intro-subtitle">One race every 24 hours. Back today's underdog, equip a race edge, and claim community bragging rights.</p>
             </div>
-            <div class="hud-right">
-              <div id="live-order-strip" class="live-order-strip hidden" aria-label="Live running order"></div>
-              <span id="countdown-pill" class="hud-timer">04:18:22</span>
+
+            <div class="rules-grid">
+              <div class="rule-card">
+                <div class="rule-num">1</div>
+                <div class="rule-body">
+                  <h3>Inspect The Field</h3>
+                  <p>6 runners with different Speed, Stamina, and Mud traits. Higher odds pay far more points.</p>
+                </div>
+              </div>
+
+              <div class="rule-card">
+                <div class="rule-num">2</div>
+                <div class="rule-body">
+                  <h3>Choose Your Edge</h3>
+                  <p>Feed a Crisp Carrot for a late stretch surge, or ring the Post Bell to rattle a rival horse.</p>
+                </div>
+              </div>
+
+              <div class="rule-card">
+                <div class="rule-num">3</div>
+                <div class="rule-body">
+                  <h3>Watch Post Time</h3>
+                  <p>Gates open at post time. Watch the live pixel race, photo finish, and collect your payout.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="screen-footer">
+              <label class="remember-label" for="chk-skip-intro">
+                <input type="checkbox" id="chk-skip-intro" />
+                <span>Skip rules on next visit</span>
+              </label>
+              <button id="btn-enter-paddock" class="btn-primary" type="button">
+                Enter Paddock
+              </button>
             </div>
           </div>
+        </article>
 
-          <canvas id="raceCanvas" width="440" height="240" aria-label="Pixel-art horse racecourse"></canvas>
-
-          <div class="broadcast-footer">
-            <div class="commentary-line" aria-live="polite">
-              <span class="comm-badge" id="comm-badge">PADDOCK</span>
-              <span id="commentary-text">Muddy mile today. Quiet crowd in the stands.</span>
+        <!-- ==============================================
+             SCREEN 2: HORSE SELECTION (PADDOCK)
+             ============================================== -->
+        <article class="game-screen" id="screen-paddock" aria-label="Select Your Horse">
+          <div class="screen-content paddock-content">
+            <!-- Sub Navigation & Runner Strip -->
+            <div class="paddock-nav-bar">
+              <span class="step-label">Step 1: Choose Runner</span>
+              <button id="btn-back-to-rules" class="btn-link" type="button">View Rules</button>
             </div>
-            <div class="broadcast-controls">
-              <button id="btn-toggle-track" class="btn-hud" type="button" title="Preview Dry vs Muddy">Muddy</button>
-              <button id="btn-toggle-crowd" class="btn-hud" type="button" title="Preview Quiet vs Loud crowd">Quiet</button>
-              <button id="btn-watch-replay" class="btn-hud btn-hud-primary" type="button">Watch Replay</button>
-              <button id="btn-skip-race" class="btn-hud hidden" type="button">Skip</button>
+
+            <!-- 6-Runner Horizontal Rail -->
+            <div class="runners-rail" id="runners-rail" role="tablist" aria-label="Today's 6 horses">
+              <!-- Dynamically populated via TS -->
+            </div>
+
+            <!-- Focused Hero Horse Card -->
+            <div class="hero-runner-card" id="hero-runner-card">
+              <div class="runner-card-top">
+                <div class="portrait-box">
+                  <canvas id="hero-portrait" width="64" height="64" aria-label="Horse pixel portrait"></canvas>
+                  <span class="runner-number-badge" id="hero-number">#1</span>
+                </div>
+                <div class="runner-primary-meta">
+                  <div class="runner-title-row">
+                    <h2 class="runner-name" id="hero-name">Thunderbolt</h2>
+                    <span class="runner-odds-pill" id="hero-odds">3-1</span>
+                  </div>
+                  <p class="runner-story" id="hero-story">Fast out of the gate. Struggles if track gets muddy.</p>
+                  
+                  <div class="runner-stats-row">
+                    <div class="stat-item">
+                      <span class="stat-name">Speed</span>
+                      <div class="stat-pips" id="hero-speed-pips"></div>
+                    </div>
+                    <div class="stat-item">
+                      <span class="stat-name">Stamina</span>
+                      <div class="stat-pips" id="hero-stamina-pips"></div>
+                    </div>
+                    <div class="stat-item">
+                      <span class="stat-name">Mud Rating</span>
+                      <span class="stat-tag" id="hero-mud-tag">Hates</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tactical Edge Selector (Carrot / Bell) -->
+              <div class="tactical-edge-box">
+                <span class="edge-title">Equip Tactical Edge (Optional)</span>
+                <div class="edge-options">
+                  <button class="edge-btn active" data-edge="none" type="button">
+                    <span class="edge-btn-name">None</span>
+                  </button>
+                  <button class="edge-btn" data-edge="carrot" type="button">
+                    <span class="edge-btn-name">Crisp Carrot</span>
+                    <span class="edge-btn-desc">+2 Speed in final stretch</span>
+                  </button>
+                  <button class="edge-btn" data-edge="bell" type="button">
+                    <span class="edge-btn-name">Post Bell</span>
+                    <span class="edge-btn-desc">Rattle rival (+stumble risk)</span>
+                  </button>
+                </div>
+
+                <!-- Rival selector if Bell chosen -->
+                <div class="bell-target-row hidden" id="bell-target-row">
+                  <label for="select-bell-target" class="bell-label">Target Rival:</label>
+                  <select id="select-bell-target" class="bell-select">
+                    <!-- populated dynamically -->
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="screen-footer paddock-footer">
+              <span class="payout-hint" id="payout-hint">Payout: +40 pts if 1st</span>
+              <button id="btn-lock-tip" class="btn-primary" type="button">
+                Lock In My Tip
+              </button>
             </div>
           </div>
-        </section>
+        </article>
 
-        <!-- LOCKED-IN RACE TICKET STUB (Appears smoothly in-place once tipped) -->
-        <section id="ticket-stub" class="ticket-stub hidden" aria-label="Your locked race ticket">
-          <div class="ticket-pattern-edge" id="ticket-pattern-edge" aria-hidden="true"></div>
-          <div class="ticket-content">
-            <div class="ticket-top">
-              <span class="eyebrow">YOUR RACE TICKET · DAY <span id="ticket-day">01</span></span>
-              <span class="ticket-payoff" id="ticket-payoff">If wins: +78 pts</span>
+        <!-- ==============================================
+             SCREEN 3: COUNTDOWN & WAITING ROOM
+             ============================================== -->
+        <article class="game-screen" id="screen-countdown" aria-label="Race Waiting Room">
+          <div class="screen-content countdown-content">
+            <div class="ticket-wrapper">
+              <div class="ticket-stub" id="countdown-ticket">
+                <div class="ticket-edge-pattern"></div>
+                <div class="ticket-body">
+                  <div class="ticket-header-line">
+                    <span class="ticket-serial">OFFICIAL TICKET · #DD-2026</span>
+                    <span class="ticket-status-pill">TIP LOCKED</span>
+                  </div>
+                  <div class="ticket-selection-row">
+                    <div class="ticket-pick-details">
+                      <span class="ticket-label">YOUR BACKED RUNNER</span>
+                      <h2 class="ticket-horse-name" id="ticket-horse-name">#2 Mudlark</h2>
+                      <span class="ticket-tactics" id="ticket-tactics">Equipped: Crisp Carrot (+2 Speed)</span>
+                    </div>
+                    <div class="ticket-odds-badge">
+                      <span class="odds-val" id="ticket-odds-val">8-1</span>
+                      <span class="odds-lbl">POTENTIAL: +120 PTS</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <p class="ticket-pick" id="ticket-pick">You backed #2 Mudlark.</p>
-            <p class="ticket-sub" id="ticket-sub">Crowd picks unlocked below. Today's gates open at 00:00 UTC.</p>
-          </div>
-        </section>
 
-        <!-- WINNER'S CELEBRATION & OFFICIAL RESULTS (Appears below track when a race finishes) -->
-        <section id="results-card" class="results-card hidden" aria-label="Official race result">
-          <div class="winner-banner">
-            <canvas id="winner-portrait" class="winner-portrait" aria-label="Winning horse portrait"></canvas>
-            <div class="winner-info">
-              <span class="eyebrow" id="result-eyebrow">OFFICIAL WINNER</span>
-              <h2 id="result-winner-headline">Mudlark wins</h2>
-              <p id="result-margin" class="result-margin">Won by a neck</p>
+            <!-- Big Digital Countdown Block -->
+            <div class="post-time-card">
+              <span class="post-eyebrow">POST TIME APPROACHING</span>
+              <div class="big-timer-display" id="big-timer-display">12:00</div>
+              <p class="post-crowd-status" id="post-crowd-status">
+                Crowd noise boisterous · 842 Reddit tipsters waiting at the rails
+              </p>
             </div>
-            <div id="winner-rosette" class="winner-rosette" aria-hidden="true"></div>
-          </div>
 
-          <div id="result-your-score" class="your-score-pill hidden"></div>
-
-          <div id="results-order" class="results-order-list"></div>
-
-          <div class="share-box">
-            <p class="share-note">Posts your result as a reply under today's sticky results comment using your Reddit username.</p>
-            <button id="btn-share-result" class="btn-secondary btn-full" type="button">
-              Share my result as u/Trickstreet955
-            </button>
+            <div class="screen-footer countdown-footer">
+              <button id="btn-change-tip" class="btn-secondary" type="button">
+                Change Tip
+              </button>
+              <button id="btn-start-race-now" class="btn-primary" type="button">
+                Start Race Now (Practice)
+              </button>
+            </div>
           </div>
-        </section>
+        </article>
 
-        <!-- THE 6 COLLECTIBLE HORSE CARDS (Inline Crowd Picks reveal smoothly inside these same cards!) -->
-        <section class="paddock-section" id="paddock-section">
-          <div class="paddock-head">
-            <h2 id="paddock-heading">Today's Runners</h2>
-            <span class="mono-meta" id="paddock-meta">6 horses · tap to tip</span>
+        <!-- ==============================================
+             SCREEN 4: THE LIVE RACE
+             ============================================== -->
+        <article class="game-screen" id="screen-race" aria-label="Live Horse Race">
+          <div class="screen-content race-content">
+            <!-- Broadcast HUD Bar -->
+            <div class="race-hud-bar">
+              <div class="hud-status">
+                <span class="live-dot pulse"></span>
+                <span class="hud-phase-label" id="hud-phase-label">GATES OPEN · FURLONG 1</span>
+              </div>
+              <div class="hud-order-ticker" id="hud-order-ticker" aria-label="Running order">
+                <!-- 6 horse order badges -->
+              </div>
+            </div>
+
+            <!-- Parallax Canvas Viewport (440x240 crisp pixel rendering) -->
+            <div class="canvas-wrapper">
+              <canvas id="raceCanvas" width="440" height="240" aria-label="Daily Derby Pixel Course"></canvas>
+            </div>
+
+            <!-- Commentary Banner & Controls -->
+            <div class="race-footer-bar">
+              <div class="commentary-box">
+                <span class="commentary-badge">RACE CALL</span>
+                <span class="commentary-text" id="commentary-text">They're off! A clean break from the gates.</span>
+              </div>
+              <div class="race-controls">
+                <button id="btn-skip-to-finish" class="btn-hud" type="button" title="Fast-forward to wire">
+                  Fast Forward
+                </button>
+              </div>
+            </div>
           </div>
-          <div class="horses-grid" id="horses-grid">
-            <!-- 6 horse cards populated via script -->
+        </article>
+
+        <!-- ==============================================
+             SCREEN 5: RESULTS & PODIUM
+             ============================================== -->
+        <article class="game-screen" id="screen-results" aria-label="Official Race Results">
+          <div class="screen-content results-content">
+            <!-- Result Banner (Victory / Tough Break) -->
+            <div class="result-verdict-banner" id="result-verdict-banner">
+              <div class="verdict-icon" id="verdict-icon"></div>
+              <div class="verdict-text">
+                <h2 class="verdict-headline" id="verdict-headline">You Backed The Winner!</h2>
+                <p class="verdict-sub" id="verdict-sub">+120 Points Earned · Streak: 3 Days</p>
+              </div>
+            </div>
+
+            <!-- Official Podium Standings -->
+            <div class="podium-card">
+              <div class="podium-head">
+                <span class="podium-title">OFFICIAL PLACINGS</span>
+                <span class="podium-meta">PHOTO FINISH CONFIRMED</span>
+              </div>
+              <div class="podium-list" id="podium-list">
+                <!-- 1st, 2nd, 3rd, 4th, 5th, 6th injected here -->
+              </div>
+            </div>
+
+            <!-- Share Slip & Actions -->
+            <div class="screen-footer results-footer">
+              <button id="btn-replay-race" class="btn-primary" type="button">
+                Replay Race
+              </button>
+              <button id="btn-share-reddit" class="btn-secondary" type="button">
+                Share Result to Reddit
+              </button>
+              <button id="btn-new-pick" class="btn-link" type="button">
+                Back to Paddock
+              </button>
+            </div>
           </div>
-        </section>
+        </article>
+
       </main>
 
-      <!-- TAB 2: STANDINGS -->
-      <section id="tab-standings" class="tab-panel">
-        <div class="standings-card">
-          <div class="section-head">
-            <h2>Season Tipsters</h2>
-            <span class="mono-meta" id="my-rank-meta">Your rank: #2</span>
-          </div>
-
-          <div class="table-wrap">
-            <table class="derby-table" id="leaderboard-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Tipster</th>
-                  <th>Wins</th>
-                  <th class="num-col">Points</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-
-          <div class="flair-box">
-            <label class="toggle-label" for="flair-opt-in">
-              <input type="checkbox" id="flair-opt-in" />
-              <span>Show my "Top Tipster" subreddit flair</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="standings-card">
-          <div class="section-head">
-            <h2>Horse Records</h2>
-            <span class="mono-meta">THIS SEASON</span>
-          </div>
-          <div class="table-wrap">
-            <table class="derby-table" id="horse-standings-table">
-              <thead>
-                <tr>
-                  <th>Horse</th>
-                  <th class="num-col">Wins</th>
-                  <th class="num-col">Top 3</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- Quiet Compliance Footer -->
-      <footer class="derby-footer">
-        <div class="footer-links">
-          <a id="link-report" href="https://www.reddit.com/message/compose?to=r/YourSubreddit" target="_blank" rel="noopener">
-            Report a problem
-          </a>
-          <span class="dot">·</span>
-          <button id="btn-open-help" class="btn-text-muted" type="button">How to play</button>
-          <span class="dot">·</span>
-          <span>Free prediction game, no stakes.</span>
-        </div>
-
-        <div class="mock-stage-bar" id="mock-stage-bar">
-          <span class="mock-label">Preview mode:</span>
-          <button class="stage-chip active" data-stage="pick" type="button">Open (Pick)</button>
-          <button class="stage-chip" data-stage="waiting" type="button">Tipped (Crowd)</button>
-          <button class="stage-chip" data-stage="finished" type="button">Race Finished</button>
-        </div>
-      </footer>
-    </div>
-
-    <!-- Sticky Thumb-Zone Pick Dock -->
-    <div id="pick-dock" class="pick-dock">
-      <div class="pick-dock-inner">
-        <div id="dock-empty" class="dock-empty">
-          Tap any horse above to highlight it in the starting gate and make your tip.
-        </div>
-
-        <div id="dock-active" class="dock-active hidden">
-          <div class="stable-action-row">
-            <span class="eyebrow">STABLE ACTION</span>
-            <div class="stable-action-btns">
-              <button class="action-pill" id="btn-carrot" type="button">
-                <span class="icon-slot" id="icon-carrot"></span>
-                <span id="label-carrot">Carrot (+Stamina)</span>
-              </button>
-              <button class="action-pill" id="btn-bell" type="button">
-                <span class="icon-slot" id="icon-bell"></span>
-                <span id="label-bell">Bell (Rival)</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="bell-target-row" class="bell-target-row hidden">
-            <span class="bell-target-label">Ring bell on:</span>
-            <div id="bell-target-chips" class="bell-target-chips"></div>
-          </div>
-
-          <button class="btn-primary btn-full" id="btn-lock-in" type="button">
-            Lock In Tip
-          </button>
-        </div>
-      </div>
+      <!-- Persistent Toast Notification -->
+      <div id="toast-message" class="toast-message" aria-live="polite"></div>
     </div>
 
     <script type="module" src="./game.ts"></script>
