@@ -1,6 +1,6 @@
-import type { RaceCard, CrowdView, RaceResult, Leaderboard, Horse } from '../src/shared/types';
+import type { RaceCard, CrowdView, RaceResult, Leaderboard } from '../shared/types.js';
 
-class DerbyApp {
+class DerbyGame {
   private todayData!: RaceCard;
   private crowdData!: CrowdView;
   private resultData!: RaceResult;
@@ -266,6 +266,5 @@ class DerbyApp {
   }
 }
 
-// Start app
-const app = new DerbyApp();
-app.init();
+const game = new DerbyGame();
+game.init();
