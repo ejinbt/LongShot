@@ -1,0 +1,115 @@
+// Bespoke Mid-Century / Jockey-Silk Geometric SVG Pattern Accents
+// Crisp, lightweight inline SVG patterns inspired by vintage equestrian silks & Royal Ascot programs
+
+import { HORSE_PALETTES } from './horses.js';
+
+function toSvgDataUri(svg: string): string {
+  return `url("data:image/svg+xml,${encodeURIComponent(svg.replace(/\s+/g, ' ').trim())}")`;
+}
+
+// Signature geometric equestrian ribbon (top edge of app & splash card)
+// Combines horseshoe half-arcs, racing stripes, harlequin diamonds, and starbursts
+export function getSignatureRibbonCss(): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="10" viewBox="0 0 120 10">
+    <rect width="120" height="10" fill="#FAF6EC"/>
+    <rect x="0" y="0" width="16" height="10" fill="#A63423"/>
+    <path d="M0 10 A8 8 0 0 1 16 10 Z" fill="#FAF6EC"/>
+    <rect x="16" y="0" width="4" height="10" fill="#1E2A3A"/>
+    <rect x="20" y="0" width="4" height="10" fill="#FAF6EC"/>
+    <rect x="24" y="0" width="4" height="10" fill="#1E2A3A"/>
+    <rect x="28" y="0" width="20" height="10" fill="#2D5939"/>
+    <polygon points="38,1 45,5 38,9 31,5" fill="#D9A638"/>
+    <rect x="48" y="0" width="16" height="10" fill="#D9A638"/>
+    <path d="M48 0 A8 8 0 0 0 64 0 Z" fill="#A63423"/>
+    <rect x="64" y="0" width="16" height="10" fill="#1E2A3A"/>
+    <circle cx="72" cy="5" r="3" fill="#FAF6EC"/>
+    <circle cx="72" cy="5" r="1.2" fill="#A63423"/>
+    <rect x="80" y="0" width="20" height="10" fill="#FAF6EC"/>
+    <polygon points="80,0 90,0 85,10 75,10" fill="#2D5939"/>
+    <polygon points="90,0 100,0 95,10 85,10" fill="#A63423"/>
+    <rect x="100" y="0" width="20" height="10" fill="#3B6E94"/>
+    <path d="M100 10 A10 10 0 0 1 120 10 Z" fill="#D9A638"/>
+  </svg>`;
+  return toSvgDataUri(svg);
+}
+
+// Per-horse geometric jockey-silk pattern strip for the top of each horse card
+export function getHorseSilkStripCss(horseId: number): string {
+  const pal = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  let svg = '';
+
+  switch (pal.silkPattern) {
+    case 'sash':
+      // Bold crimson & cream diagonal sash
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="8" viewBox="0 0 24 8">
+        <rect width="24" height="8" fill="${pal.silk}"/>
+        <polygon points="0,8 8,0 14,0 6,8" fill="${pal.silkAccent}"/>
+        <polygon points="14,0 16,0 8,8 6,8" fill="${pal.silkDark}"/>
+      </svg>`;
+      break;
+    case 'hoops':
+      // Steel-blue & gold racing hoops with arc accent
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="8" viewBox="0 0 32 8">
+        <rect width="32" height="8" fill="${pal.silk}"/>
+        <rect x="0" y="2" width="32" height="2" fill="${pal.silkAccent}"/>
+        <rect x="0" y="6" width="32" height="2" fill="${pal.silkDark}"/>
+        <circle cx="16" cy="4" r="2.2" fill="${pal.silkAccent}"/>
+      </svg>`;
+      break;
+    case 'chevron':
+      // Ochre gold & forest-green chevrons
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="8" viewBox="0 0 20 8">
+        <rect width="20" height="8" fill="${pal.silk}"/>
+        <polygon points="0,8 10,1 20,8 15,8 10,4.5 5,8" fill="${pal.silkAccent}"/>
+      </svg>`;
+      break;
+    case 'diamond':
+      // Burnt-orange & ink harlequin diamonds
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8" viewBox="0 0 16 8">
+        <rect width="16" height="8" fill="${pal.silk}"/>
+        <polygon points="8,0 14,4 8,8 2,4" fill="${pal.silkAccent}"/>
+        <polygon points="8,2 11,4 8,6 5,4" fill="${pal.silk}"/>
+      </svg>`;
+      break;
+    case 'stripes':
+      // Turf-teal & cream vertical stripes
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8" viewBox="0 0 16 8">
+        <rect width="16" height="8" fill="${pal.silk}"/>
+        <rect x="4" y="0" width="4" height="8" fill="${pal.silkAccent}"/>
+        <rect x="12" y="0" width="2" height="8" fill="${pal.silkDark}"/>
+      </svg>`;
+      break;
+    case 'star':
+      // Plum-violet & ivory geometric starbursts
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="8" viewBox="0 0 24 8">
+        <rect width="24" height="8" fill="${pal.silk}"/>
+        <polygon points="12,0.5 13.5,3 16,4 13.5,5 12,7.5 10.5,5 8,4 10.5,3" fill="${pal.silkAccent}"/>
+        <circle cx="2" cy="4" r="1.5" fill="${pal.silkDark}"/>
+        <circle cx="22" cy="4" r="1.5" fill="${pal.silkDark}"/>
+      </svg>`;
+      break;
+  }
+
+  return toSvgDataUri(svg);
+}
+
+// Vertical geometric checkered & arc pattern for the left stub edge of a locked Race Ticket
+export function getTicketStubCss(): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="24" viewBox="0 0 12 24">
+    <rect width="12" height="24" fill="#1E1B16"/>
+    <rect x="0" y="0" width="6" height="6" fill="#FAF6EC"/>
+    <rect x="6" y="6" width="6" height="6" fill="#FAF6EC"/>
+    <rect x="0" y="12" width="12" height="12" fill="#A63423"/>
+    <path d="M0 18 A6 6 0 0 1 12 18 Z" fill="#D9A638"/>
+  </svg>`;
+  return toSvgDataUri(svg);
+}
+
+// Crisp mid-century geometric starburst rosette SVG for the Winner's Card
+export function getWinnerRosetteSvg(silkColor: string, accentColor: string): string {
+  return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+    <polygon points="18,1 21,8 28,4 26,11 34,12 28,18 34,24 26,25 28,32 21,28 18,35 15,28 8,32 10,25 2,24 8,18 2,12 10,11 8,4 15,8" fill="${silkColor}" stroke="#1E1B16" stroke-width="1.5"/>
+    <circle cx="18" cy="18" r="9" fill="${accentColor}" stroke="#1E1B16" stroke-width="1.5"/>
+    <circle cx="18" cy="18" r="4" fill="#1E1B16"/>
+  </svg>`;
+}
