@@ -102,4 +102,37 @@ export const ICONS = {
     <rect x="11" y="7" width="2" height="2" fill="#B03224"/>
     <rect x="13" y="9" width="2" height="2" fill="#B03224"/>
   </svg>`,
+
+  camera: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="5" y="2" width="6" height="2" fill="currentColor"/>
+    <rect x="2" y="4" width="12" height="9" fill="currentColor"/>
+    <rect x="6" y="6" width="4" height="5" fill="#FAF6EC"/>
+    <rect x="7" y="7" width="2" height="3" fill="currentColor"/>
+    <rect x="11" y="5" width="2" height="1" fill="#DFB04C"/>
+  </svg>`,
+
+  ticket: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="1" y="4" width="14" height="8" fill="currentColor"/>
+    <rect x="1" y="7" width="2" height="2" fill="#FAF6EC"/>
+    <rect x="13" y="7" width="2" height="2" fill="#FAF6EC"/>
+    <rect x="5" y="5" width="1" height="6" fill="#FAF6EC"/>
+    <rect x="7" y="6" width="5" height="1" fill="#DFB04C"/>
+    <rect x="7" y="9" width="4" height="1" fill="#FAF6EC"/>
+  </svg>`,
+
+  lock: `<svg viewBox="0 0 16 16" width="13" height="13" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="5" y="2" width="6" height="2" fill="currentColor"/>
+    <rect x="4" y="4" width="2" height="3" fill="currentColor"/>
+    <rect x="10" y="4" width="2" height="3" fill="currentColor"/>
+    <rect x="3" y="7" width="10" height="7" fill="currentColor"/>
+    <rect x="7" y="9" width="2" height="3" fill="#FAF6EC"/>
+  </svg>`,
+
+  download: `<svg viewBox="0 0 16 16" width="13" height="13" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="7" y="2" width="2" height="7" fill="currentColor"/>
+    <rect x="5" y="7" width="6" height="2" fill="currentColor"/>
+    <rect x="6" y="9" width="4" height="1" fill="currentColor"/>
+    <rect x="7" y="10" width="2" height="1" fill="currentColor"/>
+    <rect x="2" y="12" width="12" height="2" fill="currentColor"/>
+  </svg>`,
 };

@@ -105,12 +105,22 @@ export function getTicketStubCss(): string {
   return toSvgDataUri(svg);
 }
 
-// Crisp mid-century geometric starburst rosette SVG for the Winner's Card
+// Crisp mid-century geometric starburst rosette SVG with fluttering silk ribbons for the Winner's Card
 export function getWinnerRosetteSvg(silkColor: string, accentColor: string): string {
-  return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
-    <polygon points="18,1 21,8 28,4 26,11 34,12 28,18 34,24 26,25 28,32 21,28 18,35 15,28 8,32 10,25 2,24 8,18 2,12 10,11 8,4 15,8" fill="${silkColor}" stroke="#1E1B16" stroke-width="1.5"/>
-    <circle cx="18" cy="18" r="9" fill="${accentColor}" stroke="#1E1B16" stroke-width="1.5"/>
-    <circle cx="18" cy="18" r="4" fill="#1E1B16"/>
+  return `<svg viewBox="0 0 40 52" width="38" height="48" class="rosette-svg" aria-hidden="true">
+    <g class="rosette-ribbon-left">
+      <polygon points="11,26 19,26 15,50 11,45 6,49" fill="${silkColor}" stroke="#1E1B16" stroke-width="1.5" stroke-linejoin="round"/>
+      <line x1="13" y1="28" x2="11" y2="44" stroke="${accentColor}" stroke-width="1.6"/>
+    </g>
+    <g class="rosette-ribbon-right">
+      <polygon points="21,26 29,26 34,49 29,45 25,50" fill="${silkColor}" stroke="#1E1B16" stroke-width="1.5" stroke-linejoin="round"/>
+      <line x1="27" y1="28" x2="29" y2="44" stroke="${accentColor}" stroke-width="1.6"/>
+    </g>
+    <g class="rosette-medallion">
+      <polygon points="20,2 23,9 30,5 28,12 36,13 30,19 36,25 28,26 30,33 23,29 20,36 17,29 10,33 12,26 4,25 10,19 4,13 12,12 10,5 17,9" fill="${silkColor}" stroke="#1E1B16" stroke-width="1.5"/>
+      <circle cx="20" cy="19" r="9" fill="${accentColor}" stroke="#1E1B16" stroke-width="1.5"/>
+      <circle cx="20" cy="19" r="4" fill="#1E1B16"/>
+    </g>
   </svg>`;
 }
 
