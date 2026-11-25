@@ -1,4 +1,4 @@
-import type { RaceCard, CrowdView, RaceResult, Leaderboard, Horse, Tip } from '../shared/types.js';
+import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
 import { fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
 import { renderHorsePortraitToCanvas, HORSE_PALETTES } from './sprites/horses.js';
 import { RaceTrackRenderer } from './sprites/track.js';
@@ -10,9 +10,11 @@ import {
   getBackgroundPatternCss,
 } from './sprites/patterns.js';
 import { ICONS } from './sprites/icons.js';
+import { spawnElementPixelBurst, launchVictoryConfetti, animateCounter } from './fx.js';
 
-type ScreenId = 'intro' | 'paddock' | 'countdown' | 'race' | 'results';
+type ScreenId = 'intro' | 'paddock' | 'race' | 'results';
 
+const SCREEN_ORDER: ScreenId[] = ['intro', 'paddock', 'race', 'results'];
 const STORAGE_THEME_KEY = 'daily_derby_theme_v1';
 const STORAGE_SKIP_INTRO_KEY = 'daily_derby_skip_intro_v1';
 
@@ -23,20 +25,25 @@ class DerbyApp {
   private leaderboardData!: Leaderboard;
 
   private currentScreen: ScreenId = 'intro';
-  private selectedHorseId: number = 1;
+  private selectedHorseId = 1;
   private actionKind: 'carrot' | 'bell' | null = null;
   private bellTargetId: number | null = null;
   private lockedTip: Tip | null = null;
+  private userBasePoints = 290;
 
   private trackRenderer!: RaceTrackRenderer;
   private canvasCtx!: CanvasRenderingContext2D;
   private raceTimer: number | null = null;
+  private idleTimer: number | null = null;
   private countdownInterval: number | null = null;
+  private idleTick = 0;
   private remainingCountdownSeconds = 12 * 60;
   private isRacing = false;
+  private lastLeaderId: number | null = null;
   private stumbleUntil: Record<number, number> = {};
 
   async init() {
+    this.startLoaderAnimation();
     this.applyPatternsAndIcons();
     this.setupTheme();
     await this.loadData();
@@ -46,17 +53,29 @@ class DerbyApp {
     this.buildPortraitRail();
     this.setupPaddockActions();
 
+    // Smoothly lift loading curtain after brief intentional beat
+    window.setTimeout(() => {
+      document.getElementById('loading-curtain')?.classList.add('done');
+    }, 320);
+
     const skipIntro = localStorage.getItem(STORAGE_SKIP_INTRO_KEY) === 'true';
     if (this.todayData.status === 'finished') {
       this.showScreen('results');
     } else if (this.todayData.myTip) {
       this.lockedTip = this.todayData.myTip;
       this.selectedHorseId = this.todayData.myTip.horseId;
-      this.showScreen('countdown');
+      this.showScreen('race', { autoStartRace: false });
     } else if (skipIntro) {
       this.showScreen('paddock');
     } else {
       this.showScreen('intro');
+    }
+  }
+
+  private startLoaderAnimation() {
+    const loaderCanvas = document.getElementById('loader-horse-canvas') as HTMLCanvasElement | null;
+    if (loaderCanvas) {
+      renderHorsePortraitToCanvas(loaderCanvas, 1, 2);
     }
   }
 
@@ -65,9 +84,7 @@ class DerbyApp {
      ------------------------------------------------------------------------ */
   private applyPatternsAndIcons() {
     const bgLayer = document.getElementById('bg-pattern-layer');
-    if (bgLayer) {
-      bgLayer.style.backgroundImage = getBackgroundPatternCss();
-    }
+    if (bgLayer) bgLayer.style.backgroundImage = getBackgroundPatternCss();
 
     const ribbonCss = getSignatureRibbonCss();
     const topRibbon = document.getElementById('turf-ribbon');
@@ -78,7 +95,6 @@ class DerbyApp {
     const ticketEdge = document.getElementById('ticket-pattern-edge');
     if (ticketEdge) ticketEdge.style.backgroundImage = getTicketStubCss();
 
-    // Inject pixel carrot & bell icons everywhere they appear
     const iconCarrot = document.getElementById('icon-carrot');
     const iconBell = document.getElementById('icon-bell');
     const introCarrot = document.getElementById('intro-carrot-icon');
@@ -135,8 +151,12 @@ class DerbyApp {
 
     btn?.addEventListener('click', () => {
       const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+      btn.classList.remove('spinning');
+      void btn.offsetWidth;
+      btn.classList.add('spinning');
       apply(nextDark);
       localStorage.setItem(STORAGE_THEME_KEY, nextDark ? 'dark' : 'light');
+      window.setTimeout(() => btn.classList.remove('spinning'), 360);
     });
   }
 
@@ -148,11 +168,9 @@ class DerbyApp {
     const weatherIcon = document.getElementById('masthead-weather-icon');
     const weatherText = document.getElementById('masthead-weather-text');
     const introLead = document.getElementById('intro-condition-lead');
-    const ticketDay = document.getElementById('ticket-day');
 
     const dayStr = String(this.todayData.day).padStart(2, '0');
     if (dayEl) dayEl.textContent = `DAY ${dayStr}`;
-    if (ticketDay) ticketDay.textContent = dayStr;
 
     const { track, dist, crowd } = this.todayData.conditions;
     const trackLabel = track === 'muddy' ? 'Muddy' : 'Dry';
@@ -167,33 +185,47 @@ class DerbyApp {
   }
 
   /* ------------------------------------------------------------------------
-     SCREEN CONTROLLER
+     DIRECTIONAL SCREEN CONTROLLER
      ------------------------------------------------------------------------ */
-  private showScreen(screenId: ScreenId) {
-    this.currentScreen = screenId;
+  private showScreen(screenId: ScreenId, opts: { autoStartRace?: boolean } = {}) {
+    const prevIdx = SCREEN_ORDER.indexOf(this.currentScreen);
+    const nextIdx = SCREEN_ORDER.indexOf(screenId);
+    const movingForward = nextIdx >= prevIdx;
+
+    const prevEl = document.getElementById(`screen-${this.currentScreen}`);
+    const nextEl = document.getElementById(`screen-${screenId}`);
+
     document.querySelectorAll<HTMLElement>('.game-screen').forEach((el) => {
-      el.classList.remove('active');
+      el.classList.remove('active', 'exit-left', 'exit-right');
     });
-    document.getElementById(`screen-${screenId}`)?.classList.add('active');
 
-    if (screenId === 'race') {
-      this.startLiveRace();
-    } else {
-      this.stopActiveRace();
+    if (prevEl && prevEl !== nextEl) {
+      prevEl.classList.add(movingForward ? 'exit-left' : 'exit-right');
     }
 
-    if (screenId === 'countdown') {
-      this.renderCountdownTicket();
-      this.startCountdownLoop();
-    } else {
-      this.stopCountdownLoop();
+    this.currentScreen = screenId;
+    if (nextEl) {
+      // Trigger directional slide-in from the opposite side
+      nextEl.classList.add(movingForward ? 'exit-right' : 'exit-left');
+      void nextEl.offsetWidth;
+      nextEl.classList.remove('exit-right', 'exit-left');
+      nextEl.classList.add('active');
     }
+
+    // Cleanup timers from previous screen
+    this.stopActiveRace();
+    this.stopIdleLoop();
+    this.stopCountdownLoop();
 
     if (screenId === 'paddock') {
-      this.renderSpotlightHero();
-    }
-
-    if (screenId === 'results') {
+      this.renderSpotlightHero(true);
+    } else if (screenId === 'race') {
+      if (opts.autoStartRace) {
+        this.startLiveRace();
+      } else {
+        this.enterPreRaceGatesState();
+      }
+    } else if (screenId === 'results') {
       this.renderOfficialResults();
     }
   }
@@ -216,7 +248,7 @@ class DerbyApp {
     });
 
     document.getElementById('btn-start-race-now')?.addEventListener('click', () => {
-      this.showScreen('race');
+      this.startLiveRace();
     });
 
     document.getElementById('btn-skip-to-finish')?.addEventListener('click', () => {
@@ -224,7 +256,7 @@ class DerbyApp {
     });
 
     document.getElementById('btn-replay-race')?.addEventListener('click', () => {
-      this.showScreen('race');
+      this.showScreen('race', { autoStartRace: true });
     });
 
     document.getElementById('btn-new-pick')?.addEventListener('click', () => {
@@ -237,7 +269,7 @@ class DerbyApp {
   }
 
   /* ------------------------------------------------------------------------
-     SCREEN 2: 6-PORTRAIT RAIL + HANDCRAFTED SPOTLIGHT CARD
+     SCREEN 2: 6-PORTRAIT RAIL + ANIMATED SPOTLIGHT CARD
      ------------------------------------------------------------------------ */
   private buildPortraitRail() {
     const rail = document.getElementById('selector-rail');
@@ -263,6 +295,7 @@ class DerbyApp {
       tile.appendChild(label);
 
       tile.addEventListener('click', () => {
+        if (this.selectedHorseId === horse.id) return;
         this.selectedHorseId = horse.id;
         if (this.bellTargetId === horse.id) {
           const other = this.todayData.horses.find((h) => h.id !== horse.id);
@@ -273,7 +306,7 @@ class DerbyApp {
           t.classList.toggle('active', isAct);
           t.setAttribute('aria-selected', String(isAct));
         });
-        this.renderSpotlightHero();
+        this.renderSpotlightHero(true);
       });
 
       rail.appendChild(tile);
@@ -286,20 +319,32 @@ class DerbyApp {
     const btnLock = document.getElementById('btn-lock-tip');
 
     btnCarrot?.addEventListener('click', () => {
-      this.actionKind = this.actionKind === 'carrot' ? null : 'carrot';
+      const activating = this.actionKind !== 'carrot';
+      this.actionKind = activating ? 'carrot' : null;
       this.bellTargetId = null;
       this.refreshActionButtons();
+
+      if (activating && btnCarrot) {
+        this.retriggerClass(btnCarrot, 'anim-carrot');
+        spawnElementPixelBurst(btnCarrot, ['#E37E32', '#D96B27', '#3F6B3A', '#FAF6EC'], 10);
+      }
     });
 
     btnBell?.addEventListener('click', () => {
-      this.actionKind = this.actionKind === 'bell' ? null : 'bell';
-      if (this.actionKind === 'bell') {
+      const activating = this.actionKind !== 'bell';
+      this.actionKind = activating ? 'bell' : null;
+      if (activating) {
         const defaultRival = this.todayData.horses.find((h) => h.id !== this.selectedHorseId);
         this.bellTargetId = defaultRival ? defaultRival.id : null;
       } else {
         this.bellTargetId = null;
       }
       this.refreshActionButtons();
+
+      if (activating && btnBell) {
+        this.retriggerClass(btnBell, 'anim-bell');
+        spawnElementPixelBurst(btnBell, ['#DFB04C', '#C9962B', '#FAF6EC'], 8);
+      }
     });
 
     btnLock?.addEventListener('click', async () => {
@@ -307,17 +352,20 @@ class DerbyApp {
     });
   }
 
-  private renderSpotlightHero() {
+  private renderSpotlightHero(animate = false) {
     const horse = this.todayData.horses.find((h) => h.id === this.selectedHorseId);
     if (!horse) return;
 
-    // Jockey silk geometric strip at top of card
     const silkBar = document.getElementById('spotlight-silk-bar');
-    if (silkBar) silkBar.style.backgroundImage = getHorseSilkStripCss(horse.id);
+    if (silkBar) {
+      silkBar.style.backgroundImage = getHorseSilkStripCss(horse.id);
+      if (animate) this.retriggerClass(silkBar, 'anim-wipe');
+    }
 
-    // Large crisp pixel portrait
+    const pedestal = document.getElementById('portrait-pedestal');
     const heroCanvas = document.getElementById('hero-portrait') as HTMLCanvasElement | null;
     if (heroCanvas) renderHorsePortraitToCanvas(heroCanvas, horse.id, 3);
+    if (pedestal && animate) this.retriggerClass(pedestal, 'anim-pop');
 
     const laneEl = document.getElementById('hero-lane');
     const nameEl = document.getElementById('hero-name');
@@ -336,18 +384,17 @@ class DerbyApp {
     if (nameEl) nameEl.textContent = horse.name;
     if (formEl) {
       formEl.innerHTML = horse.form
-        .map((pos) => `<span class="form-stamp ${pos === 1 ? 'win' : ''}">${pos}</span>`)
+        .map((pos, idx) => `<span class="form-stamp ${pos === 1 ? 'win' : ''}" style="--i:${idx}">${pos}</span>`)
         .join('');
     }
 
-    // Weather fit note
     const isMuddy = this.todayData.conditions.track === 'muddy';
     if (weatherNote) {
       if (isMuddy && horse.mud === 'loves') {
-        weatherNote.textContent = 'Thrives on today\'s muddy track';
+        weatherNote.textContent = "Thrives on today's muddy track";
         weatherNote.className = 'spot-weather-note good';
       } else if (isMuddy && horse.mud === 'hates') {
-        weatherNote.textContent = 'Struggles on today\'s muddy track';
+        weatherNote.textContent = "Struggles on today's muddy track";
         weatherNote.className = 'spot-weather-note warn';
       } else {
         weatherNote.textContent = horse.nerves === 'calm' ? 'Steady composure in tight finishes' : 'Fast starter, sensitive to noise';
@@ -420,7 +467,7 @@ class DerbyApp {
   private renderPips(val: number): string {
     let html = '';
     for (let i = 1; i <= 5; i++) {
-      html += `<span class="pip ${i <= val ? 'filled' : ''}"></span>`;
+      html += `<span class="pip ${i <= val ? 'filled' : ''}" style="--i:${i - 1}"></span>`;
     }
     return html;
   }
@@ -447,82 +494,12 @@ class DerbyApp {
       // Mock fallback
     }
 
-    this.showToast(`Backed #${horse.id} ${horse.name}`);
-    this.showScreen('countdown');
+    this.showToast(`Ticket printed for #${horse.id} ${horse.name}`);
+    this.showScreen('race', { autoStartRace: false });
   }
 
   /* ------------------------------------------------------------------------
-     SCREEN 3: COUNTDOWN & TICKET STUB
-     ------------------------------------------------------------------------ */
-  private renderCountdownTicket() {
-    const horseId = this.lockedTip?.horseId ?? this.selectedHorseId;
-    const horse = this.todayData.horses.find((h) => h.id === horseId);
-    if (!horse) return;
-
-    const portrait = document.getElementById('ticket-portrait') as HTMLCanvasElement | null;
-    if (portrait) renderHorsePortraitToCanvas(portrait, horse.id, 2);
-
-    const nameEl = document.getElementById('ticket-horse-name');
-    const payoffEl = document.getElementById('ticket-payoff');
-    const tacticIcon = document.getElementById('ticket-tactic-icon');
-    const tacticText = document.getElementById('ticket-tactic-text');
-    const crowdLine = document.getElementById('countdown-crowd-line');
-
-    if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
-
-    const share = this.crowdData.share[horse.id - 1] ?? 0.16;
-    const estPts = Math.max(25, Math.round(100 * (1 - share)));
-    if (payoffEl) payoffEl.textContent = `If wins: +${estPts} pts`;
-
-    if (this.lockedTip?.action?.kind === 'carrot') {
-      if (tacticIcon) tacticIcon.innerHTML = ICONS.carrot;
-      if (tacticText) tacticText.textContent = `Carrot fed to ${horse.name} (+stamina)`;
-    } else if (this.lockedTip?.action?.kind === 'bell') {
-      const rival = this.todayData.horses.find((h) => h.id === this.lockedTip?.action?.horseId);
-      if (tacticIcon) tacticIcon.innerHTML = ICONS.bell;
-      if (tacticText) tacticText.textContent = `Bell rung on #${rival?.id ?? ''} ${rival?.name ?? 'rival'}`;
-    } else {
-      if (tacticIcon) tacticIcon.innerHTML = '';
-      if (tacticText) tacticText.textContent = 'No carrot or bell used';
-    }
-
-    if (crowdLine) {
-      crowdLine.textContent = `Gates open automatically at 00:00. ${this.crowdData.players} tipsters at the rails.`;
-    }
-  }
-
-  private startCountdownLoop() {
-    this.stopCountdownLoop();
-    this.updateTimerDisplay();
-
-    this.countdownInterval = window.setInterval(() => {
-      if (this.remainingCountdownSeconds > 0) {
-        this.remainingCountdownSeconds--;
-        this.updateTimerDisplay();
-      } else {
-        this.stopCountdownLoop();
-        this.showScreen('race');
-      }
-    }, 1000);
-  }
-
-  private stopCountdownLoop() {
-    if (this.countdownInterval) {
-      window.clearInterval(this.countdownInterval);
-      this.countdownInterval = null;
-    }
-  }
-
-  private updateTimerDisplay() {
-    const el = document.getElementById('big-timer-display');
-    if (!el) return;
-    const mins = Math.floor(this.remainingCountdownSeconds / 60);
-    const secs = this.remainingCountdownSeconds % 60;
-    el.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-
-  /* ------------------------------------------------------------------------
-     SCREEN 4: FULL-VIEWPORT LIVE RACE
+     SCREEN 3A: ON-TRACK PRE-RACE WAITING STATE (HORSES IDLING AT GATES)
      ------------------------------------------------------------------------ */
   private setupCanvasRenderer() {
     const canvas = document.getElementById('raceCanvas') as HTMLCanvasElement;
@@ -535,21 +512,173 @@ class DerbyApp {
     );
   }
 
-  private startLiveRace() {
+  private enterPreRaceGatesState() {
     this.stopActiveRace();
+    this.stopIdleLoop();
+    this.stopCountdownLoop();
+
+    const horseId = this.lockedTip?.horseId ?? this.selectedHorseId;
+    const horse = this.todayData.horses.find((h) => h.id === horseId) || this.todayData.horses[0];
+
+    // Show compact official ticket strip above the racecourse
+    const ticketStrip = document.getElementById('track-ticket-strip');
+    const preraceBar = document.getElementById('prerace-controls-bar');
+    const liveBar = document.getElementById('live-controls-bar');
+    const hudDot = document.getElementById('hud-dot');
+    const hudPhase = document.getElementById('hud-phase-label');
+    const orderTicker = document.getElementById('hud-order-ticker');
+    const postBadge = document.getElementById('hud-post-badge');
+
+    ticketStrip?.classList.remove('hidden');
+    preraceBar?.classList.remove('hidden');
+    liveBar?.classList.add('hidden');
+    orderTicker?.classList.add('hidden');
+    postBadge?.classList.remove('hidden');
+
+    if (hudDot) hudDot.className = 'hud-dot locked';
+    if (hudPhase) hudPhase.textContent = 'AT THE GATES · POST TIME';
+
+    // Populate ticket details
+    const portrait = document.getElementById('ticket-portrait') as HTMLCanvasElement | null;
+    if (portrait) renderHorsePortraitToCanvas(portrait, horse.id, 2);
+
+    const nameEl = document.getElementById('ticket-horse-name');
+    const payoffEl = document.getElementById('ticket-payoff');
+    const tacticIcon = document.getElementById('ticket-tactic-icon');
+    const tacticText = document.getElementById('ticket-tactic-text');
+    const preraceHint = document.getElementById('prerace-hint');
+
+    if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
+
+    const share = this.crowdData.share[horse.id - 1] ?? 0.16;
+    const estPts = Math.max(25, Math.round(100 * (1 - share)));
+    if (payoffEl) payoffEl.textContent = `IF WINS: +${estPts} PTS`;
+
+    if (this.lockedTip?.action?.kind === 'carrot') {
+      if (tacticIcon) tacticIcon.innerHTML = ICONS.carrot;
+      if (tacticText) tacticText.textContent = 'Carrot (+stamina)';
+    } else if (this.lockedTip?.action?.kind === 'bell') {
+      const rival = this.todayData.horses.find((h) => h.id === this.lockedTip?.action?.horseId);
+      if (tacticIcon) tacticIcon.innerHTML = ICONS.bell;
+      if (tacticText) tacticText.textContent = `Bell on #${rival?.id ?? ''}`;
+    } else {
+      if (tacticIcon) tacticIcon.innerHTML = '';
+      if (tacticText) tacticText.textContent = 'No edge';
+    }
+
+    if (preraceHint) {
+      preraceHint.textContent = `Gates open at 00:00 · ${this.crowdData.players} tipsters`;
+    }
+
+    // Start live idle animation of the 6 horses waiting in the starting gates!
+    this.trackRenderer.resetCamera();
+    this.trackRenderer.setTipHorse(horse.id);
+    this.startIdleLoop();
+
+    // Start live ticking 12:00 countdown right on the track
+    this.startCountdownLoop();
+  }
+
+  private startIdleLoop() {
+    this.stopIdleLoop();
+    const draw = () => {
+      this.idleTick++;
+      this.trackRenderer.render(this.canvasCtx, [0, 0, 0, 0, 0, 0], this.idleTick, {
+        isRacing: false,
+        finished: false,
+      });
+    };
+    draw();
+    this.idleTimer = window.setInterval(draw, 66);
+  }
+
+  private stopIdleLoop() {
+    if (this.idleTimer) {
+      window.clearInterval(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  private startCountdownLoop() {
+    this.stopCountdownLoop();
+    this.updateTimerDisplay(false);
+
+    this.countdownInterval = window.setInterval(() => {
+      if (this.remainingCountdownSeconds > 0) {
+        this.remainingCountdownSeconds--;
+        this.updateTimerDisplay(true);
+      } else {
+        this.stopCountdownLoop();
+        this.startLiveRace();
+      }
+    }, 1000);
+  }
+
+  private stopCountdownLoop() {
+    if (this.countdownInterval) {
+      window.clearInterval(this.countdownInterval);
+      this.countdownInterval = null;
+    }
+  }
+
+  private updateTimerDisplay(animateTick: boolean) {
+    const mins = Math.floor(this.remainingCountdownSeconds / 60);
+    const secs = this.remainingCountdownSeconds % 60;
+    const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    const bigEl = document.getElementById('big-timer-display');
+    const inlineEl = document.getElementById('hud-timer-inline');
+
+    if (inlineEl) inlineEl.textContent = formatted;
+    if (bigEl) {
+      bigEl.textContent = formatted;
+      if (this.remainingCountdownSeconds <= 10) {
+        bigEl.classList.add('urgent');
+      } else {
+        bigEl.classList.remove('urgent');
+        if (animateTick) this.retriggerClass(bigEl, 'tick');
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     SCREEN 3B: LIVE RACE EXECUTION + ARCADE PHYSICS FX
+     ------------------------------------------------------------------------ */
+  private startLiveRace() {
+    this.stopIdleLoop();
+    this.stopCountdownLoop();
+    this.stopActiveRace();
+
     this.isRacing = true;
+    this.lastLeaderId = null;
     this.stumbleUntil = {};
     this.trackRenderer.resetCamera();
     this.trackRenderer.setTipHorse(this.selectedHorseId);
 
+    // Hide ticket & pre-race timer so the racecourse expands to full height
+    document.getElementById('track-ticket-strip')?.classList.add('hidden');
+    document.getElementById('prerace-controls-bar')?.classList.add('hidden');
+    document.getElementById('live-controls-bar')?.classList.remove('hidden');
+    document.getElementById('hud-post-badge')?.classList.add('hidden');
+    document.getElementById('hud-order-ticker')?.classList.remove('hidden');
+
+    const theater = document.getElementById('track-theater');
+    const hudDot = document.getElementById('hud-dot');
     const hudPhase = document.getElementById('hud-phase-label');
     const commentary = document.getElementById('commentary-text');
+    const callBadge = document.getElementById('live-call-badge');
     const orderTicker = document.getElementById('hud-order-ticker');
+    const photoFlash = document.getElementById('photo-flash');
 
+    if (hudDot) hudDot.className = 'hud-dot live';
     if (hudPhase) hudPhase.textContent = 'GATES OPEN · FURLONG 1';
     if (commentary) commentary.textContent = "The gates burst open and they're off!";
 
+    // Gate-break micro-shake!
+    if (theater) this.retriggerClass(theater, 'anim-shake');
+
     let frameIdx = 0;
+    let flashFired = false;
     const frames = this.resultData.frames;
     const eventsByTick = new Map<number, string>();
     for (const ev of this.resultData.events) {
@@ -571,12 +700,18 @@ class DerbyApp {
         if (commentary) commentary.textContent = 'Official finish confirmed at the wire!';
         window.setTimeout(() => {
           this.showScreen('results');
-        }, 1100);
+        }, 1050);
         return;
       }
 
       const currentPositions = frames[frameIdx];
       const anyFinished = currentPositions.some((p) => p >= 1000);
+
+      // Fire Photo Finish Camera Flash the exact moment the winner crosses the wire!
+      if (anyFinished && !flashFired) {
+        flashFired = true;
+        if (photoFlash) this.retriggerClass(photoFlash, 'fire');
+      }
 
       this.trackRenderer.render(this.canvasCtx, currentPositions, frameIdx, {
         isRacing: true,
@@ -586,7 +721,12 @@ class DerbyApp {
       });
 
       const call = eventsByTick.get(frameIdx);
-      if (call && commentary) commentary.textContent = call;
+      if (call && commentary) {
+        commentary.textContent = call;
+        if (call.includes('stumbles') && callBadge) {
+          this.retriggerClass(callBadge, 'flash');
+        }
+      }
 
       if (frameIdx % 6 === 0) {
         const progressPct = Math.min(100, Math.floor((frameIdx / frames.length) * 100));
@@ -599,11 +739,16 @@ class DerbyApp {
             .sort((a, b) => b.pos - a.pos)
             .slice(0, 4);
 
+          const newLeaderId = ranked[0]?.id ?? null;
+          const leaderChanged = this.lastLeaderId !== null && newLeaderId !== this.lastLeaderId;
+          this.lastLeaderId = newLeaderId;
+
           orderTicker.innerHTML = ranked
-            .map((item) => {
+            .map((item, idx) => {
               const pal = HORSE_PALETTES[item.id];
               const isTip = item.id === this.selectedHorseId;
-              return `<span class="order-chip ${isTip ? 'tipped' : ''}" style="background:${pal.silk}">#${item.id}</span>`;
+              const popClass = idx === 0 && leaderChanged ? 'leader-pop' : '';
+              return `<span class="order-chip ${isTip ? 'tipped' : ''} ${popClass}" style="background:${pal.silk}">#${item.id}</span>`;
             })
             .join('');
         }
@@ -622,7 +767,7 @@ class DerbyApp {
   }
 
   /* ------------------------------------------------------------------------
-     SCREEN 5: RESULTS & REPLAY
+     SCREEN 4: RESULTS, ROSETTE SPIN, CONFETTI & SCORE ROLL-UP
      ------------------------------------------------------------------------ */
   private renderOfficialResults() {
     const winnerId = this.resultData.order[0];
@@ -635,7 +780,10 @@ class DerbyApp {
     if (portrait) renderHorsePortraitToCanvas(portrait, winner.id, 2);
 
     const rosette = document.getElementById('winner-rosette');
-    if (rosette) rosette.innerHTML = getWinnerRosetteSvg(winnerPal.silk, winnerPal.silkAccent);
+    if (rosette) {
+      rosette.innerHTML = getWinnerRosetteSvg(winnerPal.silk, winnerPal.silkAccent);
+      this.retriggerClass(rosette, 'anim-spin');
+    }
 
     const eyebrow = document.getElementById('result-eyebrow');
     const headline = document.getElementById('verdict-headline');
@@ -645,12 +793,30 @@ class DerbyApp {
     if (headline) headline.textContent = `${winner.name} wins`;
 
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
+    const share = this.crowdData.share[winner.id - 1] ?? 0.16;
+    const ptsEarned = Math.max(25, Math.round(100 * (1 - share)));
+
     if (sub) {
-      const share = this.crowdData.share[winner.id - 1] ?? 0.16;
-      const pts = Math.max(25, Math.round(100 * (1 - share)));
-      sub.textContent = userWon
-        ? `Won ${this.resultData.margin} · +${pts} pts earned`
-        : `Won ${this.resultData.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
+      if (userWon) {
+        animateCounter(sub, 0, ptsEarned, 650, (v) => `Won ${this.resultData.margin} · +${v} pts earned`);
+        const mastheadScore = document.getElementById('masthead-score');
+        if (mastheadScore) {
+          animateCounter(
+            mastheadScore,
+            this.userBasePoints,
+            this.userBasePoints + ptsEarned,
+            700,
+            (v) => `${v} pts`
+          );
+          this.retriggerClass(mastheadScore, 'bump');
+        }
+        const resultsCard = document.getElementById('results-card');
+        if (resultsCard) {
+          launchVictoryConfetti(resultsCard, [winnerPal.silk, winnerPal.silkAccent]);
+        }
+      } else {
+        sub.textContent = `Won ${this.resultData.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
+      }
     }
 
     const podiumList = document.getElementById('podium-list');
@@ -665,6 +831,7 @@ class DerbyApp {
 
       const row = document.createElement('div');
       row.className = `podium-row ${idx === 0 ? 'first' : ''} ${isTip ? 'tipped' : ''}`;
+      row.style.setProperty('--row-idx', String(idx));
       row.innerHTML = `
         <div class="podium-left">
           <span class="podium-rank">${idx + 1}${suffix[idx] || 'th'}</span>
@@ -697,6 +864,15 @@ class DerbyApp {
     } else {
       this.showToast('Clipboard not supported');
     }
+  }
+
+  /* ------------------------------------------------------------------------
+     HELPERS
+     ------------------------------------------------------------------------ */
+  private retriggerClass(el: HTMLElement, className: string) {
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
   }
 
   private showToast(msg: string) {
