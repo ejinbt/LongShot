@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Daily Derby - Paddock Spotlight Preview</title>
+    <link rel="stylesheet" href="./spotlight.css" />
+    <script>
+      (function () {
+        try {
+          if (window.localStorage.getItem('daily_derby_theme_v1') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- Signature Equestrian Geometric Ribbon -->
+    <div class="turf-ribbon" id="turf-ribbon" aria-hidden="true"></div>
+
+    <div id="app" class="turf-shell">
+      <!-- Top Club Masthead -->
+      <header class="club-header">
+        <div class="club-brand">
+          <h1 class="club-logo">Daily Derby</h1>
+          <span class="day-badge" id="race-day-badge">DAY 01</span>
+        </div>
+        <div class="header-actions">
+          <div class="club-user">
+            <span class="user-handle" id="user-display">u/Trickstreet955</span>
+            <span class="user-pts" id="user-points">290 pts</span>
+          </div>
+          <button
+            id="btn-theme-toggle"
+            class="theme-toggle-btn"
+            type="button"
+            aria-pressed="false"
+            aria-label="Switch to dark theme"
+          >
+            <span class="theme-icon" id="theme-toggle-icon" aria-hidden="true"></span>
+            <span class="theme-label" id="theme-toggle-label">Dark</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Clean 2-Tab Navigation -->
+      <nav class="club-tabs" aria-label="Primary navigation">
+        <button class="club-tab active" data-tab="today" type="button">Today's Race</button>
+        <button class="club-tab" data-tab="standings" type="button">Standings</button>
+      </nav>
+
+      <!-- First-Time 3-Step Onboarding Strip -->
+      <aside id="onboarding-slip" class="onboard-card hidden" aria-label="How to play">
+        <div class="onboard-head">
+          <span class="brass-eyebrow">HOW TO PLAY</span>
+          <button id="btn-close-onboarding" class="btn-link-dark" type="button">Got it</button>
+        </div>
+        <ol class="onboard-steps">
+          <li>Check today's track conditions and tap through the 6 runners.</li>
+          <li>Pick one winner. Unpopular winners earn far more points.</li>
+          <li>Optional: boost your pick with a carrot or rattle a rival with a bell. Everyone watches the race at 00:00 UTC.</li>
+        </ol>
+      </aside>
+
+      <!-- TAB 1: TODAY'S RACE -->
+      <main id="tab-today" class="tab-panel active">
+        <!-- Conditions & Quick Replay Header Strip -->
+        <section class="conditions-bar" aria-label="Race conditions">
+          <div class="cond-left">
+            <span class="cond-icon" id="cond-icon"></span>
+            <div>
+              <p class="cond-sentence" id="cond-sentence">Muddy mile today. Quiet crowd in the stands.</p>
+              <span class="cond-sub" id="cond-timer">Tips close in 04:18:22 UTC</span>
+            </div>
+          </div>
+          <button id="btn-toggle-theater" class="btn-brass-outline" type="button">
+            Yesterday's Race
+          </button>
+        </section>
+
+        <!-- RACECOURSE THEATER (Collapsed on Stage 1 until clicked; Open automatically on Stage 2/3) -->
+        <section id="track-theater" class="track-theater hidden" aria-label="Pixel-art racecourse">
+          <div class="theater-hud">
+            <div class="hud-left">
+              <span class="hud-dot open" id="hud-dot"></span>
+              <span class="hud-title" id="hud-title">YESTERDAY · DAY 00</span>
+            </div>
+            <div class="hud-right">
+              <div id="live-order-strip" class="live-order-strip hidden" aria-label="Live running order"></div>
+              <span id="theater-timer" class="hud-timer">00:00 UTC</span>
+            </div>
+          </div>
+
+          <canvas id="raceCanvas" width="440" height="240" aria-label="Pixel-art horse racecourse"></canvas>
+
+          <div class="theater-controls-bar">
+            <div class="call-line" aria-live="polite">
+              <span class="call-badge" id="comm-badge">PADDOCK</span>
+              <span id="commentary-text">Horses lined up at the starting gate.</span>
+            </div>
+            <div class="theater-btns">
+              <button id="btn-toggle-track" class="btn-hud" type="button" title="Preview Dry vs Muddy">Muddy</button>
+              <button id="btn-toggle-crowd" class="btn-hud" type="button" title="Preview Quiet vs Loud">Quiet</button>
+              <button id="btn-watch-replay" class="btn-hud btn-hud-crimson" type="button">Watch Replay</button>
+              <button id="btn-skip-race" class="btn-hud hidden" type="button">Skip</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- STAGE 1: PADDOCK SPOTLIGHT (6-Portrait Selector + 1 Big Crisp Hero Card) -->
+        <section id="stage-pick" class="spotlight-stage">
+          <!-- 6-Portrait Selector Dock -->
+          <div class="selector-rail" id="selector-rail" role="tablist" aria-label="Choose a horse to inspect">
+            <!-- 6 portrait tiles injected via script -->
+          </div>
+
+          <!-- 1 Big Zero-Truncation Spotlight Card -->
+          <article class="spotlight-card" id="spotlight-card" aria-live="polite">
+            <div class="spotlight-silk-bar" id="spotlight-silk-bar"></div>
+            <div class="spotlight-body">
+              <div class="spotlight-hero">
+                <div class="portrait-pedestal">
+                  <canvas id="spotlight-portrait" class="spotlight-portrait" aria-label="Selected horse portrait"></canvas>
+                </div>
+                <div class="spotlight-title-col">
+                  <div class="spotlight-meta-row">
+                    <span class="lane-pill" id="spot-lane">LANE 1</span>
+                    <div class="form-row" id="spot-form" aria-label="Recent finishes"></div>
+                  </div>
+                  <h2 class="spot-name" id="spot-name">Thunderhoof</h2>
+                  <p class="spot-weather-note" id="spot-weather-note">Struggles in muddy conditions.</p>
+                </div>
+              </div>
+
+              <!-- Crisp 2x2 Trait Grid (Huge readable numbers & labels) -->
+              <div class="spot-traits-grid">
+                <div class="spot-trait-box">
+                  <span class="trait-k">SPEED</span>
+                  <div class="trait-v-row">
+                    <span class="trait-num" id="spot-speed-num">5/5</span>
+                    <span class="pips" id="spot-speed-pips"></span>
+                  </div>
+                </div>
+                <div class="spot-trait-box">
+                  <span class="trait-k">STAMINA</span>
+                  <div class="trait-v-row">
+                    <span class="trait-num" id="spot-stamina-num">2/5</span>
+                    <span class="pips" id="spot-stamina-pips"></span>
+                  </div>
+                </div>
+                <div class="spot-trait-box" id="spot-mud-box">
+                  <span class="trait-k">MUD TRACK</span>
+                  <span class="trait-tag" id="spot-mud-val">Hates mud</span>
+                </div>
+                <div class="spot-trait-box" id="spot-nerves-box">
+                  <span class="trait-k">TEMPERAMENT</span>
+                  <span class="trait-tag" id="spot-nerves-val">Calm</span>
+                </div>
+              </div>
+
+              <!-- Integrated Stable Action + Lock In -->
+              <div class="spot-action-panel">
+                <div class="action-header">
+                  <span class="eyebrow-dark">OPTIONAL STABLE ACTION</span>
+                  <span class="action-hint" id="action-hint">None selected</span>
+                </div>
+                <div class="action-toggles">
+                  <button class="action-chip" id="btn-carrot" type="button">
+                    <span class="icon-slot" id="icon-carrot"></span>
+                    <span id="label-carrot">Carrot (+Stamina)</span>
+                  </button>
+                  <button class="action-chip" id="btn-bell" type="button">
+                    <span class="icon-slot" id="icon-bell"></span>
+                    <span id="label-bell">Bell (Rival)</span>
+                  </button>
+                </div>
+
+                <div id="bell-target-row" class="bell-target-row hidden">
+                  <span class="bell-target-label">Ring bell on:</span>
+                  <div id="bell-target-chips" class="bell-target-chips"></div>
+                </div>
+
+                <button id="btn-lock-in" class="btn-crimson btn-full" type="button">
+                  Lock In Tip: Thunderhoof
+                </button>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- STAGE 2: LOCKED-IN RACE TICKET + CROWD TOTE BOARD -->
+        <section id="stage-waiting" class="waiting-stage hidden">
+          <div class="ticket-stub">
+            <div class="ticket-pattern-edge" id="ticket-pattern-edge" aria-hidden="true"></div>
+            <div class="ticket-content">
+              <div class="ticket-top">
+                <span class="eyebrow-dark">LOCKED RACE TICKET · DAY <span id="ticket-day">01</span></span>
+                <span class="ticket-payoff" id="ticket-payoff">If wins: +78 pts</span>
+              </div>
+              <p class="ticket-pick" id="ticket-pick">You backed #2 Mudlark.</p>
+              <p class="ticket-sub">Crowd picks unlocked below. Gates open at 00:00 UTC.</p>
+            </div>
+          </div>
+
+          <!-- Cohesive Tote Board (6 clean horizontal rows, zero clipped text) -->
+          <div class="tote-board">
+            <div class="tote-head">
+              <h2>Crowd Tote Board</h2>
+              <span class="brass-meta" id="crowd-total-players">142 tipsters</span>
+            </div>
+            <p class="tote-note">Unpopular winners earn more points: 10 + 100 x (1 - pick share).</p>
+            <div class="tote-rows" id="tote-rows"></div>
+          </div>
+        </section>
+
+        <!-- STAGE 3: WINNER CELEBRATION & OFFICIAL RESULTS -->
+        <section id="stage-results" class="results-card hidden" aria-label="Official race result">
+          <div class="winner-banner">
+            <canvas id="winner-portrait" class="winner-portrait" aria-label="Winning horse portrait"></canvas>
+            <div class="winner-info">
+              <span class="eyebrow-dark" id="result-eyebrow">OFFICIAL WINNER</span>
+              <h2 id="result-winner-headline">Mudlark wins</h2>
+              <p id="result-margin" class="result-margin">Won by a neck</p>
+            </div>
+            <div id="winner-rosette" class="winner-rosette" aria-hidden="true"></div>
+          </div>
+
+          <div id="result-your-score" class="your-score-pill hidden"></div>
+
+          <div id="results-order" class="results-order-list"></div>
+
+          <div class="share-box">
+            <p class="share-note">Posts your result as a reply under today's sticky results comment using your Reddit username.</p>
+            <button id="btn-share-result" class="btn-turf btn-full" type="button">
+              Share my result as u/Trickstreet955
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <!-- TAB 2: STANDINGS -->
+      <section id="tab-standings" class="tab-panel">
+        <div class="cream-panel">
+          <div class="panel-head">
+            <h2>Season Tipsters</h2>
+            <span class="mono-tag" id="my-rank-meta">Your rank: #2</span>
+          </div>
+
+          <div class="longshot-callout">
+            <span class="eyebrow-dark">BEST LONG-SHOT PICK</span>
+            <span class="longshot-val">u/DerbyKing99 · Old Rusty at 9% (+101 pts)</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="derby-table" id="leaderboard-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Tipster</th>
+                  <th>Wins</th>
+                  <th class="num-col">Points</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="flair-box">
+            <label class="toggle-label" for="flair-opt-in">
+              <input type="checkbox" id="flair-opt-in" />
+              <span>Show my "Top Tipster" subreddit flair</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="cream-panel">
+          <div class="panel-head">
+            <h2>Horse Standings</h2>
+            <span class="mono-tag">THIS SEASON</span>
+          </div>
+          <div class="table-wrap">
+            <table class="derby-table" id="horse-standings-table">
+              <thead>
+                <tr>
+                  <th>Horse</th>
+                  <th class="num-col">Wins</th>
+                  <th class="num-col">Top 3</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quiet Compliance Footer -->
+      <footer class="club-footer">
+        <div class="footer-links">
+          <a id="link-report" href="https://www.reddit.com/message/compose?to=r/YourSubreddit" target="_blank" rel="noopener">
+            Report a problem
+          </a>
+          <span class="dot">·</span>
+          <button id="btn-open-help" class="btn-link-light" type="button">How to play</button>
+          <span class="dot">·</span>
+          <span>Free prediction game, no stakes.</span>
+        </div>
+
+        <div class="mock-stage-bar">
+          <span class="mock-label">Preview state:</span>
+          <button class="stage-chip active" data-stage="pick" type="button">Open (Pick)</button>
+          <button class="stage-chip" data-stage="waiting" type="button">Tipped (Tote)</button>
+          <button class="stage-chip" data-stage="finished" type="button">Race Finished</button>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="./spotlight.ts"></script>
+  </body>
+</html>
