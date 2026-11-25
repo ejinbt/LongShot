@@ -719,6 +719,16 @@ body {
   transform: rotate(180deg);
 }
 
+.sound-btn {
+  width: 34px;
+  padding: 0;
+  animation-delay: 140ms;
+}
+
+.sound-btn.muted {
+  opacity: 0.72;
+}
+
 .icon-slot {
   display: inline-flex;
   align-items: center;

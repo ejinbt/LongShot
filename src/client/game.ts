@@ -11,6 +11,7 @@ import {
 } from './sprites/patterns.js';
 import { ICONS } from './sprites/icons.js';
 import { spawnElementPixelBurst, launchVictoryConfetti, animateCounter } from './fx.js';
+import { sound } from './sound.js';
 
 type ScreenId = 'intro' | 'paddock' | 'race' | 'results';
 
@@ -46,6 +47,7 @@ class DerbyApp {
     this.startLoaderAnimation();
     this.applyPatternsAndIcons();
     this.setupTheme();
+    this.setupSoundToggle();
     await this.loadData();
     this.setupCanvasRenderer();
     this.populateMasthead();
@@ -150,6 +152,7 @@ class DerbyApp {
     apply(saved === 'dark');
 
     btn?.addEventListener('click', () => {
+      sound.playSwitchClick();
       const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
       btn.classList.remove('spinning');
       void btn.offsetWidth;
@@ -157,6 +160,25 @@ class DerbyApp {
       apply(nextDark);
       localStorage.setItem(STORAGE_THEME_KEY, nextDark ? 'dark' : 'light');
       window.setTimeout(() => btn.classList.remove('spinning'), 360);
+    });
+  }
+
+  private setupSoundToggle() {
+    const btn = document.getElementById('btn-sound-toggle');
+    const icon = document.getElementById('sound-icon');
+
+    const refresh = (muted: boolean) => {
+      if (icon) icon.innerHTML = muted ? ICONS.soundOff : ICONS.soundOn;
+      btn?.classList.toggle('muted', muted);
+      btn?.setAttribute('aria-pressed', String(muted));
+      btn?.setAttribute('title', muted ? 'Sound muted (click to unmute)' : 'Sound on (click to mute)');
+    };
+
+    refresh(sound.isMuted());
+
+    btn?.addEventListener('click', () => {
+      const nextMuted = sound.toggleMute();
+      refresh(nextMuted);
     });
   }
 
@@ -233,6 +255,7 @@ class DerbyApp {
   private setupNavigation() {
     const chkSkip = document.getElementById('chk-skip-intro') as HTMLInputElement | null;
     document.getElementById('btn-enter-paddock')?.addEventListener('click', () => {
+      sound.playButtonTap();
       if (chkSkip?.checked) {
         localStorage.setItem(STORAGE_SKIP_INTRO_KEY, 'true');
       }
@@ -240,10 +263,12 @@ class DerbyApp {
     });
 
     document.getElementById('btn-back-to-rules')?.addEventListener('click', () => {
+      sound.playButtonTap();
       this.showScreen('intro');
     });
 
     document.getElementById('btn-change-tip')?.addEventListener('click', () => {
+      sound.playButtonTap();
       this.showScreen('paddock');
     });
 
@@ -252,6 +277,8 @@ class DerbyApp {
     });
 
     document.getElementById('btn-skip-to-finish')?.addEventListener('click', () => {
+      sound.stopGallop();
+      sound.playPhotoShutter();
       this.showScreen('results');
     });
 
@@ -260,10 +287,12 @@ class DerbyApp {
     });
 
     document.getElementById('btn-new-pick')?.addEventListener('click', () => {
+      sound.playButtonTap();
       this.showScreen('paddock');
     });
 
     document.getElementById('btn-share-reddit')?.addEventListener('click', () => {
+      sound.playSwitchClick();
       this.shareResultToClipboard();
     });
   }
@@ -296,6 +325,7 @@ class DerbyApp {
 
       tile.addEventListener('click', () => {
         if (this.selectedHorseId === horse.id) return;
+        sound.playCardFlip();
         this.selectedHorseId = horse.id;
         if (this.bellTargetId === horse.id) {
           const other = this.todayData.horses.find((h) => h.id !== horse.id);
@@ -325,8 +355,11 @@ class DerbyApp {
       this.refreshActionButtons();
 
       if (activating && btnCarrot) {
+        sound.playCarrotCrunch();
         this.retriggerClass(btnCarrot, 'anim-carrot');
         spawnElementPixelBurst(btnCarrot, ['#E37E32', '#D96B27', '#3F6B3A', '#FAF6EC'], 10);
+      } else {
+        sound.playSwitchClick();
       }
     });
 
@@ -342,8 +375,11 @@ class DerbyApp {
       this.refreshActionButtons();
 
       if (activating && btnBell) {
+        sound.playBrassBell();
         this.retriggerClass(btnBell, 'anim-bell');
         spawnElementPixelBurst(btnBell, ['#DFB04C', '#C9962B', '#FAF6EC'], 8);
+      } else {
+        sound.playSwitchClick();
       }
     });
 
@@ -450,6 +486,7 @@ class DerbyApp {
           chip.className = `rival-chip ${this.bellTargetId === rival.id ? 'active' : ''}`;
           chip.innerHTML = `<span class="silk-dot" style="background:${pal.silk}"></span>#${rival.id} ${rival.name.split(' ')[0]}`;
           chip.addEventListener('click', () => {
+            sound.playCardFlip();
             this.bellTargetId = rival.id;
             this.refreshActionButtons();
           });
@@ -494,6 +531,7 @@ class DerbyApp {
       // Mock fallback
     }
 
+    sound.playTicketStamp();
     this.showToast(`Ticket printed for #${horse.id} ${horse.name}`);
     this.showScreen('race', { autoStartRace: false });
   }
@@ -674,8 +712,10 @@ class DerbyApp {
     if (hudPhase) hudPhase.textContent = 'GATES OPEN · FURLONG 1';
     if (commentary) commentary.textContent = "The gates burst open and they're off!";
 
-    // Gate-break micro-shake!
+    // Gate-break micro-shake + bugle call + hoofbeat cadence!
     if (theater) this.retriggerClass(theater, 'anim-shake');
+    sound.playGateOpenAndBugle();
+    sound.startGallop(this.todayData.conditions.track === 'muddy');
 
     let frameIdx = 0;
     let flashFired = false;
@@ -707,9 +747,11 @@ class DerbyApp {
       const currentPositions = frames[frameIdx];
       const anyFinished = currentPositions.some((p) => p >= 1000);
 
-      // Fire Photo Finish Camera Flash the exact moment the winner crosses the wire!
+      // Fire Photo Finish Camera Flash + shutter click the exact moment the winner crosses the wire!
       if (anyFinished && !flashFired) {
         flashFired = true;
+        sound.stopGallop();
+        sound.playPhotoShutter();
         if (photoFlash) this.retriggerClass(photoFlash, 'fire');
       }
 
@@ -723,13 +765,15 @@ class DerbyApp {
       const call = eventsByTick.get(frameIdx);
       if (call && commentary) {
         commentary.textContent = call;
-        if (call.includes('stumbles') && callBadge) {
-          this.retriggerClass(callBadge, 'flash');
+        if (call.includes('stumbles')) {
+          sound.playStumble();
+          if (callBadge) this.retriggerClass(callBadge, 'flash');
         }
       }
 
       if (frameIdx % 6 === 0) {
         const progressPct = Math.min(100, Math.floor((frameIdx / frames.length) * 100));
+        sound.setGallopIntensity(progressPct / 100);
         const furlong = Math.min(6, Math.max(1, Math.floor((progressPct / 100) * 6) + 1));
         if (hudPhase) hudPhase.textContent = `FURLONG ${furlong} OF 6 · ${progressPct}%`;
 
@@ -760,6 +804,7 @@ class DerbyApp {
 
   private stopActiveRace() {
     this.isRacing = false;
+    sound.stopGallop();
     if (this.raceTimer) {
       window.clearInterval(this.raceTimer);
       this.raceTimer = null;
@@ -798,6 +843,7 @@ class DerbyApp {
 
     if (sub) {
       if (userWon) {
+        sound.playVictoryFanfare();
         animateCounter(sub, 0, ptsEarned, 650, (v) => `Won ${this.resultData.margin} · +${v} pts earned`);
         const mastheadScore = document.getElementById('masthead-score');
         if (mastheadScore) {
@@ -815,6 +861,7 @@ class DerbyApp {
           launchVictoryConfetti(resultsCard, [winnerPal.silk, winnerPal.silkAccent]);
         }
       } else {
+        sound.playFinishCadence();
         sub.textContent = `Won ${this.resultData.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
       }
     }

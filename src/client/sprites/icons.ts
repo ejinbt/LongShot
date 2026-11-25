@@ -81,4 +81,25 @@ export const ICONS = {
     <rect x="6" y="12" width="6" height="2" fill="currentColor"/>
     <rect x="10" y="10" width="3" height="2" fill="currentColor"/>
   </svg>`,
+
+  soundOn: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="2" y="6" width="3" height="4" fill="currentColor"/>
+    <rect x="5" y="4" width="2" height="8" fill="currentColor"/>
+    <rect x="7" y="2" width="2" height="12" fill="currentColor"/>
+    <rect x="11" y="5" width="2" height="2" fill="currentColor"/>
+    <rect x="12" y="7" width="2" height="2" fill="currentColor"/>
+    <rect x="11" y="9" width="2" height="2" fill="currentColor"/>
+  </svg>`,
+
+  soundOff: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="2" y="6" width="3" height="4" fill="currentColor"/>
+    <rect x="5" y="4" width="2" height="8" fill="currentColor"/>
+    <rect x="7" y="2" width="2" height="12" fill="currentColor"/>
+    <rect x="11" y="5" width="2" height="2" fill="#B03224"/>
+    <rect x="13" y="7" width="2" height="2" fill="#B03224"/>
+    <rect x="11" y="9" width="2" height="2" fill="#B03224"/>
+    <rect x="13" y="5" width="2" height="2" fill="#B03224"/>
+    <rect x="11" y="7" width="2" height="2" fill="#B03224"/>
+    <rect x="13" y="9" width="2" height="2" fill="#B03224"/>
+  </svg>`,
 };
