@@ -1,4 +1,4 @@
-/* Self-hosted SIL OFL Fonts (Zero external network fetches - Devvit CSP compliant) */
+/* Self-hosted SIL OFL Fonts (Zero external fetches - Devvit CSP compliant) */
 @font-face {
   font-family: 'Fraunces';
   src: url('./fonts/fraunces-700.woff2') format('woff2');
@@ -47,20 +47,22 @@
   font-display: swap;
 }
 
-/* 3-Tone Context-Derived Racecourse Palette */
+/* Modern Tactile Indie-Game Racecourse Palette */
 :root {
-  --paper: #F3EDE0;
-  --sheet: #FAF6EC;
-  --sheet-hover: #F5EFE1;
-  --rule: #D6CEBC;
-  --rule-strong: #231F19;
+  --paper: #F2ECE0;
+  --sheet: #FCF9F2;
+  --sheet-hover: #F7F1E4;
+  --rule: #DDD4C2;
+  --rule-lip: #CFC5B0;
   --ink: #1E1B16;
-  --muted: #5E584D;
-  --crimson: #A63423;
-  --crimson-hover: #8C2A1C;
-  --turf: #386334;
-  --brass: #B08227;
-  --selected-bg: #FBF1D9;
+  --muted: #615B50;
+  --crimson: #B03224;
+  --crimson-lip: #7D2015;
+  --turf: #2F6637;
+  --turf-soft: #E5F1E6;
+  --warn-soft: #FBE9E5;
+  --gold: #C4912A;
+  --selected-bg: #FFF7E2;
 
   --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -99,13 +101,22 @@ body {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
+/* Signature Geometric Equestrian Ribbon */
+.signature-ribbon {
+  height: 10px;
+  width: 100%;
+  background-repeat: repeat-x;
+  background-size: 120px 10px;
+  border-bottom: 1.5px solid var(--ink);
+}
+
 /* =========================================================
-   SPLASH FEED PREVIEW CARD (splash.html - Zero scroll)
+   SPLASH FEED CARD (splash.html - Zero scroll)
    ========================================================= */
 .splash-body {
   display: flex;
@@ -118,9 +129,14 @@ body {
   width: 100%;
   max-width: 460px;
   background: var(--sheet);
-  border: 1px solid var(--rule-strong);
-  border-radius: 3px;
-  padding: 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 4px 0 var(--rule-lip);
+}
+
+.splash-inner {
+  padding: 14px 16px 16px;
 }
 
 .splash-head {
@@ -160,7 +176,8 @@ body {
 }
 
 .splash-track-wrap {
-  border: 1px solid var(--rule-strong);
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
   background: #4A3623;
   margin-bottom: 14px;
   overflow: hidden;
@@ -188,8 +205,8 @@ body {
   width: 100%;
   max-width: 780px;
   margin: 0 auto;
-  padding: 12px 12px 148px;
-  min-height: 100dvh;
+  padding: 12px 12px 156px;
+  min-height: calc(100dvh - 10px);
 }
 
 .app-shell.no-dock {
@@ -200,16 +217,15 @@ body {
 .masthead {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  padding-bottom: 10px;
-  border-bottom: 2px solid var(--ink);
+  gap: 8px 12px;
+  margin-bottom: 10px;
 }
 
 .masthead-left {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
 }
 
@@ -221,19 +237,26 @@ body {
   font-weight: 700;
 }
 
-.day-eyebrow {
+.day-pill {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--crimson);
+  letter-spacing: 0.08em;
+  background: var(--ink);
+  color: var(--sheet);
+  padding: 3px 8px;
+  border-radius: 999px;
 }
 
 .masthead-right {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   font-size: 12px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 4px 10px;
 }
 
 .user-handle {
@@ -244,53 +267,58 @@ body {
 .user-score {
   font-family: var(--font-mono);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--crimson);
   font-variant-numeric: tabular-nums;
 }
 
-/* 2-Tab Navigation */
+/* Segmented 2-Tab Navigation */
 .primary-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-bottom: 1px solid var(--rule);
-  margin-top: 4px;
+  gap: 4px;
+  background: #E6DEC9;
+  padding: 4px;
+  border-radius: 11px;
+  border: 1px solid var(--rule);
+  margin-bottom: 12px;
 }
 
 .tab-btn {
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: 8px;
   color: var(--muted);
   font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 600;
-  min-height: 44px;
-  padding: 10px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 8px;
   cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .tab-btn.active {
+  background: var(--sheet);
   color: var(--ink);
-  border-bottom-color: var(--ink);
+  box-shadow: 0 2px 0 var(--rule-lip);
 }
 
 .tab-panel {
   display: none;
-  padding-top: 12px;
 }
 
 .tab-panel.active {
   display: block;
 }
 
-/* Onboarding Slip */
-.onboarding-slip {
+/* First-Time Onboarding Card */
+.onboarding-card {
   background: var(--sheet);
-  border: 1px solid var(--rule-strong);
-  border-left: 3px solid var(--crimson);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
   padding: 12px 14px;
-  margin-top: 12px;
+  margin-bottom: 12px;
+  box-shadow: 0 3px 0 var(--rule-lip);
 }
 
 .onboarding-head {
@@ -309,68 +337,387 @@ body {
   gap: 4px;
 }
 
-/* Conditions Strip (Natural human language) */
-.conditions-strip {
+/* =========================================================
+   ALWAYS-VISIBLE LIVE PIXEL RACECOURSE BROADCAST FRAME
+   ========================================================= */
+.broadcast-frame {
+  background: #1C1915;
+  color: #FAF6EC;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 4px 0 var(--rule-lip);
+  margin-bottom: 14px;
+}
+
+.broadcast-hud {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 10px 12px;
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  margin-bottom: 12px;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  background: #25211B;
+  border-bottom: 1px solid #3A342B;
 }
 
-.conditions-copy {
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot.open {
+  background: #4CB05B;
+}
+
+.status-dot.locked {
+  background: #E2B448;
+}
+
+.status-dot.live {
+  background: #E64833;
+}
+
+.hud-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #F4EFE2;
+}
+
+.hud-right {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.cond-icon {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.conditions-sentence {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.countdown-text {
+.hud-timer {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  color: var(--crimson);
+  color: #E2B448;
   font-variant-numeric: tabular-nums;
 }
 
+/* Real-time running order pills during race */
+.live-order-strip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.order-chip {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #FFFFFF;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  line-height: 1.1;
+}
+
+#raceCanvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #2C261F;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.broadcast-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #25211B;
+  border-top: 1px solid #3A342B;
+}
+
+.commentary-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12px;
+  color: #F4EFE2;
+  flex: 1;
+  min-width: 180px;
+}
+
+.comm-badge {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #1C1915;
+  background: #E2B448;
+  padding: 2px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.broadcast-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-hud {
+  background: #363028;
+  color: #FAF6EC;
+  border: 1px solid #4D453A;
+  border-radius: 7px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  min-height: 34px;
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.btn-hud:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-hud-primary {
+  background: var(--crimson);
+  border-color: var(--crimson);
+  color: #FFFFFF;
+}
+
+.btn-hud:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* =========================================================
-   HORSE CARDS (320px compact row -> 480px 2-col -> 740px 3-col)
+   LOCKED RACE TICKET STUB (Geometric Checkered Edge)
    ========================================================= */
+.ticket-stub {
+  display: flex;
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 3px 0 var(--rule-lip);
+  margin-bottom: 14px;
+}
+
+.ticket-pattern-edge {
+  width: 12px;
+  flex-shrink: 0;
+  background-repeat: repeat-y;
+  background-size: 12px 24px;
+  border-right: 1.5px dashed var(--rule-lip);
+}
+
+.ticket-content {
+  flex: 1;
+  padding: 11px 14px;
+}
+
+.ticket-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.ticket-payoff {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--turf);
+  background: var(--turf-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ticket-pick {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ticket-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* =========================================================
+   WINNER CELEBRATION & RESULTS CARD
+   ========================================================= */
+.results-card {
+  background: var(--sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 4px 0 var(--rule-lip);
+  margin-bottom: 16px;
+}
+
+.winner-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 12px;
+}
+
+.winner-portrait {
+  width: 60px;
+  height: 60px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ink);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  flex-shrink: 0;
+}
+
+.winner-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.winner-info h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.result-margin {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.winner-rosette {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.your-score-pill {
+  background: var(--selected-bg);
+  border: 1px solid #DFC583;
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.results-order-list {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+}
+
+.order-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--rule);
+  font-size: 13px;
+}
+
+.order-row:last-child {
+  border-bottom: none;
+}
+
+.order-horse {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-pts {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.share-box {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.share-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+/* =========================================================
+   COLLECTIBLE HORSE CARDS (Bespoke Silk Strip + Tactile Lip)
+   ========================================================= */
+.paddock-section {
+  margin-bottom: 12px;
+}
+
+.paddock-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.paddock-head h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.mono-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .horses-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 8px;
+  gap: 10px;
 }
 
 .horse-card {
   background: var(--sheet);
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  padding: 10px;
+  border: 1.5px solid var(--rule-lip);
+  border-radius: 12px;
+  overflow: hidden;
   cursor: pointer;
   text-align: left;
   font-family: inherit;
   color: inherit;
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  box-shadow: 0 3px 0 var(--rule-lip);
+  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.12s ease,
+    border-color 0.12s ease,
+    background 0.12s ease;
 }
 
 .horse-card:hover {
@@ -378,16 +725,51 @@ body {
   border-color: var(--ink);
 }
 
+.horse-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--rule-lip);
+}
+
 .horse-card.selected {
-  border: 2px solid var(--crimson);
+  border-color: var(--crimson);
   background: var(--selected-bg);
-  padding: 9px;
+  box-shadow: 0 3px 0 var(--crimson-lip);
+}
+
+.horse-card.locked-mode {
+  cursor: default;
+}
+
+.horse-card.locked-mode:active {
+  transform: none;
+  box-shadow: 0 3px 0 var(--rule-lip);
+}
+
+.horse-silk-strip {
+  height: 8px;
+  width: 100%;
+  background-repeat: repeat-x;
+  border-bottom: 1px solid rgba(30, 27, 22, 0.18);
+}
+
+.horse-card-inner {
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.horse-main-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .horse-portrait {
   width: 56px;
   height: 56px;
-  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  border: 1.5px solid var(--ink);
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   flex-shrink: 0;
@@ -402,7 +784,7 @@ body {
 .horse-top-row {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   margin-bottom: 5px;
 }
@@ -431,6 +813,18 @@ body {
   text-overflow: ellipsis;
 }
 
+.tip-stamp {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: var(--crimson);
+  color: #FFFFFF;
+  padding: 2px 6px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
 .form-strip {
   display: inline-flex;
   align-items: center;
@@ -442,21 +836,21 @@ body {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  padding: 1px 4px;
+  padding: 1px 5px;
   background: rgba(30, 27, 22, 0.07);
-  border-radius: 2px;
+  border-radius: 4px;
   color: var(--ink);
 }
 
 .form-pill.win {
-  background: rgba(176, 130, 39, 0.22);
+  background: rgba(196, 145, 42, 0.24);
   color: #6B4A0A;
 }
 
 .horse-traits {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3px 10px;
+  gap: 4px 10px;
   font-size: 11px;
   color: var(--muted);
 }
@@ -469,17 +863,21 @@ body {
 }
 
 .trait-val {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
   text-transform: capitalize;
+  padding: 0 5px;
+  border-radius: 4px;
 }
 
 .trait-val.good {
   color: var(--turf);
+  background: var(--turf-soft);
 }
 
 .trait-val.warn {
   color: var(--crimson);
+  background: var(--warn-soft);
 }
 
 .pips {
@@ -490,6 +888,7 @@ body {
 .pip {
   width: 6px;
   height: 6px;
+  border-radius: 1.5px;
   border: 1px solid var(--ink);
 }
 
@@ -497,8 +896,63 @@ body {
   background: var(--ink);
 }
 
+/* Inline Crowd Pick Meter (Smoothly revealed inside each card once tipped!) */
+.inline-crowd {
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.inline-crowd-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+}
+
+.inline-crowd-pct {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.inline-crowd-payoff {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--turf);
+}
+
+.crowd-bar-track {
+  height: 7px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.crowd-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.crowd-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* =========================================================
-   STICKY THUMB-ZONE ACTION DOCK (Mobile-first)
+   STICKY THUMB-ZONE ACTION DOCK
    ========================================================= */
 .pick-dock {
   position: fixed;
@@ -509,6 +963,7 @@ body {
   background: var(--sheet);
   border-top: 2px solid var(--ink);
   padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+  box-shadow: 0 -6px 20px rgba(30, 27, 22, 0.08);
 }
 
 .pick-dock-inner {
@@ -546,24 +1001,31 @@ body {
 
 .action-pill {
   background: var(--paper);
-  border: 1px solid var(--rule);
+  border: 1.5px solid var(--rule-lip);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 3px;
+  padding: 6px 12px;
+  border-radius: 10px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  box-shadow: 0 2px 0 var(--rule-lip);
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.action-pill:active {
+  transform: translateY(1px);
 }
 
 .action-pill.active {
   background: var(--ink);
   color: var(--sheet);
   border-color: var(--ink);
+  box-shadow: 0 2px 0 #000000;
 }
 
 .icon-slot {
@@ -571,15 +1033,15 @@ body {
   align-items: center;
 }
 
-/* Bell Rival Picker */
 .bell-target-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 8px;
+  padding: 7px 9px;
   background: var(--paper);
   border: 1px solid var(--rule);
+  border-radius: 10px;
 }
 
 .bell-target-label {
@@ -591,19 +1053,19 @@ body {
 .bell-target-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
 }
 
 .rival-chip {
   background: var(--sheet);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--rule-lip);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   min-height: 34px;
   padding: 4px 8px;
-  border-radius: 2px;
+  border-radius: 7px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -616,27 +1078,35 @@ body {
   border-color: var(--ink);
 }
 
-/* Buttons */
+/* Tactile Game Buttons */
 .btn-primary {
   background: var(--crimson);
   color: #FFFFFF;
-  border: none;
-  border-radius: 3px;
+  border: 1.5px solid var(--crimson-lip);
+  border-radius: 10px;
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 700;
   min-height: 48px;
   padding: 12px 16px;
   cursor: pointer;
-  transition: background 0.12s ease;
+  box-shadow: 0 3px 0 var(--crimson-lip);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.12s ease;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--crimson-hover);
+  background: #9E2B1E;
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--crimson-lip);
 }
 
 .btn-primary:disabled {
   background: var(--rule);
+  border-color: var(--rule-lip);
+  box-shadow: none;
   color: var(--muted);
   cursor: not-allowed;
 }
@@ -644,14 +1114,21 @@ body {
 .btn-secondary {
   background: var(--ink);
   color: var(--sheet);
-  border: 1px solid var(--ink);
-  border-radius: 3px;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
   min-height: 44px;
   padding: 10px 16px;
   cursor: pointer;
+  box-shadow: 0 3px 0 #000000;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #000000;
 }
 
 .btn-secondary:disabled {
@@ -688,40 +1165,15 @@ body {
 }
 
 /* =========================================================
-   WAITING & CROWD REVEAL STAGE
+   STANDINGS TAB CARDS & TABLES
    ========================================================= */
-.locked-banner {
+.standings-card {
   background: var(--sheet);
-  border: 1px solid var(--rule-strong);
-  border-left: 3px solid var(--turf);
-  padding: 12px 14px;
-  margin-bottom: 16px;
-}
-
-.locked-banner-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.locked-payoff {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--turf);
-}
-
-.locked-summary {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.section-block {
-  margin-bottom: 20px;
+  border: 1.5px solid var(--rule-lip);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 3px 0 var(--rule-lip);
+  margin-bottom: 14px;
 }
 
 .section-head {
@@ -729,7 +1181,7 @@ body {
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 10px;
 }
 
 .section-head h2 {
@@ -738,285 +1190,10 @@ body {
   font-weight: 700;
 }
 
-.mono-meta {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.section-note {
-  font-size: 13px;
-  color: var(--muted);
-  margin-bottom: 10px;
-}
-
-.crowd-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.crowd-item {
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  padding: 10px 12px;
-}
-
-.crowd-item.my-pick {
-  border-color: var(--ink);
-  background: var(--selected-bg);
-}
-
-.crowd-item-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  font-size: 13px;
-}
-
-.crowd-horse-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.crowd-payoff {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.crowd-bar-track {
-  height: 7px;
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  margin: 7px 0;
-}
-
-.crowd-bar-fill {
-  height: 100%;
-}
-
-.crowd-meta {
-  display: flex;
-  gap: 14px;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.meta-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.yesterday-card {
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  padding: 14px;
-}
-
-/* =========================================================
-   RACE REPLAY & RESULTS STAGE
-   ========================================================= */
-.replay-stage {
-  background: #1B1814;
-  color: #FAF6EC;
-  border: 1px solid var(--rule-strong);
-  padding: 10px;
-  margin-bottom: 14px;
-}
-
-.track-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.track-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.replay-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: #B8AF9B;
-}
-
-.replay-status {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.track-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.btn-mini {
-  background: #332E27;
-  color: #FAF6EC;
-  border: 1px solid #4D463B;
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 700;
-  min-height: 36px;
-  padding: 6px 10px;
-  border-radius: 2px;
-  cursor: pointer;
-}
-
-.btn-mini-primary {
-  background: var(--crimson);
-  border-color: var(--crimson);
-}
-
-.btn-mini:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-#raceCanvas {
-  width: 100%;
-  height: auto;
-  display: block;
-  background: #2C261F;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  border: 1px solid #3F372C;
-}
-
-.commentary-bar {
-  margin-top: 8px;
-  background: rgba(0, 0, 0, 0.42);
-  padding: 8px 10px;
-  font-size: 12px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.comm-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  color: #E2B448;
-  letter-spacing: 0.1em;
-  flex-shrink: 0;
-}
-
-.results-sheet {
-  background: var(--sheet);
-  border: 1px solid var(--rule-strong);
-  padding: 14px;
-}
-
-.results-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--rule);
-  margin-bottom: 10px;
-}
-
-.results-head h2 {
-  font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 1.15;
-}
-
-.result-margin {
-  font-size: 12px;
-  color: var(--muted);
-  font-style: italic;
-}
-
-.your-score-strip {
-  background: var(--selected-bg);
-  border: 1px solid var(--rule);
-  padding: 8px 10px;
-  font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-
-.results-order-list {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 14px;
-}
-
-.order-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 0;
-  border-bottom: 1px dotted var(--rule);
-  font-size: 13px;
-}
-
-.order-row:last-child {
-  border-bottom: none;
-}
-
-.order-horse {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.order-pts {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.silk-swatch {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  border: 1px solid rgba(30, 27, 22, 0.35);
-  flex-shrink: 0;
-}
-
-.share-box {
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  padding: 12px;
-}
-
-.share-note {
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 8px;
-}
-
-.back-link {
-  margin-top: 10px;
-  display: inline-block;
-}
-
-/* =========================================================
-   STANDINGS TABLES & FLAIR TOGGLE
-   ========================================================= */
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--rule);
+  border-radius: 10px;
   background: var(--sheet);
 }
 
@@ -1058,9 +1235,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.silk-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(30, 27, 22, 0.35);
+  flex-shrink: 0;
+}
+
 .flair-box {
-  margin-top: 10px;
-  padding: 4px 2px;
+  margin-top: 8px;
 }
 
 .toggle-label {
@@ -1080,10 +1265,10 @@ body {
 }
 
 /* =========================================================
-   QUIET FOOTER & MOCK STAGE SWITCHER
+   QUIET COMPLIANCE FOOTER & PREVIEW SWITCHER
    ========================================================= */
 .derby-footer {
-  margin-top: 28px;
+  margin-top: 24px;
   padding-top: 12px;
   border-top: 1px solid var(--rule);
   font-size: 12px;
@@ -1106,7 +1291,7 @@ body {
 }
 
 .dot {
-  color: var(--rule-strong);
+  color: var(--rule-lip);
 }
 
 .mock-stage-bar {
@@ -1124,12 +1309,12 @@ body {
 
 .stage-chip {
   background: var(--sheet);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--rule-lip);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 11px;
-  padding: 4px 8px;
-  border-radius: 2px;
+  padding: 5px 9px;
+  border-radius: 7px;
   cursor: pointer;
 }
 
@@ -1140,53 +1325,32 @@ body {
 }
 
 /* =========================================================
-   RESPONSIVE BREAKPOINTS (480px+ 2-col, 740px+ 3-col editorial)
+   RESPONSIVE BREAKPOINTS (320px -> 480px 2-col -> 740px 3-col)
    ========================================================= */
 @media (min-width: 480px) {
   .app-shell {
-    padding: 16px 18px 144px;
+    padding: 16px 18px 148px;
   }
 
   .horses-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-  }
-
-  .horse-card {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 12px;
-  }
-
-  .horse-card.selected {
-    padding: 11px;
-  }
-
-  .horse-card-row-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    gap: 12px;
   }
 
   .horse-portrait {
-    width: 64px;
-    height: 64px;
+    width: 60px;
+    height: 60px;
   }
 }
 
 @media (min-width: 740px) {
   .app-shell {
-    padding: 24px 20px 140px;
+    padding: 20px 20px 144px;
   }
 
   .horses-grid {
     grid-template-columns: repeat(3, 1fr);
     gap: 12px;
-  }
-
-  .pick-dock-inner {
-    display: flex;
-    flex-direction: column;
   }
 }
 
