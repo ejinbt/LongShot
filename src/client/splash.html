@@ -8,25 +8,28 @@
   </head>
   <body class="splash-body">
     <main class="splash-card">
-      <header class="splash-head">
-        <div class="splash-title-group">
-          <span class="eyebrow" id="splash-day">RACE DAY 01</span>
-          <h1 class="splash-logo">Daily Derby</h1>
+      <div class="signature-ribbon" id="splash-ribbon" aria-hidden="true"></div>
+      <div class="splash-inner">
+        <header class="splash-head">
+          <div class="splash-title-group">
+            <span class="eyebrow" id="splash-day">RACE DAY 01</span>
+            <h1 class="splash-logo">Daily Derby</h1>
+          </div>
+          <span class="splash-meta" id="splash-timer">00:00 UTC</span>
+        </header>
+
+        <p class="splash-conditions" id="splash-conditions">Muddy mile today. Quiet crowd in the stands.</p>
+
+        <div class="splash-track-wrap">
+          <canvas id="splashCanvas" width="220" height="196" aria-label="Six pixel horses lined up at the starting gate"></canvas>
         </div>
-        <span class="splash-meta" id="splash-timer">00:00 UTC</span>
-      </header>
 
-      <p class="splash-conditions" id="splash-conditions">Muddy mile today. Quiet crowd in the stands.</p>
+        <button id="btn-open-game" class="btn-primary btn-full" type="button">
+          Open Race Card
+        </button>
 
-      <div class="splash-track-wrap">
-        <canvas id="splashCanvas" width="220" height="196" aria-label="Six pixel horses lined up at the starting gate"></canvas>
+        <p class="splash-foot">Read the track. Back the underdog. Free points only.</p>
       </div>
-
-      <button id="btn-open-game" class="btn-primary btn-full" type="button">
-        Open Race Card
-      </button>
-
-      <p class="splash-foot">Read the track. Back the underdog. Free points only.</p>
     </main>
 
     <script type="module" src="./splash.ts"></script>

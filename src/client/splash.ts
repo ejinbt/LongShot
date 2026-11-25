@@ -1,8 +1,12 @@
 import './style.css';
 import { fetchToday } from './api.js';
 import { renderSplashGateScene } from './sprites/track.js';
+import { getSignatureRibbonCss } from './sprites/patterns.js';
 
 async function initSplash() {
+  const ribbon = document.getElementById('splash-ribbon');
+  if (ribbon) ribbon.style.backgroundImage = getSignatureRibbonCss();
+
   try {
     const today = await fetchToday();
     const dayEl = document.getElementById('splash-day');
