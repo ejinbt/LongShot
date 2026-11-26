@@ -6,6 +6,7 @@ import { keys } from '../core/keys.ts';
 import { dayOfPost, ensureRacePost, getLatestDay } from '../core/post.ts';
 import { resetRace, runRace } from '../core/race.ts';
 import { addTestBots, BOT_POOL } from '../core/bots.ts';
+import { ensureResultsComment } from '../core/comments.ts';
 
 export const menu = new Hono();
 
@@ -41,7 +42,11 @@ menu.post('/run-race', async (c) => {
     const run = await runRace(day, Date.now());
     if (!run) return c.json<UiResponse>({ showToast: { text: 'This race is already running. Try again in a moment.' } });
     const winner = run.result.events.at(-1)?.text ?? 'Race finished.';
-    console.log(`[run-race] day ${day} post ${targetId}: ${run.ran ? 'ran' : 'already ran'}, order ${run.result.order.join(',')}`);
+    const comment = await ensureResultsComment(day, Date.now()).catch((error) => {
+      console.error(`[run-race] day ${day}: results comment failed`, error);
+      return null;
+    });
+    console.log(`[run-race] day ${day} post ${targetId}: ${run.ran ? 'ran' : 'already ran'}, order ${run.result.order.join(',')}, results comment ${comment ?? 'none'}`);
     return c.json<UiResponse>({
       showToast: { text: run.ran ? `Race Day ${day} run: ${winner} Reload the post to watch.` : `Race Day ${day} already ran.`, appearance: 'success' },
     });

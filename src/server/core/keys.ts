@@ -33,6 +33,14 @@ export const keys = {
   userNames: 'users:names',
   /** day -> timestamp: claim held while a request is creating that day's post (prevents duplicate posts). */
   postClaims: 'derby:postClaims',
+  /** Comment id (t1_…) of the app's stickied results comment on a day's post. Players' shares reply to it. */
+  resultComment: (day: number) => `day:${day}:resultComment`,
+  /** day -> timestamp: claim held while a request is posting that day's results comment. */
+  commentClaims: 'derby:commentClaims',
+  /** userId -> comment id of the result they shared that day (one share per player per race). */
+  shares: (day: number) => `day:${day}:shares`,
+  /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */
+  flairOptIn: 'derby:flairOptIn',
 } as const;
 
 /** Per-day data (tips, counts, cards, results) expires after 30 days, per the Devvit data rules. */

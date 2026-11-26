@@ -20,7 +20,9 @@
   "permissions": {
     "redis": true,
     "reddit": {
-      "enable": true
+      "enable": true,
+      "scope": "user",
+      "asUser": ["SUBMIT_COMMENT"]
     }
   },
   "menu": {

@@ -6,6 +6,8 @@ import { parseTip } from '../../shared/tip.ts';
 import { cardStatus, ensureCard, publicCard, resolveDay, type StoredCard } from '../core/card.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from '../core/keys.ts';
 import { getLeaderboard } from '../core/leaderboard.ts';
+import { shareResult } from '../core/comments.ts';
+import { getFlairOptIn, setFlairOptIn } from '../core/flair.ts';
 
 export const api = new Hono();
 
@@ -97,6 +99,36 @@ api.get('/result/:day', async (c) => {
 
 // GET /api/leaderboard — season top 10, the caller's rank, and each horse's record.
 api.get('/leaderboard', async (c) => c.json<Leaderboard>(await getLeaderboard(context.userId)));
+
+// POST /api/share — body { day }. Posts the caller's result AS THE USER, replying to the stickied results
+// comment. Only ever called from the Share button after the player confirms (Devvit Rules: user actions).
+api.post('/share', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Log in to share your result.' }, 401);
+  const body = await c.req.json().catch(() => null);
+  const day = parseDay(String((body as { day?: unknown } | null)?.day));
+  if (!day) return c.json({ error: 'Invalid race day.' }, 400);
+
+  const outcome = await shareResult(day, userId, Date.now());
+  if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
+  return c.json({ status: 'posted', commentId: outcome.commentId });
+});
+
+// GET /api/flair — { enabled } (false unless the player switched it on).
+api.get('/flair', async (c) => {
+  const userId = context.userId;
+  return c.json({ enabled: userId ? await getFlairOptIn(userId) : false });
+});
+
+// POST /api/flair — body { enabled: boolean }. Sets or removes the player's "Top Tipster" flair.
+api.post('/flair', async (c) => {
+  const { userId, username } = context;
+  if (!userId || !username) return c.json({ error: 'Log in to change your flair.' }, 401);
+  const enabled = ((await c.req.json().catch(() => null)) as { enabled?: unknown } | null)?.enabled;
+  if (typeof enabled !== 'boolean') return c.json({ error: 'enabled must be true or false.' }, 400);
+  await setFlairOptIn(userId, username, enabled);
+  return c.json({ enabled });
+});
 
 // ---- helpers ----
 

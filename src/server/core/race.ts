@@ -7,6 +7,8 @@ import { crowdShares, pointsFor, simulateRace } from '../../shared/engine.ts';
 import { parseTip } from '../../shared/tip.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 import { ensureCard } from './card.ts';
+import { deleteResultsComment } from './comments.ts';
+import { refreshFlairs } from './flair.ts';
 
 const CLAIM_TIMEOUT_MS = 2 * 60 * 1000;
 const FORM_HISTORY = 30; // real results kept per horse (only the last FORM_LENGTH are shown)
@@ -55,6 +57,7 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
 
     await awardPoints(day, tips, result.order, crowdShares(counts), card.horses.map((h) => h.id));
     await recordForm(result.order);
+    await refreshFlairs(tips.map((t) => t.userId));
 
     return { result, ran: true };
   } finally {
@@ -92,6 +95,7 @@ export async function resetRace(day: number): Promise<{ hadResult: boolean; tips
     }
   }
 
+  await deleteResultsComment(day);
   await redis.del(
     keys.result(day),
     keys.tips(day),
