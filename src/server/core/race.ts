@@ -62,6 +62,46 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
   }
 }
 
+/**
+ * TEST TOOL: puts a race day back to "open, nobody has tipped". Reverses everything runRace did
+ * (points, season score, horse form) so re-running the day never double-counts. Keeps the card and post.
+ */
+export async function resetRace(day: number): Promise<{ hadResult: boolean; tips: number }> {
+  const resultJson = await redis.get(keys.result(day));
+  const tipCount = await redis.hLen(keys.tips(day));
+
+  if (resultJson) {
+    const result = JSON.parse(resultJson) as RaceResult;
+    const tips = parseTips(await redis.hGetAll(keys.tips(day)));
+    const points = await redis.hGetAll(keys.dayPoints(day));
+    for (const { userId, tip } of tips) {
+      const pts = Number(points[userId]) || 0;
+      await redis.hIncrBy(keys.userStats(userId), 'races', -1);
+      if (result.order[0] === tip.horseId) await redis.hIncrBy(keys.userStats(userId), 'winners', -1);
+      if (pts > 0) await redis.hIncrBy(keys.userStats(userId), 'points', -pts);
+      await redis.zIncrBy(keys.season, userId, -pts);
+    }
+    // Remove this race's finish from each horse's form (it was the last entry appended).
+    for (let place = 0; place < result.order.length; place++) {
+      const key = keys.form(result.order[place]);
+      const history = parseNumbers(await redis.get(key));
+      if (history.at(-1) === place + 1) history.pop();
+      await redis.set(key, JSON.stringify(history));
+    }
+  }
+
+  await redis.del(
+    keys.result(day),
+    keys.tips(day),
+    keys.counts(day),
+    keys.carrots(day),
+    keys.bells(day),
+    keys.dayPoints(day)
+  );
+  await redis.hDel(keys.raceClaims, [String(day)]);
+  return { hadResult: Boolean(resultJson), tips: tipCount };
+}
+
 type StoredTip = { userId: string; tip: Tip; name?: string };
 
 function parseTips(hash: Record<string, string>): StoredTip[] {

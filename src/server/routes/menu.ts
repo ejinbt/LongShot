@@ -4,7 +4,7 @@ import { context, redis } from '@devvit/web/server';
 import { resolveDay } from '../core/card.ts';
 import { keys } from '../core/keys.ts';
 import { dayOfPost, ensureRacePost, getLatestDay } from '../core/post.ts';
-import { runRace } from '../core/race.ts';
+import { resetRace, runRace } from '../core/race.ts';
 
 export const menu = new Hono();
 
@@ -47,6 +47,23 @@ menu.post('/run-race', async (c) => {
   } catch (error) {
     console.error('Error running race:', error);
     return c.json<UiResponse>({ showToast: { text: 'Failed to run the race.', appearance: 'neutral' } }, 400);
+  }
+});
+
+// On a race post: "Reset this race (test)". Back to open with no tips; undoes points and form.
+menu.post('/reset-race', async (c) => {
+  try {
+    const { targetId } = await c.req.json<MenuItemRequest>();
+    const day = await findDayOfPost(targetId);
+    if (!day) return c.json<UiResponse>({ showToast: { text: 'This is not a Daily Derby race post.' } });
+    const reset = await resetRace(day);
+    console.log(`[reset-race] day ${day} post ${targetId}: cleared ${reset.tips} tips, result ${reset.hadResult ? 'removed' : 'none'}`);
+    return c.json<UiResponse>({
+      showToast: { text: `Race Day ${day} reset: ${reset.tips} tips cleared. Reload the post.`, appearance: 'success' },
+    });
+  } catch (error) {
+    console.error('Error resetting race:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Failed to reset the race.', appearance: 'neutral' } }, 400);
   }
 });
 
