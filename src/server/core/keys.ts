@@ -47,6 +47,10 @@ export const keys = {
   visitors: (day: number) => `day:${day}:visitors`,
   /** Server errors on a UTC date ("YYYY-MM-DD"). */
   errors: (date: string) => `stats:errors:${date}`,
+  /** Set when a moderator deleted a day's race post: the daily job won't re-post it on its own. */
+  postRemoved: (day: number) => `day:${day}:postRemoved`,
+  /** Where the deleted-account sweep resumes in users:names (hScan cursor). */
+  sweepCursor: 'derby:sweepCursor',
   /** TEST TOOL: active game tuning (JSON ActiveTuning). Absent = the engine's DEFAULT_TUNING. */
   tuning: 'derby:tuning',
   /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */

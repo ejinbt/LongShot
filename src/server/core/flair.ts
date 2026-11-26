@@ -15,6 +15,7 @@ export async function setFlairOptIn(userId: string, username: string, enabled: b
   if (enabled) {
     await reddit.setUserFlair({ subredditName, username, text: await flairText(userId) });
     await redis.hSet(keys.flairOptIn, { [userId]: username });
+    await redis.hSet(keys.userNames, { [userId]: username }); // so the deleted-account sweep covers them
   } else {
     // Record "off" first: even if Reddit's call fails, we never set this flair again.
     await redis.hDel(keys.flairOptIn, [userId]);

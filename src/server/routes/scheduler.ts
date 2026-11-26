@@ -9,7 +9,7 @@ export const scheduler = new Hono();
 scheduler.post('/daily-tick', async (c) => {
   await c.req.json<TaskRequest>().catch(() => null);
   const report = await dailyTick(Date.now());
-  if (report.ran.length || report.commented.length || report.post !== 'unchanged' || report.errors.length) {
+  if (report.ran.length || report.commented.length || report.post !== 'unchanged' || report.forgotten || report.errors.length) {
     console.log(`[daily] ${JSON.stringify(report)}`);
   }
   return c.json<TaskResponse>({}, 200);

@@ -10,14 +10,15 @@ import { ensureResultsComment } from './comments.ts';
 import { keys } from './keys.ts';
 import { ensureRacePost, getLatestDay } from './post.ts';
 import { runRace } from './race.ts';
+import { sweepDeletedAccounts } from './privacy.ts';
 
 /** How far back to look for unfinished business (well past any outage we'd plausibly have). */
 const CATCH_UP_DAYS = 7;
 
-export type DailyReport = { ran: number[]; commented: number[]; post: string; errors: string[] };
+export type DailyReport = { ran: number[]; commented: number[]; post: string; forgotten: number; errors: string[] };
 
 export async function dailyTick(now: number): Promise<DailyReport> {
-  const report: DailyReport = { ran: [], commented: [], post: 'unchanged', errors: [] };
+  const report: DailyReport = { ran: [], commented: [], post: 'unchanged', forgotten: 0, errors: [] };
   const today = await resolveDay(now);
   const latest = Math.max(today, await getLatestDay());
 
@@ -47,11 +48,24 @@ export async function dailyTick(now: number): Promise<DailyReport> {
   }
 
   try {
+    // A moderator deleted today's post: respect that until they create one from the menu.
+    if (await redis.exists(keys.postRemoved(today))) return finish(report);
     const post = await ensureRacePost(today, now);
     report.post = post ? (post.created ? `created day ${today} ${post.postId}` : 'unchanged') : 'being created';
   } catch (error) {
     report.errors.push(`post day ${today}: ${error instanceof Error ? error.message : String(error)}`);
     console.error(`[daily] post for day ${today} failed`, error);
+  }
+
+  return finish(report);
+}
+
+async function finish(report: DailyReport): Promise<DailyReport> {
+  try {
+    report.forgotten = (await sweepDeletedAccounts()).length; // Devvit Rules: forget deleted accounts
+  } catch (error) {
+    report.errors.push(`account sweep: ${error instanceof Error ? error.message : String(error)}`);
+    console.error('[daily] account sweep failed', error);
   }
 
   return report;

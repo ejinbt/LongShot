@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
-import type { TriggerResponse } from '@devvit/web/shared';
+import type { OnCommentDeleteRequest, OnPostDeleteRequest, TriggerResponse } from '@devvit/web/shared';
 import { resolveDay } from '../core/card.ts';
 import { ensureRacePost } from '../core/post.ts';
+import { onCommentDeleted, onRacePostDeleted } from '../core/privacy.ts';
 
 export const triggers = new Hono();
 
@@ -19,4 +20,18 @@ triggers.post('/on-app-install', async (c) => {
     console.error('Error in on-app-install:', error);
     return c.json<TriggerResponse>({ status: 'error', message: 'Failed to create the race post' }, 400);
   }
+});
+
+// Devvit Rules: when a post or comment is deleted, delete what we stored about it.
+triggers.post('/on-post-delete', async (c) => {
+  const input = await c.req.json<OnPostDeleteRequest>();
+  const day = await onRacePostDeleted(input.postId);
+  if (day) console.log(`[privacy] race post ${input.postId} deleted: day ${day} data removed`);
+  return c.json<TriggerResponse>({});
+});
+
+triggers.post('/on-comment-delete', async (c) => {
+  const input = await c.req.json<OnCommentDeleteRequest>();
+  await onCommentDeleted(input.commentId, input.postId);
+  return c.json<TriggerResponse>({});
 });

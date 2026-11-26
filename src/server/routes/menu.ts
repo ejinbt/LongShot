@@ -21,6 +21,7 @@ menu.post('/post-create', async (c) => {
   try {
     const now = Date.now();
     const day = await resolveDay(now);
+    await redis.del(keys.postRemoved(day)); // a mod asking for the post overrides an earlier deletion
     const post = await ensureRacePost(day, now);
     if (!post) {
       return c.json<UiResponse>({ showToast: { text: "Today's race post is being created. Try again in a moment." } });
