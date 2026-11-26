@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import type { MenuItemRequest, UiResponse } from '@devvit/web/shared';
-import { context, redis } from '@devvit/web/server';
+import { context, redis, reddit } from '@devvit/web/server';
 import { resolveDay } from '../core/card.ts';
 import { keys } from '../core/keys.ts';
-import { dayOfPost, ensureRacePost, getLatestDay } from '../core/post.ts';
+import { dayOfPost, ensureRacePost, featurePost, getLatestDay } from '../core/post.ts';
 import { resetRace, runRace } from '../core/race.ts';
 import { addTestBots, BOT_POOL } from '../core/bots.ts';
 import { ensureResultsComment } from '../core/comments.ts';
@@ -26,6 +26,8 @@ menu.post('/post-create', async (c) => {
     if (!post) {
       return c.json<UiResponse>({ showToast: { text: "Today's race post is being created. Try again in a moment." } });
     }
+    // Existing post: approve and pin it again (fixes a post held by Reddit's spam filter or unpinned).
+    if (!post.created) await featurePost(await reddit.getPostById(post.postId), day, day >= (await getLatestDay()));
     return c.json<UiResponse>({
       ...(post.created ? {} : { showToast: { text: `Race Day ${day} already has a post. Opening it.` } }),
       navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.postId}`,

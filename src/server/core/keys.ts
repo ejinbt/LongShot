@@ -47,6 +47,8 @@ export const keys = {
   visitors: (day: number) => `day:${day}:visitors`,
   /** Server errors on a UTC date ("YYYY-MM-DD"). */
   errors: (date: string) => `stats:errors:${date}`,
+  /** Post id of the race post the app pinned to the top of the subreddit (unpinned when the next day opens). */
+  pinnedPost: 'derby:pinnedPost',
   /** Set when a moderator deleted a day's race post: the daily job won't re-post it on its own. */
   postRemoved: (day: number) => `day:${day}:postRemoved`,
   /** Where the deleted-account sweep resumes in users:names (hScan cursor). */

@@ -3,6 +3,7 @@
 
 import { redis, reddit } from '@devvit/web/server';
 import type { T3 } from '@devvit/web/shared';
+import type { Post } from '@devvit/web/server';
 import type { RaceCard } from '../../shared/types.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 import { ensureCard } from './card.ts';
@@ -45,10 +46,36 @@ export async function ensureRacePost(day: number, now: number): Promise<RacePost
     await redis.expire(keys.postId(day), DAY_DATA_TTL_SECONDS);
     await redis.set(keys.postDay(post.id), String(day));
     await redis.expire(keys.postDay(post.id), DAY_DATA_TTL_SECONDS);
+    const newest = day >= (await getLatestDay());
     await bumpLatestDay(day);
+    await featurePost(post, day, newest);
     return { postId: post.id, created: true };
   } finally {
     await redis.hDel(keys.postClaims, [String(day)]);
+  }
+}
+
+/**
+ * Makes a new race post visible: approve it (posts from a new app account are often held by Reddit's
+ * spam filter, so they open by link but never show in the feed) and pin the newest race to the top
+ * of the subreddit, unpinning the previous one. Failures are logged and never undo the post.
+ */
+export async function featurePost(post: Post, day: number, newest: boolean): Promise<void> {
+  try {
+    await post.approve();
+  } catch (error) {
+    console.error(`[post] day ${day}: could not approve ${post.id}`, error);
+  }
+  if (!newest) return;
+  try {
+    const previous = await redis.get(keys.pinnedPost);
+    if (previous && previous !== post.id) {
+      await (await reddit.getPostById(previous as T3)).unsticky().catch(() => {}); // may already be gone
+    }
+    await post.sticky();
+    await redis.set(keys.pinnedPost, post.id);
+  } catch (error) {
+    console.error(`[post] day ${day}: could not pin ${post.id}`, error);
   }
 }
 
