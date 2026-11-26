@@ -409,6 +409,22 @@ export class RaceTrackRenderer {
         showNumber: true,
       });
 
+      // Unicorn delicate pastel starlight trail while galloping or idling
+      if (HORSE_PALETTES[horse.id]?.isUnicorn && (opts.isRacing ? tick % 3 === 0 : tick % 10 === 0)) {
+        const sparkColors = ['#FFF6C2', '#FF94CC', '#8CC8FF', '#C79BFF'];
+        this.particles.push({
+          x: worldX + 4 + Math.random() * 14,
+          y: screenY + 6 + Math.random() * 11,
+          vx: opts.isRacing ? -0.9 - Math.random() * 0.9 : (Math.random() - 0.5) * 0.3,
+          vy: -0.35 - Math.random() * 0.45,
+          life: 0,
+          maxLife: 14 + Math.floor(Math.random() * 8),
+          color: sparkColors[Math.floor(Math.random() * sparkColors.length)],
+          size: 1,
+          gravity: 0.01,
+        });
+      }
+
       // Cold-air horse breath vapor puffs on snow tracks
       if (track === 'snow') {
         const breathCycle = (tick + i * 11) % 24;

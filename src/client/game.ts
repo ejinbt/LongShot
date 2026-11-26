@@ -1,6 +1,11 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
 import { IS_MOCK_MODE, fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
-import { renderHorsePortraitToCanvas, HORSE_PALETTES } from './sprites/horses.js';
+import {
+  renderHorsePortraitToCanvas,
+  HORSE_PALETTES,
+  HORSE_TRACK_FIT,
+  type TrackFitLevel,
+} from './sprites/horses.js';
 import {
   RaceTrackRenderer,
   normalizeVisualTrack,
@@ -567,6 +572,29 @@ class DerbyApp {
   /* ------------------------------------------------------------------------
      SCREEN 2: 6-PORTRAIT RAIL + ANIMATED SPOTLIGHT CARD
      ------------------------------------------------------------------------ */
+  private getShortHorseLabel(name: string): string {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2 && /^(Duke|Sir|King|Queen|Lady|Princess|Prince|Bella)$/i.test(parts[0])) {
+      return parts[0].toLowerCase() === 'bella' ? 'Bella' : parts[1];
+    }
+    return parts[0];
+  }
+
+  private getHorseTrackFit(
+    horse: RaceCard['horses'][number],
+    track: VisualTrack
+  ): { label: string; fit: TrackFitLevel } {
+    const ext = horse as RaceCard['horses'][number] & { snow?: TrackFitLevel; night?: TrackFitLevel };
+    const fallback = HORSE_TRACK_FIT[horse.id] ?? { mud: horse.mud, snow: 'neutral', night: 'neutral' };
+    if (track === 'snow') {
+      return { label: 'SNOW FIT', fit: ext.snow ?? fallback.snow };
+    }
+    if (track === 'night') {
+      return { label: 'NIGHT FIT', fit: ext.night ?? fallback.night };
+    }
+    return { label: 'MUD FIT', fit: horse.mud };
+  }
+
   private buildPortraitRail() {
     const rail = document.getElementById('selector-rail');
     if (!rail) return;
@@ -585,7 +613,7 @@ class DerbyApp {
 
       const label = document.createElement('span');
       label.className = 'tile-name';
-      label.textContent = horse.name.split(' ')[0];
+      label.textContent = this.getShortHorseLabel(horse.name);
 
       tile.appendChild(canvas);
       tile.appendChild(label);
@@ -692,29 +720,28 @@ class DerbyApp {
     }
 
     const track = this.activeVisualTrack;
+    const { label: fitLabel, fit: activeFit } = this.getHorseTrackFit(horse, track);
+    const trackFitLabelEl = document.getElementById('hero-trackfit-label');
+
     if (weatherNote) {
-      if (track === 'muddy' && horse.mud === 'loves') {
+      if (track === 'muddy' && activeFit === 'loves') {
         weatherNote.textContent = "Thrives on today's muddy track";
         weatherNote.className = 'spot-weather-note good';
-      } else if (track === 'muddy' && horse.mud === 'hates') {
+      } else if (track === 'muddy' && activeFit === 'hates') {
         weatherNote.textContent = "Struggles on today's muddy track";
         weatherNote.className = 'spot-weather-note warn';
-      } else if (track === 'snow') {
-        if (horse.stamina >= 4 || horse.mud === 'loves') {
-          weatherNote.textContent = 'Built to power through heavy snow';
-          weatherNote.className = 'spot-weather-note good';
-        } else {
-          weatherNote.textContent = 'Heavy snow will test late stamina';
-          weatherNote.className = 'spot-weather-note warn';
-        }
-      } else if (track === 'night') {
-        if (horse.nerves === 'calm') {
-          weatherNote.textContent = 'Locked in under the stadium floodlights';
-          weatherNote.className = 'spot-weather-note good';
-        } else {
-          weatherNote.textContent = 'Can get rattled by floodlight shadows';
-          weatherNote.className = 'spot-weather-note warn';
-        }
+      } else if (track === 'snow' && activeFit === 'loves') {
+        weatherNote.textContent = "Glides over today's snow track";
+        weatherNote.className = 'spot-weather-note good';
+      } else if (track === 'snow' && activeFit === 'hates') {
+        weatherNote.textContent = 'Heavy snow will drain late stamina';
+        weatherNote.className = 'spot-weather-note warn';
+      } else if (track === 'night' && activeFit === 'loves') {
+        weatherNote.textContent = 'Shines under the warm night floodlights';
+        weatherNote.className = 'spot-weather-note good';
+      } else if (track === 'night' && activeFit === 'hates') {
+        weatherNote.textContent = 'Can get rattled by floodlight shadows';
+        weatherNote.className = 'spot-weather-note warn';
       } else {
         weatherNote.textContent = horse.nerves === 'calm' ? 'Steady composure in tight finishes' : 'Fast starter, sensitive to noise';
         weatherNote.className = 'spot-weather-note';
@@ -726,9 +753,12 @@ class DerbyApp {
     if (staminaPips) staminaPips.innerHTML = this.renderPips(horse.stamina);
     if (staminaNum) staminaNum.textContent = `${horse.stamina}/5`;
 
+    if (trackFitLabelEl) {
+      trackFitLabelEl.textContent = fitLabel;
+    }
     if (mudBox && mudVal) {
-      mudVal.textContent = horse.mud.charAt(0).toUpperCase() + horse.mud.slice(1);
-      mudBox.className = `spot-trait-box ${horse.mud === 'loves' ? 'good' : horse.mud === 'hates' ? 'warn' : ''}`;
+      mudVal.textContent = activeFit.charAt(0).toUpperCase() + activeFit.slice(1);
+      mudBox.className = `spot-trait-box trait-interactive ${activeFit === 'loves' ? 'good' : activeFit === 'hates' ? 'warn' : ''}`;
     }
 
     if (nervesBox && nervesVal) {
@@ -754,7 +784,7 @@ class DerbyApp {
     btnBell?.classList.toggle('active', this.actionKind === 'bell');
 
     if (labelCarrot) {
-      labelCarrot.textContent = `Carrot (${horse.name.split(' ')[0]})`;
+      labelCarrot.textContent = `Carrot (${this.getShortHorseLabel(horse.name)})`;
     }
 
     if (this.actionKind === 'bell' && bellRow && bellChips) {
@@ -767,7 +797,7 @@ class DerbyApp {
           const chip = document.createElement('button');
           chip.type = 'button';
           chip.className = `rival-chip ${this.bellTargetId === rival.id ? 'active' : ''}`;
-          chip.innerHTML = `<span class="silk-dot" style="background:${pal.silk}"></span>#${rival.id} ${rival.name.split(' ')[0]}`;
+          chip.innerHTML = `<span class="silk-dot" style="background:${pal.silk}"></span>#${rival.id} ${this.getShortHorseLabel(rival.name)}`;
           chip.addEventListener('click', () => {
             sound.playCardFlip();
             this.bellTargetId = rival.id;
@@ -1596,18 +1626,26 @@ class DerbyApp {
           ? `${horse.name} finishes strong down the final stretch.`
           : `${horse.name} risks fading late. Consider a Carrot edge.`;
     } else if (kind === 'mud') {
+      const { label: fitLabel, fit: activeFit } = this.getHorseTrackFit(horse, track);
+      const fitWord = activeFit.charAt(0).toUpperCase() + activeFit.slice(1);
       eyebrow.textContent = 'TRACK PREFERENCE';
-      title.textContent = `Mud Fit · ${horse.mud.charAt(0).toUpperCase() + horse.mud.slice(1)}`;
-      body.textContent =
-        'Measures footing confidence in wet or heavy weather. Runners who Love mud gain momentum on soft tracks, while those who Hate it lose stride.';
-      meta.textContent =
-        track === 'muddy'
-          ? `Today's track is MUDDY: ${horse.name} ${horse.mud === 'loves' ? 'gains a strong advantage.' : horse.mud === 'hates' ? 'faces a heavy penalty.' : 'runs neutrally.'}`
-          : track === 'snow'
-            ? `Today's track is SNOW: heavy winter footing rewards strong Stamina and balanced runners.`
-            : track === 'night'
-              ? `Today's track is NIGHT: warm floodlit dirt favors Calm nerves and crisp pacing.`
-              : "Today's track is DRY: mud preference has no penalty today.";
+      title.textContent = `${fitLabel === 'SNOW FIT' ? 'Snow Fit' : fitLabel === 'NIGHT FIT' ? 'Night Fit' : 'Mud Fit'} · ${fitWord}`;
+      if (track === 'snow') {
+        body.textContent =
+          'Measures winter footing balance and stamina hold in packed snow. Runners who Love snow keep smooth stride while others fade faster.';
+        meta.textContent = `Today's track is SNOW: ${horse.name} ${activeFit === 'loves' ? 'gains a strong winter edge.' : activeFit === 'hates' ? 'drains stamina faster in snow.' : 'runs neutrally.'}`;
+      } else if (track === 'night') {
+        body.textContent =
+          'Measures focus and pacing confidence under warm stadium floodlights and evening shadows.';
+        meta.textContent = `Today's track is NIGHT: ${horse.name} ${activeFit === 'loves' ? 'thrives under the stadium lights.' : activeFit === 'hates' ? 'can lose focus in light-pool shadows.' : 'runs neutrally.'}`;
+      } else {
+        body.textContent =
+          'Measures footing confidence in wet weather. Runners who Love mud gain momentum on muddy days, while those who Hate it lose stride.';
+        meta.textContent =
+          track === 'muddy'
+            ? `Today's track is MUDDY: ${horse.name} ${activeFit === 'loves' ? 'gains a strong advantage.' : activeFit === 'hates' ? 'faces a heavy penalty.' : 'runs neutrally.'}`
+            : "Today's track is DRY: mud preference has no penalty today.";
+      }
     } else if (kind === 'nerves') {
       eyebrow.textContent = 'TEMPERAMENT';
       title.textContent = `Nerves · ${horse.nerves.charAt(0).toUpperCase() + horse.nerves.slice(1)}`;

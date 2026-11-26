@@ -1,6 +1,7 @@
 // Client data adapter - uses mock JSON until backend integration (Nov 30)
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
 import { simulateRace } from '../shared/engine.js';
+import { HORSE_PALETTES } from './sprites/horses.js';
 import todayMock from '../../mock/today.json' with { type: 'json' };
 import crowdMock from '../../mock/crowd.json' with { type: 'json' };
 import resultMock from '../../mock/result.json' with { type: 'json' };
@@ -11,7 +12,13 @@ export const IS_MOCK_MODE = USE_MOCK;
 
 export async function fetchToday(): Promise<RaceCard> {
   if (USE_MOCK) {
-    return structuredClone(todayMock) as unknown as RaceCard;
+    const card = structuredClone(todayMock) as unknown as RaceCard;
+    // Apply updated UI roster names in local mock mode without touching shared/mock files
+    card.horses = card.horses.map((h) => ({
+      ...h,
+      name: HORSE_PALETTES[h.id]?.name ?? h.name,
+    }));
+    return card;
   }
   const res = await fetch('/api/today');
   if (!res.ok) throw new Error('Failed to load today race card');
