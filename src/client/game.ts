@@ -206,7 +206,8 @@ class DerbyApp {
     setIcon('icon-bell', ICONS.bell);
     setIcon('intro-carrot-icon', ICONS.carrot);
     setIcon('intro-bell-icon', ICONS.bell);
-    setIcon('locked-banner-icon', ICONS.lock);
+    setIcon('intro-hay-icon', ICONS.hay);
+    setIcon('icon-paddock-ticket', ICONS.ticket);
     setIcon('icon-strip-ticket', ICONS.ticket);
     setIcon('icon-results-ticket', ICONS.ticket);
     setIcon('icon-photo-cam', ICONS.camera);
@@ -852,7 +853,7 @@ class DerbyApp {
     const cCount = this.crowdData.carrots?.[horse.id - 1] ?? 0;
     const bCount = this.crowdData.bells?.[horse.id - 1] ?? 0;
 
-    textEl.textContent = `${pct}% backed (${count}/${players})`;
+    textEl.textContent = `${pct}% (${count}/${players})`;
     if (actionsEl) {
       actionsEl.innerHTML = `<span class="crowd-mini-pair" title="Community carrots on ${horse.name}"><span class="icon-slot icon-xs">${ICONS.carrot}</span>${cCount}</span><span class="crowd-mini-sep">·</span><span class="crowd-mini-pair" title="Community bells on ${horse.name}"><span class="icon-slot icon-xs">${ICONS.bell}</span>${bCount}</span>`;
       actionsEl.classList.remove('hidden');
@@ -861,13 +862,13 @@ class DerbyApp {
     if (pal) fillEl.style.background = pal.silk;
 
     if (share >= maxShare - 0.001 && pct > 0) {
-      badgeEl.textContent = `CROWD FAVORITE · +${estPts} PTS`;
+      badgeEl.textContent = `FAV · +${estPts}`;
       badgeEl.className = 'spot-crowd-badge fav';
     } else if (share <= minShare + 0.02 || pct <= 12) {
-      badgeEl.textContent = `LONG SHOT · +${estPts} PTS`;
+      badgeEl.textContent = `LONG SHOT · +${estPts}`;
       badgeEl.className = 'spot-crowd-badge good';
     } else {
-      badgeEl.textContent = `CONTENDER · +${estPts} PTS`;
+      badgeEl.textContent = `+${estPts} PTS`;
       badgeEl.className = 'spot-crowd-badge';
     }
   }
@@ -1035,8 +1036,13 @@ class DerbyApp {
     btnCarrot?.classList.toggle('active', this.actionKind === 'carrot');
     btnBell?.classList.toggle('active', this.actionKind === 'bell');
 
+    const labelBell = document.getElementById('label-bell');
     if (labelCarrot) {
-      labelCarrot.textContent = `Carrot (${this.getShortHorseLabel(horse.name)})`;
+      labelCarrot.textContent = this.actionKind === 'carrot' ? 'Carrot ✓' : 'Carrot';
+    }
+    if (labelBell) {
+      labelBell.textContent =
+        this.actionKind === 'bell' && this.bellTargetId ? `Bell · #${this.bellTargetId}` : 'Bell';
     }
 
     if (this.actionKind === 'bell' && bellRow && bellChips) {
@@ -1088,27 +1094,10 @@ class DerbyApp {
   }
 
   private refreshLockedBannerAndRail() {
-    const banner = document.getElementById('paddock-locked-banner');
-    const bannerText = document.getElementById('locked-banner-text');
-    const toTrackBtn = document.getElementById('btn-paddock-to-track');
+    const ticketBtn = document.getElementById('btn-paddock-ticket');
     const rail = document.getElementById('selector-rail');
 
-    if (this.lockedTip) {
-      const backed = this.todayData.horses.find((h) => h.id === this.lockedTip?.horseId);
-      if (banner) banner.classList.remove('hidden');
-      if (bannerText && backed) {
-        bannerText.textContent = `LOCKED IN: #${backed.id} ${backed.name}`;
-      }
-      if (toTrackBtn) {
-        toTrackBtn.textContent = this.hasRevealedResults
-          ? 'Results'
-          : this.todayData.status === 'finished'
-            ? 'Watch Race'
-            : 'To Track';
-      }
-    } else {
-      banner?.classList.add('hidden');
-    }
+    ticketBtn?.classList.toggle('hidden', !this.lockedTip);
 
     if (rail) {
       rail.querySelectorAll('.portrait-tile').forEach((tile, idx) => {
@@ -1275,8 +1264,8 @@ class DerbyApp {
     if (hudDot) hudDot.className = 'hud-dot locked';
     if (hudPhase) {
       hudPhase.textContent = isUnwatchedFinished
-        ? 'OFFICIAL RACE READY · WATCH REPLAY'
-        : 'AT THE GATES · POST TIME';
+        ? 'OFFICIAL RACE READY'
+        : 'AT THE GATES';
     }
 
     // Populate ticket details
@@ -1291,9 +1280,9 @@ class DerbyApp {
     const changeTipBtn = document.getElementById('btn-change-tip');
     const startNowBtn = document.getElementById('btn-start-race-now');
 
-    // In live mode, server locks 1 tip per day and starts at scheduled UTC post time
+    // Keep Ticket Strip action concise
     if (changeTipBtn) {
-      changeTipBtn.textContent = IS_MOCK_MODE ? 'Change Pick' : 'Paddock';
+      changeTipBtn.textContent = 'Paddock';
     }
     if (startNowBtn) {
       startNowBtn.classList.toggle('hidden', !IS_MOCK_MODE && !this.resultData);
@@ -1722,17 +1711,11 @@ class DerbyApp {
 
     const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
     const topTrack = forecast.track[0];
-    const nextTrack = forecast.track[1];
     const topDist = forecast.dist[0];
     const dayStr = String(forecast.day).padStart(2, '0');
 
     if (eyebrow) eyebrow.textContent = `DAY ${dayStr} FORECAST`;
-    const trackText =
-      nextTrack && topTrack.chance < 0.8
-        ? `${Math.round(topTrack.chance * 100)}% ${cap(topTrack.track)} (or ${Math.round(nextTrack.chance * 100)}% ${cap(nextTrack.track)})`
-        : `${Math.round(topTrack.chance * 100)}% ${cap(topTrack.track)}`;
-    const distText = `${Math.round(topDist.chance * 100)}% ${cap(topDist.dist)}`;
-    summary.textContent = `${trackText} · ${distText}`;
+    summary.textContent = `${Math.round(topTrack.chance * 100)}% ${cap(topTrack.track)} · ${Math.round(topDist.chance * 100)}% ${cap(topDist.dist)}`;
     card.classList.remove('hidden');
   }
 
@@ -1946,11 +1929,12 @@ class DerbyApp {
       const row = document.createElement('div');
       row.className = `podium-row ${idx === 0 ? 'first' : ''} ${isTip ? 'tipped' : ''}`;
       row.style.setProperty('--row-idx', String(idx));
+      const shortName = this.getShortHorseLabel(h.name);
       row.innerHTML = `
         <div class="podium-left">
           <span class="podium-rank">${idx + 1}${suffix[idx] || 'th'}</span>
           <span class="podium-silk-bar" style="background:${pal.silk}"></span>
-          <span class="podium-name">#${h.id} ${h.name}</span>
+          <span class="podium-name"><span class="podium-name-full">#${h.id} ${h.name}</span><span class="podium-name-short">#${h.id} ${shortName}</span></span>
         </div>
         ${isTip ? '<span class="podium-tag">YOUR PICK</span>' : ''}
       `;
@@ -2873,8 +2857,8 @@ class DerbyApp {
 
     if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
     if (badgeEl) {
-      badgeEl.classList.toggle('hidden', styledCount === 0);
-      badgeEl.textContent = cust.customName ? `CLAIMED · ${cust.customName.by}` : `${styledCount} STYLED`;
+      badgeEl.classList.toggle('hidden', !cust.customName);
+      if (cust.customName) badgeEl.textContent = `CLAIMED · ${cust.customName.by}`;
     }
     if (subEl) {
       if (cust.customName) {

@@ -122,7 +122,7 @@
             <div class="card-silk-strip" id="intro-ribbon-bar" aria-hidden="true"></div>
             <div class="intro-body">
               <div class="intro-top">
-                <span class="brass-eyebrow">DAILY RACECARD · FREE PREDICTION GAME, NO STAKES</span>
+                <span class="brass-eyebrow">DAILY RACECARD</span>
                 <h2 class="intro-heading">How Daily Derby Works</h2>
                 <p class="intro-lead" id="intro-condition-lead">
                   Muddy mile today. Quiet crowd in the stands.
@@ -134,7 +134,7 @@
                   <span class="rule-num">01</span>
                   <div class="rule-text">
                     <strong>Study the 6 Runners</strong>
-                    <span>Check Speed, Stamina, Mud fit, and recent form. Unpopular winners pay far more points.</span>
+                    <span>Check Speed, Stamina, track fit, and form. Underdog winners earn far more points.</span>
                   </div>
                 </div>
                 <div class="rule-row stagger-item rule-icons-row" style="--stagger: 1">
@@ -142,7 +142,7 @@
                   <div class="rule-text">
                     <strong>Play Your Edge (Optional)</strong>
                     <span class="inline-icons-line">
-                      Feed a <span class="icon-inline icon-carrot-live" id="intro-carrot-icon"></span> <b>Carrot</b> (+stamina) or ring a <span class="icon-inline icon-bell-live" id="intro-bell-icon"></span> <b>Bell</b> on a rival (+stumble risk).
+                      Give a <span class="icon-inline icon-carrot-live" id="intro-carrot-icon"></span> <b>Carrot</b> (+stamina) or ring a <span class="icon-inline icon-bell-live" id="intro-bell-icon"></span> <b>Bell</b> on a rival (+stumble risk).
                     </span>
                   </div>
                 </div>
@@ -150,7 +150,16 @@
                   <span class="rule-num">03</span>
                   <div class="rule-text">
                     <strong>Watch Post Time &amp; Replay</strong>
-                    <span>See the horses waiting at the gates with the live countdown. Watch the finish and replay anytime.</span>
+                    <span>Watch the gates open at 00:00 UTC or replay spoiler-free anytime.</span>
+                  </div>
+                </div>
+                <div class="rule-row stagger-item rule-icons-row" style="--stagger: 3">
+                  <span class="rule-num">04</span>
+                  <div class="rule-text">
+                    <strong>Earn Hay &amp; Style Runners</strong>
+                    <span class="inline-icons-line">
+                      Earn <span class="icon-inline" id="intro-hay-icon"></span> <b>Hay</b> daily (+20/tip, +30–110 Top 3) to equip hats, capes &amp; hooves in the Stable Shop or claim a horse's name as your Reddit username.
+                    </span>
                   </div>
                 </div>
               </div>
@@ -172,18 +181,6 @@
              SCREEN 2: HORSE SELECTION (PADDOCK SPOTLIGHT)
              ============================================== -->
         <section class="game-screen" id="screen-paddock" aria-label="Select Your Horse">
-          <!-- Returning Player / Daily Locked Tip Banner (shown once tipped) -->
-          <div class="paddock-locked-banner hidden" id="paddock-locked-banner">
-            <div class="locked-banner-left">
-              <span class="icon-slot" id="locked-banner-icon"></span>
-              <span class="locked-banner-text" id="locked-banner-text">TIP LOCKED: #1 Thunderhoof</span>
-            </div>
-            <div class="locked-banner-actions">
-              <button id="btn-paddock-ticket" class="btn-locked-link" type="button">Ticket</button>
-              <button id="btn-paddock-to-track" class="btn-locked-go" type="button">To Track</button>
-            </div>
-          </div>
-
           <!-- 6 Pixel-Art Horse Portrait Tiles -->
           <div class="selector-rail" id="selector-rail" role="tablist" aria-label="Today's 6 runners">
             <!-- Populated with pixel-art horse portrait canvases -->
@@ -236,7 +233,6 @@
                 <button class="spot-trait-box trait-interactive" type="button" data-note="speed" aria-label="Explain Speed stat">
                   <span class="trait-k-row">
                     <span class="trait-k">SPEED</span>
-                    <span class="trait-hint-dot" aria-hidden="true">?</span>
                   </span>
                   <div class="trait-v-row">
                     <span class="pips" id="hero-speed-pips"></span>
@@ -246,7 +242,6 @@
                 <button class="spot-trait-box trait-interactive" type="button" data-note="stamina" aria-label="Explain Stamina stat">
                   <span class="trait-k-row">
                     <span class="trait-k">STAMINA</span>
-                    <span class="trait-hint-dot" aria-hidden="true">?</span>
                   </span>
                   <div class="trait-v-row">
                     <span class="pips" id="hero-stamina-pips"></span>
@@ -256,14 +251,12 @@
                 <button class="spot-trait-box trait-interactive" id="hero-mud-box" type="button" data-note="mud" aria-label="Explain Track Fit preference">
                   <span class="trait-k-row">
                     <span class="trait-k" id="hero-trackfit-label">MUD FIT</span>
-                    <span class="trait-hint-dot" aria-hidden="true">?</span>
                   </span>
                   <span class="trait-tag" id="hero-mud-val">Hates</span>
                 </button>
                 <button class="spot-trait-box trait-interactive" id="hero-nerves-box" type="button" data-note="nerves" aria-label="Explain Nerves trait">
                   <span class="trait-k-row">
                     <span class="trait-k">NERVES</span>
-                    <span class="trait-hint-dot" aria-hidden="true">?</span>
                   </span>
                   <span class="trait-tag" id="hero-nerves-val">Calm</span>
                 </button>
@@ -275,11 +268,11 @@
               <div class="action-toggles">
                 <button id="btn-carrot" class="action-chip" type="button" title="Give your horse extra stamina in the stretch">
                   <span class="icon-slot" id="icon-carrot"></span>
-                  <span id="label-carrot">Carrot (+stamina)</span>
+                  <span id="label-carrot">Carrot</span>
                 </button>
                 <button id="btn-bell" class="action-chip" type="button" title="Ring a brass bell to rattle a rival horse">
                   <span class="icon-slot" id="icon-bell"></span>
-                  <span id="label-bell">Bell (rattle rival)</span>
+                  <span id="label-bell">Bell</span>
                 </button>
               </div>
 
@@ -289,9 +282,15 @@
                 <div id="bell-target-chips" class="bell-target-chips"></div>
               </div>
 
-              <button id="btn-lock-tip" class="btn-crimson btn-full btn-sheen" type="button">
-                Back #1 Duke Thunder
-              </button>
+              <div class="spot-cta-row">
+                <button id="btn-paddock-ticket" class="btn-outline btn-paddock-ticket hidden" type="button" title="Inspect your locked daily ticket">
+                  <span class="icon-slot" id="icon-paddock-ticket"></span>
+                  <span>Ticket</span>
+                </button>
+                <button id="btn-lock-tip" class="btn-crimson btn-full btn-sheen" type="button">
+                  Back #1 Duke Thunder
+                </button>
+              </div>
             </div>
           </article>
         </section>
@@ -318,11 +317,11 @@
                 </div>
               </div>
               <div class="track-ticket-btns">
-                <button id="btn-view-ticket-slip" class="btn-outline-sm" type="button" title="Inspect Ticket Slip">
+                <button id="btn-view-ticket-slip" class="btn-outline-sm" type="button" title="Inspect Ticket Slip" aria-label="Inspect Ticket Slip">
                   <span class="icon-slot" id="icon-strip-ticket"></span>
-                  <span>Slip</span>
+                  <span class="ticket-btn-label">Slip</span>
                 </button>
-                <button id="btn-change-tip" class="btn-outline-sm" type="button">Change Pick</button>
+                <button id="btn-change-tip" class="btn-outline-sm" type="button">Paddock</button>
               </div>
             </div>
           </div>
@@ -332,11 +331,10 @@
             <div class="theater-hud">
               <div class="hud-left">
                 <span class="hud-dot locked" id="hud-dot"></span>
-                <span class="hud-title" id="hud-phase-label">AT THE GATES · POST TIME</span>
+                <span class="hud-title" id="hud-phase-label">AT THE GATES</span>
               </div>
               <div class="hud-right">
                 <div id="hud-order-ticker" class="live-order-strip hidden" aria-label="Live running order"></div>
-                <span id="hud-post-badge" class="hud-post-badge">RACE IN <span id="hud-timer-inline">12:00</span></span>
               </div>
             </div>
 
@@ -447,13 +445,6 @@
                       <span class="icon-slot" id="icon-photo-cam"></span>
                       <span>INSPECT</span>
                     </span>
-                  </div>
-                  <div class="photo-print-caption">
-                    <div class="photo-caption-left">
-                      <strong id="photo-caption-winner">#3 Biscuit</strong>
-                      <span id="photo-caption-margin">Won by a neck at the wire</span>
-                    </div>
-                    <span class="photo-wire-tag">WIRE CAM</span>
                   </div>
                 </div>
 
@@ -604,10 +595,7 @@
       <div class="overlay-scrim hidden" id="standings-scrim" role="dialog" aria-modal="true" aria-labelledby="standings-modal-title">
         <div class="standings-modal-card">
           <div class="standings-head">
-            <div>
-              <span class="brass-eyebrow">DAILY DERBY TURF CLUB</span>
-              <h3 class="standings-title" id="standings-modal-title">Season Standings</h3>
-            </div>
+            <h3 class="standings-title" id="standings-modal-title">Season Standings</h3>
             <button id="btn-close-standings" class="modal-close-btn" type="button" aria-label="Close standings">✕</button>
           </div>
 
