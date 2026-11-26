@@ -7,7 +7,8 @@ import crowdMock from '../../mock/crowd.json' with { type: 'json' };
 import resultMock from '../../mock/result.json' with { type: 'json' };
 import leaderboardMock from '../../mock/leaderboard.json' with { type: 'json' };
 
-const USE_MOCK = true;
+// Mock data only in the local `npm run dev:ui` preview; the Reddit build (`vite build`) always uses the real server.
+const USE_MOCK = import.meta.env.DEV;
 export const IS_MOCK_MODE = USE_MOCK;
 
 export async function fetchToday(): Promise<RaceCard> {
