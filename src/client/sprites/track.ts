@@ -331,6 +331,11 @@ export class RaceTrackRenderer {
     const camX = Math.round(this.cameraX);
     const track = this.visualTrack;
     const isLoud = this.conditions.crowd === 'loud';
+    const viewH = ctx.canvas.height || CANVAS_H;
+    const yCrop = Math.max(0, CANVAS_H - viewH);
+
+    ctx.save();
+    if (yCrop > 0) ctx.translate(0, -yCrop);
 
     // 2. Sky & Banded Horizon (Y = 0..34)
     this.drawSky(ctx, camX, tick, track);
@@ -561,7 +566,9 @@ export class RaceTrackRenderer {
       this.drawNightWarmOverlay(ctx, camX, tick);
     }
 
-    // 12. Native Pixel Progress Radar Bar (Y = 233..240)
+    ctx.restore();
+
+    // 12. Native Pixel Progress Radar Bar (pinned to bottom 7px of active canvas height)
     this.drawProgressRadar(ctx, positions);
   }
 
@@ -1505,7 +1512,7 @@ export class RaceTrackRenderer {
 
   private drawProgressRadar(ctx: CanvasRenderingContext2D, positions: number[]) {
     const w = this.viewW;
-    const barY = 233;
+    const barY = (ctx.canvas.height || CANVAS_H) - 7;
     ctx.fillStyle = '#1B1814';
     ctx.fillRect(0, barY, w, 7);
 

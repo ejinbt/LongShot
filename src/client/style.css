@@ -1112,6 +1112,56 @@ body {
   opacity: 0.85;
 }
 
+.stable-earn-bar {
+  padding: 5px 12px;
+  background: var(--win-stamp-bg);
+  color: var(--win-stamp-ink);
+  border-bottom: 1px solid var(--card-sub-border);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1.25;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.stable-slot-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.stable-slot-pill {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.stable-slot-pill.is-locked {
+  background: var(--win-stamp-bg);
+  border-color: var(--brass);
+  color: var(--win-stamp-ink);
+}
+
+.spot-stable-credit,
+.winner-stable-credit {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--brass);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .stable-horse-rail {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -1202,8 +1252,8 @@ body {
 }
 
 .stable-portrait-canvas {
-  width: 56px;
-  height: 56px;
+  width: 60px;
+  height: 60px;
   border-radius: 8px;
   border: 1.5px solid var(--ink);
   image-rendering: pixelated;
@@ -1212,10 +1262,10 @@ body {
 }
 
 .stable-sprite-canvas {
-  width: 92px;
-  height: 56px;
+  width: 124px;
+  height: 74px;
   border-radius: 8px;
-  border: 1.5px solid var(--card-lip);
+  border: 1.5px solid var(--ink);
   background: var(--card-soft);
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -1452,8 +1502,8 @@ body {
     grid-template-columns: repeat(2, 1fr);
   }
   .stable-sprite-canvas {
-    width: 78px;
-    height: 48px;
+    width: 102px;
+    height: 60px;
   }
   .stable-portrait-canvas {
     width: 48px;
@@ -2148,8 +2198,8 @@ body {
 }
 
 .spotlight-portrait {
-  width: 68px;
-  height: 68px;
+  width: 74px;
+  height: 74px;
   display: block;
   border-radius: 6px;
   image-rendering: pixelated;
@@ -4550,7 +4600,7 @@ body {
 
   .canvas-stage {
     flex: 0 1 auto;
-    aspect-ratio: 260 / 240;
+    aspect-ratio: 216 / 228;
     width: 100%;
     max-height: calc(100dvh - 190px);
   }

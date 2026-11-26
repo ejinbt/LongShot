@@ -952,6 +952,12 @@ class DerbyApp {
     if (laneEl) laneEl.textContent = `#${horse.id}`;
     if (pronounsEl) pronounsEl.textContent = HORSE_PRONOUNS[horse.id] ?? '';
     if (nameEl) nameEl.textContent = horse.name;
+    const stableCreditEl = document.getElementById('hero-stable-credit');
+    if (stableCreditEl) {
+      const creditText = this.formatHorseStableCredit(horse.id, false);
+      stableCreditEl.textContent = creditText;
+      stableCreditEl.classList.toggle('hidden', !creditText);
+    }
     if (bioEl) {
       const pal = HORSE_PALETTES[horse.id];
       bioEl.textContent = HORSE_BIOS[horse.id] ?? '';
@@ -1200,10 +1206,11 @@ class DerbyApp {
     const canvas = document.getElementById('raceCanvas') as HTMLCanvasElement | null;
     if (!canvas) return;
     const isPortraitMobile = window.innerWidth <= 540 && window.innerHeight > window.innerWidth;
-    const targetW = isPortraitMobile ? 260 : 440;
-    if (canvas.width !== targetW) {
+    const targetW = isPortraitMobile ? 216 : 356;
+    const targetH = 228;
+    if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
-      canvas.height = 240;
+      canvas.height = targetH;
     }
   }
 
@@ -1844,6 +1851,13 @@ class DerbyApp {
 
     this.renderCrowdImpactCallout(result);
     this.renderForecastCard();
+
+    const winnerCreditEl = document.getElementById('results-winner-credit');
+    if (winnerCreditEl) {
+      const creditText = this.formatHorseStableCredit(winner.id, true);
+      winnerCreditEl.textContent = creditText;
+      winnerCreditEl.classList.toggle('hidden', !creditText);
+    }
 
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
     const share = tippedId !== null ? (this.crowdData?.share[tippedId - 1] ?? 0.16) : 0.16;
@@ -2741,6 +2755,23 @@ class DerbyApp {
     return base;
   }
 
+  private formatHorseStableCredit(horseId: number, isWinner = false): string {
+    const cust = this.stableState.horses[horseId];
+    if (!cust) return '';
+    const parts: string[] = [];
+    if (cust.customName) {
+      const orig = this.baseHorseNames[horseId] ?? HORSE_PALETTES[horseId]?.name ?? '';
+      parts.push(`Named by ${cust.customName.by}${orig ? ` (was ${orig})` : ''}`);
+    }
+    const stylists = Array.from(
+      new Set([cust.head?.by, cust.neck?.by, cust.hooves?.by].filter((v): v is string => Boolean(v)))
+    );
+    if (stylists.length > 0) {
+      parts.push(`${isWinner ? 'Winning look' : 'Styled'} by ${stylists.join(', ')}`);
+    }
+    return parts.join(' · ');
+  }
+
   private renderStablePreview() {
     const horse = this.todayData?.horses.find((h) => h.id === this.stableHorseId);
     if (!horse) return;
@@ -2756,11 +2787,36 @@ class DerbyApp {
       const ctx = spriteCanvas.getContext('2d');
       if (ctx) {
         ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, spriteCanvas.width, spriteCanvas.height);
-        // Subtle turf strip under the galloping preview horse
-        ctx.fillStyle = 'rgba(140, 108, 66, 0.22)';
-        ctx.fillRect(0, spriteCanvas.height - 16, spriteCanvas.width, 16);
-        drawHorseSprite(ctx, horse.id, 'gallop', this.stablePreviewTick % 6, 4, 2, 2.8, {
+        const w = spriteCanvas.width;
+        const h = spriteCanvas.height;
+        const track = this.activeVisualTrack;
+        // Mini-turf dressing room backdrop matched to today's live track
+        ctx.fillStyle =
+          track === 'night'
+            ? '#131C34'
+            : track === 'snow'
+              ? '#CFDCE8'
+              : track === 'muddy'
+                ? '#78848F'
+                : '#CFE0EC';
+        ctx.fillRect(0, 0, w, h);
+
+        // White mini rail & track ground strip
+        ctx.fillStyle = track === 'night' ? '#1A2D1E' : track === 'snow' ? '#E4EFF7' : '#3C6B37';
+        ctx.fillRect(0, h - 34, w, 10);
+        ctx.fillStyle = track === 'night' ? '#D9CEB4' : '#FAF6EC';
+        ctx.fillRect(0, h - 25, w, 2);
+        ctx.fillStyle =
+          track === 'muddy'
+            ? '#694E35'
+            : track === 'snow'
+              ? '#DEE9F2'
+              : track === 'night'
+                ? '#523E2D'
+                : '#BC9261';
+        ctx.fillRect(0, h - 23, w, 23);
+
+        drawHorseSprite(ctx, horse.id, 'gallop', this.stablePreviewTick % 6, 4, -2, 3.2, {
           showShadow: true,
           showNumber: true,
           outfit,
@@ -2822,10 +2878,27 @@ class DerbyApp {
     if (subEl) {
       if (cust.customName) {
         const orig = this.baseHorseNames[horse.id] ?? HORSE_PALETTES[horse.id]?.name ?? '';
-        subEl.textContent = `Formerly ${orig}. Visible to everyone on this subreddit for Day ${dayStr}.`;
+        subEl.textContent = `Formerly ${orig}. Visible to everyone on Day ${dayStr}.`;
       } else {
-        subEl.textContent = `Every item you equip appears for the whole subreddit on Day ${dayStr}.`;
+        subEl.textContent = `Visible to everyone on this subreddit for Day ${dayStr}.`;
       }
+    }
+
+    const slotPillsEl = document.getElementById('stable-slot-pills');
+    if (slotPillsEl) {
+      const slots: Array<{ label: string; entry?: { id: AccessoryId; by: string } }> = [
+        { label: 'Head', entry: cust.head },
+        { label: 'Neck', entry: cust.neck },
+        { label: 'Hooves', entry: cust.hooves },
+      ];
+      slotPillsEl.innerHTML = slots
+        .map((s) => {
+          if (s.entry) {
+            return `<span class="stable-slot-pill is-locked" title="Locked by ${s.entry.by}">${s.label}: ${s.entry.by}</span>`;
+          }
+          return `<span class="stable-slot-pill">${s.label}: Open</span>`;
+        })
+        .join('');
     }
 
     // 3. Sync category tabs

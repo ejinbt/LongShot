@@ -210,6 +210,7 @@
                   </div>
                   <h2 class="spot-name" id="hero-name">Duke Thunder</h2>
                   <p class="spot-weather-note" id="hero-weather-note">Struggles in mud</p>
+                  <p class="spot-stable-credit hidden" id="hero-stable-credit"></p>
                 </div>
               </div>
 
@@ -351,7 +352,7 @@
             </div>
 
             <div class="canvas-stage" id="canvas-stage">
-              <canvas id="raceCanvas" width="440" height="240" aria-label="Daily Derby Pixel Racecourse"></canvas>
+              <canvas id="raceCanvas" width="356" height="228" aria-label="Daily Derby Pixel Racecourse"></canvas>
               <!-- Photo Finish Freeze-Frame Scanline & Viewfinder Overlay -->
               <div class="photo-freeze-hud" id="photo-freeze-hud" aria-hidden="true">
                 <span class="freeze-corner tl"></span>
@@ -413,6 +414,7 @@
                 <span class="brass-eyebrow" id="result-eyebrow">OFFICIAL WINNER</span>
                 <h2 class="winner-headline" id="verdict-headline">Biscuit wins</h2>
                 <p class="winner-sub" id="verdict-sub">Won by a neck · Your tip placed 3rd</p>
+                <p class="winner-stable-credit hidden" id="results-winner-credit"></p>
               </div>
               <div id="winner-rosette" class="winner-rosette" aria-hidden="true"></div>
             </div>
@@ -677,22 +679,28 @@
             </div>
           </div>
 
+          <!-- 1-Line Hay Economy Guide -->
+          <div class="stable-earn-bar">
+            Earn Hay daily: <strong>+20</strong> per tip · <strong>+30 to +110</strong> for Top 3 (never lowers season points)
+          </div>
+
           <!-- 6-Horse Selector Strip -->
           <div class="stable-horse-rail" id="stable-horse-rail" role="tablist" aria-label="Choose a horse to style">
             <!-- Populated dynamically -->
           </div>
 
-          <!-- Live Dual Preview (Portrait + Animated Gallop Sprite) -->
+          <!-- Live Dual Preview (Portrait + Bigger Animated Gallop Sprite on Today's Turf) -->
           <div class="stable-preview-bar">
             <div class="stable-preview-canvases">
               <canvas id="stable-preview-portrait" class="stable-portrait-canvas" aria-label="Horse portrait preview"></canvas>
-              <canvas id="stable-preview-sprite" class="stable-sprite-canvas" width="120" height="84" aria-label="Horse gallop preview"></canvas>
+              <canvas id="stable-preview-sprite" class="stable-sprite-canvas" width="140" height="84" aria-label="Horse gallop preview"></canvas>
             </div>
             <div class="stable-preview-info">
               <div class="stable-preview-title-row">
                 <strong id="stable-horse-name">#1 Duke Thunder</strong>
                 <span class="stable-styled-badge hidden" id="stable-horse-badge">STYLED</span>
               </div>
+              <div class="stable-slot-pills" id="stable-slot-pills" aria-label="Accessory slot statuses"></div>
               <p class="stable-preview-sub" id="stable-horse-sub">
                 Accessories & names show for everyone on this subreddit for today's race.
               </p>
