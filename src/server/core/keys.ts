@@ -15,6 +15,10 @@ export const keys = {
   result: (day: number) => `day:${day}:result`,
   /** Real finishing positions for a horse (JSON number[]), oldest first. */
   form: (horseId: number) => `horse:${horseId}:form`,
+  /** Reddit post id (t3_…) of a day's race post. */
+  postId: (day: number) => `day:${day}:postId`,
+  /** day -> timestamp: claim held while a request is creating that day's post (prevents duplicate posts). */
+  postClaims: 'derby:postClaims',
 } as const;
 
 /** Per-day data (tips, counts, cards, results) expires after 30 days, per the Devvit data rules. */

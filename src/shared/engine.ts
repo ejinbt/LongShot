@@ -2,33 +2,54 @@
 // Same inputs + same seed => identical race on every device. No Math.random(), no Date, no I/O.
 // Tuning comes from the balanced prototype (5,000-race check): see src/shared/engine.test.ts.
 
-import type { Horse, RaceCard, RaceEvent, RaceResult } from './types.ts';
+import type { Fit, Horse, RaceCard, RaceEvent, RaceResult, Track } from './types.ts';
 
 /** Bump whenever a change could alter the outcome of an existing seed. Stored with every result. */
-export const ENGINE_VERSION = '1.0.0';
+export const ENGINE_VERSION = '1.1.0'; // 1.1: snow/night tracks, share-based carrots & bells
 
 export const RACE_LENGTH = 1000;
 const MAX_TICKS = 2000; // safety cap; real races finish in ~250–350 ticks
 
 export type Conditions = RaceCard['conditions'];
-/** Community actions per horse, aligned with the `horses` array index. */
-export type Effects = { carrots: number[]; bells: number[] };
+/**
+ * Community actions per horse, aligned with the `horses` array index.
+ * `players` = number of tipsters that day (each tip carries at most one action). If omitted,
+ * it is assumed to be the total number of actions.
+ */
+export type Effects = { carrots: number[]; bells: number[]; players?: number };
 
 // ---- Tuning (balanced in the prototype; change only together with the balance test) ----
 const BASE_SPEED = 3.4;
 const SPEED_PER_POINT = 0.22;
 const DAY_FORM_RANGE = 0.9; // a horse's good-day/bad-day swing (±0.45): controls the upset rate
 const TICK_NOISE = 0.6; // ±0.3 per tick
-const MUD = { loves: 0.25, hates: -0.3, neutral: -0.08 } as const;
+/**
+ * Track surfaces. `speed` is added per tick by the horse's fit; `fatigue` multiplies the
+ * distance fatigue rate; `stumble` multiplies the stumble chance by fit.
+ * Dry is the neutral baseline. Snow drains stamina; night punishes horses that hate the lights.
+ */
+// `speedScale` multiplies the per-point speed advantage: snow is slippery, so raw pace matters less.
+const SURFACE: Record<Track, { fit: 'mud' | 'snow' | 'night' | null; speed: Record<Fit, number>; speedScale: number; fatigue: number; stumble: Record<Fit, number> }> = {
+  dry: { fit: null, speed: { loves: 0, hates: 0, neutral: 0 }, speedScale: 1, fatigue: 1, stumble: { loves: 1, hates: 1, neutral: 1 } },
+  muddy: { fit: 'mud', speed: { loves: 0.25, hates: -0.3, neutral: -0.08 }, speedScale: 1, fatigue: 1, stumble: { loves: 1, hates: 1, neutral: 1 } },
+  snow: { fit: 'snow', speed: { loves: 0.12, hates: -0.25, neutral: -0.04 }, speedScale: 0.55, fatigue: 1.1, stumble: { loves: 0.8, hates: 1.8, neutral: 1.2 } },
+  night: { fit: 'night', speed: { loves: 0.1, hates: -0.18, neutral: 0.02 }, speedScale: 0.85, fatigue: 1, stumble: { loves: 0.7, hates: 2, neutral: 1 } },
+};
 const FATIGUE = {
   sprint: { start: 0.8, rate: 0.6 },
   mile: { start: 0.55, rate: 1.1 },
   marathon: { start: 0.35, rate: 1.5 },
 } as const;
 const STAMINA_CEILING = 5.5;
-const CARROT_STAMINA = (carrots: number) => Math.min(1.5, 0.35 * Math.sqrt(Math.max(0, carrots)));
 const STUMBLE_BASE = { nervousLoud: 0.0028, normal: 0.00015 } as const;
-const STUMBLE_PER_BELL = (bells: number) => 0.0012 * Math.sqrt(Math.max(0, bells));
+/**
+ * Carrots and bells work on a horse's SHARE of the day's players, not raw counts, so a big post
+ * can't max out every horse (carrots) or break one (bells). With few players the effect is damped
+ * (confidence = players / (players + DAMPING)), so one person in a quiet subreddit can't swing a race.
+ */
+const ACTION_DAMPING = 20;
+const MAX_CARROT_STAMINA = 1.5; // reached only if (nearly) every player carrots the same horse
+const MAX_BELL_STUMBLE = 0.004; // per tick; ~1.4x a nervous horse in a loud crowd
 const STUMBLE_TICKS = 12;
 const STUMBLE_SPEED = 0.35;
 const MIN_SPEED = 0.8;
@@ -56,11 +77,15 @@ export function hashString(input: string): number {
   return h >>> 0;
 }
 
-/** Today's track conditions, derived only from the seed. 40% muddy, distances equal, 50% loud. */
+/**
+ * Today's track conditions, derived only from the seed.
+ * Track: 40% dry, 25% muddy, 15% snow, 20% night. Distances equal. Crowd 50% loud.
+ */
 export function conditionsFromSeed(seed: number): Conditions {
   const rand = mulberry32(hashString(`conditions:${seed}`));
+  const t = rand();
   return {
-    track: rand() < 0.4 ? 'muddy' : 'dry',
+    track: t < 0.4 ? 'dry' : t < 0.65 ? 'muddy' : t < 0.8 ? 'snow' : 'night',
     dist: (['sprint', 'mile', 'marathon'] as const)[Math.floor(rand() * 3)],
     crowd: rand() < 0.5 ? 'loud' : 'quiet',
   };
@@ -76,16 +101,26 @@ export function simulateRace(
 ): RaceResult {
   const rand = mulberry32(seed);
   const n = horses.length;
+  const surface = SURFACE[conditions.track] ?? SURFACE.dry;
   const fatigue = FATIGUE[conditions.dist];
+  const fatigueRate = fatigue.rate * surface.fatigue;
+  const fitOf = (h: Horse): Fit => (surface.fit ? (h[surface.fit] ?? 'neutral') : 'neutral');
+
+  // Action shares: fraction of the day's players who carroted / belled each horse, damped when few played.
+  const totalActions = sum(effects.carrots) + sum(effects.bells);
+  const players = Math.max(effects.players ?? totalActions, totalActions, 0);
+  const confidence = players / (players + ACTION_DAMPING);
+  const shareOf = (count: number | undefined) => (players > 0 ? clamp01((count ?? 0) / players) : 0);
 
   const pos = new Array<number>(n).fill(0);
   const stumbleLeft = new Array<number>(n).fill(0);
   const finishTime = new Array<number>(n).fill(Infinity);
   const dayForm = horses.map(() => (rand() - 0.5) * DAY_FORM_RANGE);
-  const stamina = horses.map((h, i) => h.stamina + CARROT_STAMINA(effects.carrots[i] ?? 0));
+  const speedBonus = horses.map((h) => surface.speed[fitOf(h)]);
+  const stamina = horses.map((h, i) => h.stamina + MAX_CARROT_STAMINA * shareOf(effects.carrots[i]) * confidence);
   const stumbleChance = horses.map((h, i) => {
     const base = h.nerves === 'nervous' && conditions.crowd === 'loud' ? STUMBLE_BASE.nervousLoud : STUMBLE_BASE.normal;
-    return base + STUMBLE_PER_BELL(effects.bells[i] ?? 0);
+    return base * surface.stumble[fitOf(h)] + MAX_BELL_STUMBLE * shareOf(effects.bells[i]) * confidence;
   });
 
   // frames[0] is the start line; frames[t] is the field after tick t. Event `t` indexes frames.
@@ -103,9 +138,8 @@ export function simulateRace(
       const h = horses[i];
       const progress = pos[i] / RACE_LENGTH;
 
-      let v = BASE_SPEED + SPEED_PER_POINT * h.speed + dayForm[i];
-      if (conditions.track === 'muddy') v += MUD[h.mud];
-      if (progress > fatigue.start) v -= (progress - fatigue.start) * (STAMINA_CEILING - stamina[i]) * fatigue.rate;
+      let v = BASE_SPEED + SPEED_PER_POINT * surface.speedScale * (h.speed - 3) + SPEED_PER_POINT * 3 + dayForm[i] + speedBonus[i];
+      if (progress > fatigue.start) v -= (progress - fatigue.start) * (STAMINA_CEILING - stamina[i]) * fatigueRate;
       v += (rand() - 0.5) * TICK_NOISE;
 
       if (stumbleLeft[i] > 0) {
@@ -167,6 +201,14 @@ function marginText(gapTicks: number): string {
   if (gapTicks < 2) return 'by a neck';
   if (gapTicks < 5) return 'by a length';
   return `by ${Math.round(gapTicks / 4)} lengths`;
+}
+
+function sum(values: readonly number[]): number {
+  return values.reduce((a, b) => a + (Number.isFinite(b) && b > 0 ? b : 0), 0);
+}
+
+function clamp01(x: number): number {
+  return Math.min(1, Math.max(0, x));
 }
 
 function argmax(values: number[]): number {

@@ -16,7 +16,7 @@ import { ROSTER } from './roster.ts';
 
 const HORSES: Horse[] = ROSTER.map(({ startForm, ...h }) => ({ ...h, form: startForm }));
 const NO_EFFECTS: Effects = { carrots: [0, 0, 0, 0, 0, 0], bells: [0, 0, 0, 0, 0, 0] };
-const ALL_CONDITIONS: Conditions[] = (['dry', 'muddy'] as const).flatMap((track) =>
+const ALL_CONDITIONS: Conditions[] = (['dry', 'muddy', 'snow', 'night'] as const).flatMap((track) =>
   (['sprint', 'mile', 'marathon'] as const).flatMap((dist) =>
     (['quiet', 'loud'] as const).map((crowd) => ({ track, dist, crowd }))
   )
@@ -96,8 +96,48 @@ test('conditions come only from the seed and cover every option', () => {
     seen.add(`${c.track}/${c.dist}/${c.crowd}`);
     if (c.track === 'muddy') muddy++;
   }
-  assert.equal(seen.size, 12, 'all 12 combinations occur');
-  assert.ok(muddy / 2000 > 0.33 && muddy / 2000 < 0.47, 'about 40% muddy');
+  assert.equal(seen.size, 24, 'all 24 combinations occur');
+  assert.ok(muddy / 2000 > 0.2 && muddy / 2000 < 0.3, 'about 25% muddy');
+});
+
+test('big posts: thousands of carrots on every horse do not max out the field', () => {
+  const c: Conditions = { track: 'dry', dist: 'marathon', crowd: 'quiet' };
+  const even: Effects = { carrots: [1700, 1700, 1700, 1700, 1700, 1700], bells: [0, 0, 0, 0, 0, 0], players: 10200 };
+  const base = winChances(HORSES, c, null, 99, 400);
+  const withCarrots = winChances(HORSES, c, even, 99, 400);
+  // An even spread is ~1/6 share each: a small, equal boost, so the field keeps its shape.
+  base.forEach((p, i) => assert.ok(Math.abs(withCarrots[i] - p) < 0.12, `${HORSES[i].name}: ${p} -> ${withCarrots[i]}`));
+});
+
+test('big posts: thousands of bells cannot break a horse', () => {
+  const c: Conditions = { track: 'dry', dist: 'mile', crowd: 'quiet' };
+  const pile: Effects = { carrots: [0, 0, 0, 0, 0, 0], bells: [5000, 0, 0, 0, 0, 0], players: 10000 };
+  for (let seed = 1; seed <= 100; seed++) {
+    const r = simulateRace(HORSES, c, pile, seed);
+    const stumbles = r.events.filter((e) => e.text.startsWith(HORSES[0].name) && /stumbles/.test(e.text)).length;
+    assert.ok(stumbles <= 5, `seed ${seed}: ${stumbles} stumbles`);
+    assert.ok(r.frames.length < 600, 'race still finishes normally');
+  }
+  // Half the players belling Duke Thunder hurts him, but he can still win.
+  assert.ok(winChances(HORSES, c, pile, 5, 400)[0] > 0.05, 'still a contender');
+});
+
+test('a single player in a quiet subreddit barely moves the race', () => {
+  const c: Conditions = { track: 'dry', dist: 'marathon', crowd: 'loud' };
+  const one: Effects = { carrots: [0, 0, 0, 0, 0, 1], bells: [0, 0, 0, 0, 0, 0], players: 1 };
+  const base = winChances(HORSES, c, null, 321, 400)[5];
+  assert.ok(Math.abs(winChances(HORSES, c, one, 321, 400)[5] - base) < 0.06);
+});
+
+test('snow and night use each horse’s fit', () => {
+  // Duke Thunder hates snow but loves night; snow also blunts raw speed, which helps slow King Midnight.
+  const snow = winChances(HORSES, { track: 'snow', dist: 'mile', crowd: 'quiet' }, null, 11, 400);
+  const dry = winChances(HORSES, { track: 'dry', dist: 'mile', crowd: 'quiet' }, null, 11, 400);
+  const night = winChances(HORSES, { track: 'night', dist: 'mile', crowd: 'quiet' }, null, 11, 400);
+  assert.ok(snow[0] < dry[0], 'Duke Thunder is worse on snow');
+  assert.ok(night[0] > dry[0], 'Duke Thunder is better at night');
+  assert.ok(snow[4] > dry[4], 'King Midnight (slow, max stamina) does better on snow than on dry');
+  assert.ok(snow[2] > dry[2], 'Sir Biscuit loves snow');
 });
 
 test('points: underdog winners pay more, never negative', () => {
