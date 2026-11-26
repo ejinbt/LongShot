@@ -2848,6 +2848,10 @@ body {
   gap: 5px;
   padding: 8px 8px;
   font-size: 12px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* =========================================================
@@ -3924,15 +3928,15 @@ body {
   }
 
   .results-actions {
-    grid-template-columns: 1.15fr 0.85fr 0.85fr 0.9fr;
+    grid-template-columns: 1fr 1fr;
     gap: 5px;
     padding-top: 6px;
   }
 
   .results-actions button {
-    min-height: 38px;
+    min-height: 36px;
     font-size: 11px;
-    padding: 6px 5px;
+    padding: 6px 7px;
   }
 
   .prerace-hint {

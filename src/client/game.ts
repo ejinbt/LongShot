@@ -1,4 +1,5 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
+import { pointsFor } from '../shared/engine.js';
 import {
   IS_MOCK_MODE,
   fetchToday,
@@ -67,6 +68,7 @@ class DerbyApp {
   private isRacing = false;
   private isFreezeHold = false;
   private hasWatchedOfficialFinish = false;
+  private hasAwardedLocalDemoPoints = false;
   private lastLeaderId: number | null = null;
   private stumbleUntil: Record<number, number> = {};
   private photoFinishPositions: number[] | null = null;
@@ -745,7 +747,7 @@ class DerbyApp {
     const count = Math.round(share * players);
     const maxShare = Math.max(...shares);
     const minShare = Math.min(...shares);
-    const estPts = Math.max(25, Math.round(100 * (1 - share)));
+    const estPts = pointsFor(0, share);
 
     textEl.textContent = `${pct}% backed (${count} of ${players} tipsters)`;
     fillEl.style.width = `${Math.max(4, pct)}%`;
@@ -1158,7 +1160,7 @@ class DerbyApp {
 
     if (this.crowdData) {
       const share = this.crowdData.share[horse.id - 1] ?? 0.16;
-      const estPts = Math.max(25, Math.round(100 * (1 - share)));
+      const estPts = pointsFor(0, share);
       if (payoffEl) payoffEl.textContent = `IF WINS: +${estPts} PTS`;
     } else if (payoffEl) {
       payoffEl.textContent = 'LOCKED · POINTS UPDATING';
@@ -1444,10 +1446,11 @@ class DerbyApp {
           const leaderChanged = this.lastLeaderId !== null && newLeaderId !== this.lastLeaderId;
           this.lastLeaderId = newLeaderId;
 
+          const tipId = this.lockedTip?.horseId ?? this.selectedHorseId;
           orderTicker.innerHTML = ranked
             .map((item, idx) => {
               const pal = HORSE_PALETTES[item.id];
-              const isTip = item.id === this.selectedHorseId;
+              const isTip = item.id === tipId;
               const popClass = idx === 0 && leaderChanged ? 'leader-pop' : '';
               return `<span class="order-chip ${isTip ? 'tipped' : ''} ${popClass}" style="background:${pal.silk}">#${item.id}</span>`;
             })
@@ -1506,9 +1509,13 @@ class DerbyApp {
     const winnerId = result.order[0];
     const winner = this.todayData.horses.find((h) => h.id === winnerId) || this.todayData.horses[0];
     const winnerPal = HORSE_PALETTES[winner.id];
-    const tippedId = this.lockedTip?.horseId ?? this.selectedHorseId;
-    const userRank = result.order.indexOf(tippedId) + 1;
-    const userWon = userRank === 1;
+    const hasTip = this.lockedTip !== null || typeof result.myPlace === 'number';
+    const tippedId = this.lockedTip?.horseId ?? (typeof result.myPlace === 'number' ? result.order[result.myPlace] : null);
+    const userRank = tippedId !== null ? result.order.indexOf(tippedId) + 1 : 0;
+    const userWon = hasTip && userRank === 1;
+
+    document.getElementById('btn-open-ticket-results')?.classList.toggle('hidden', !hasTip);
+    document.getElementById('btn-share-reddit')?.classList.toggle('hidden', !hasTip);
 
     const portrait = document.getElementById('winner-portrait') as HTMLCanvasElement | null;
     if (portrait) renderHorsePortraitToCanvas(portrait, winner.id, 2);
@@ -1545,15 +1552,39 @@ class DerbyApp {
     if (headline) headline.textContent = `${winner.name} wins`;
 
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
-    const share = this.crowdData?.share[winner.id - 1] ?? 0.16;
-    const ptsEarned = Math.max(25, Math.round(100 * (1 - share)));
+    const share = tippedId !== null ? (this.crowdData?.share[tippedId - 1] ?? 0.16) : 0.16;
+    const ptsEarned = hasTip
+      ? !IS_MOCK_MODE && typeof result.myPoints === 'number'
+        ? result.myPoints
+        : pointsFor(userRank - 1, share)
+      : 0;
 
     if (sub) {
-      if (userWon) {
+      if (!hasTip) {
+        sound.playFinishCadence();
+        sub.textContent = `Won ${result.margin} · No tip placed today`;
+      } else if (userWon) {
         sound.playVictoryFanfare();
         animateCounter(sub, 0, ptsEarned, 650, (v) => `Won ${result.margin} · +${v} pts earned`);
-        const mastheadScore = document.getElementById('masthead-score');
-        if (mastheadScore) {
+        const resultsCard = document.getElementById('results-card');
+        if (resultsCard) {
+          launchVictoryConfetti(resultsCard, [winnerPal.silk, winnerPal.silkAccent]);
+        }
+      } else if (ptsEarned > 0) {
+        sound.playFinishCadence();
+        sub.textContent = `Won ${result.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'} (+${ptsEarned} pts)`;
+      } else {
+        sound.playFinishCadence();
+        sub.textContent = `Won ${result.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
+      }
+    }
+
+    // Sync masthead score without double-counting on live finished races or replays
+    const mastheadScore = document.getElementById('masthead-score');
+    if (mastheadScore && hasTip) {
+      if (IS_MOCK_MODE) {
+        if (!this.hasAwardedLocalDemoPoints && ptsEarned > 0) {
+          this.hasAwardedLocalDemoPoints = true;
           animateCounter(
             mastheadScore,
             this.userBasePoints,
@@ -1561,15 +1592,27 @@ class DerbyApp {
             700,
             (v) => `${v} pts`
           );
+          this.userBasePoints += ptsEarned;
           this.retriggerClass(mastheadScore, 'bump');
         }
-        const resultsCard = document.getElementById('results-card');
-        if (resultsCard) {
-          launchVictoryConfetti(resultsCard, [winnerPal.silk, winnerPal.silkAccent]);
-        }
       } else {
-        sound.playFinishCadence();
-        sub.textContent = `Won ${result.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
+        void fetchLeaderboard()
+          .then((lb) => {
+            this.leaderboardData = lb;
+            if (lb.me) {
+              const prevPts = this.userBasePoints;
+              this.userBasePoints = lb.me.points;
+              if (this.userBasePoints > prevPts) {
+                animateCounter(mastheadScore, prevPts, this.userBasePoints, 650, (v) => `${v} pts`);
+                this.retriggerClass(mastheadScore, 'bump');
+              } else {
+                mastheadScore.textContent = `${this.userBasePoints} pts`;
+              }
+            }
+          })
+          .catch(() => {
+            // Keep existing masthead score if refresh fails
+          });
       }
     }
 
@@ -1581,7 +1624,7 @@ class DerbyApp {
       const h = this.todayData.horses.find((item) => item.id === horseId);
       if (!h) return;
       const pal = HORSE_PALETTES[h.id];
-      const isTip = h.id === tippedId;
+      const isTip = hasTip && h.id === tippedId;
 
       const row = document.createElement('div');
       row.className = `podium-row ${idx === 0 ? 'first' : ''} ${isTip ? 'tipped' : ''}`;
@@ -2030,7 +2073,7 @@ class DerbyApp {
     }
 
     const share = this.crowdData?.share[horse.id - 1];
-    const estPts = share !== undefined ? Math.max(25, Math.round(100 * (1 - share))) : null;
+    const estPts = share !== undefined ? pointsFor(0, share) : null;
     if (shareEl) shareEl.textContent = share !== undefined ? `${Math.round(share * 100)}%` : 'TBD';
     if (payoffEl) payoffEl.textContent = estPts !== null ? `+${estPts} PTS` : 'UPDATING';
 
@@ -2066,7 +2109,7 @@ class DerbyApp {
     const { dist } = this.todayData.conditions;
     const condLabel = `${this.getTrackLabel(this.activeVisualTrack).toUpperCase()} ${dist.toUpperCase()}`;
     const share = this.crowdData?.share[horse.id - 1];
-    const estPts = share !== undefined ? Math.max(25, Math.round(100 * (1 - share))) : null;
+    const estPts = share !== undefined ? pointsFor(0, share) : null;
     const finished =
       (this.hasWatchedOfficialFinish || this.todayData.status === 'finished') && this.resultData !== null;
     const won = finished && this.resultData?.order[0] === horse.id;
