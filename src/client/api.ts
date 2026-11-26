@@ -97,3 +97,79 @@ export async function fetchLeaderboard(): Promise<Leaderboard> {
   if (!res.ok) return { season: [], horses: [] };
   return res.json();
 }
+
+const STORAGE_MOCK_FLAIR_KEY = 'daily_derby_mock_flair_v1';
+
+export async function fetchFlairPreference(): Promise<{ enabled: boolean; available: boolean }> {
+  if (USE_MOCK) {
+    try {
+      return { enabled: window.localStorage.getItem(STORAGE_MOCK_FLAIR_KEY) === 'true', available: true };
+    } catch {
+      return { enabled: false, available: true };
+    }
+  }
+  try {
+    const res = await fetch('/api/flair');
+    if (res.status === 404 || res.status === 501) return { enabled: false, available: false };
+    if (!res.ok) return { enabled: false, available: false };
+    const data = (await res.json()) as { enabled?: boolean };
+    return { enabled: Boolean(data?.enabled), available: true };
+  } catch {
+    return { enabled: false, available: false };
+  }
+}
+
+export async function updateFlairPreference(
+  enabled: boolean
+): Promise<{ enabled: boolean; available: boolean; message?: string }> {
+  if (USE_MOCK) {
+    try {
+      window.localStorage.setItem(STORAGE_MOCK_FLAIR_KEY, String(enabled));
+    } catch {
+      // Ignore storage errors
+    }
+    return {
+      enabled,
+      available: true,
+      message: enabled ? 'Top Tipster flair enabled (preview)' : 'Top Tipster flair turned off (preview)',
+    };
+  }
+  try {
+    const res = await fetch('/api/flair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    if (res.status === 404 || res.status === 501) {
+      return { enabled: false, available: false, message: 'Flair toggle will activate once server flair sync is live' };
+    }
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(err.error || 'Could not update flair preference');
+    }
+    return { enabled, available: true };
+  } catch (err) {
+    throw err instanceof Error ? err : new Error('Could not update flair preference');
+  }
+}
+
+export async function postShareResult(
+  day: number
+): Promise<{ status: 'posted' | 'mock' | 'unavailable'; message: string }> {
+  if (USE_MOCK) {
+    return { status: 'mock', message: 'Posted reply to pinned results comment (preview)' };
+  }
+  const res = await fetch('/api/share', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ day }),
+  });
+  if (res.status === 404 || res.status === 501) {
+    return { status: 'unavailable', message: 'Copied result text (live comment sharing activates soon)' };
+  }
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not post result comment');
+  }
+  return { status: 'posted', message: 'Result posted as your Reddit reply!' };
+}

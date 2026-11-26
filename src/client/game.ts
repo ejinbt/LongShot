@@ -1,5 +1,15 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
-import { IS_MOCK_MODE, fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
+import {
+  IS_MOCK_MODE,
+  fetchToday,
+  submitTip,
+  fetchCrowd,
+  fetchResult,
+  fetchLeaderboard,
+  fetchFlairPreference,
+  updateFlairPreference,
+  postShareResult,
+} from './api.js';
 import {
   renderHorsePortraitToCanvas,
   renderJockeyPortraitToCanvas,
@@ -432,6 +442,7 @@ class DerbyApp {
     const scoreEl = document.getElementById('masthead-score');
     if (userEl) userEl.textContent = this.userHandle;
     if (scoreEl) scoreEl.textContent = `${this.userBasePoints} pts`;
+    this.refreshShareButtonLabel();
 
     // Prefer live Reddit Devvit username when running inside Reddit host
     void import('@devvit/web/client')
@@ -440,11 +451,22 @@ class DerbyApp {
         if (ctx?.username && typeof ctx.username === 'string') {
           this.userHandle = `u/${ctx.username}`;
           if (userEl) userEl.textContent = this.userHandle;
+          this.refreshShareButtonLabel();
         }
       })
       .catch(() => {
         // Running outside Reddit Devvit host
       });
+  }
+
+  private refreshShareButtonLabel() {
+    const shareBtn = document.getElementById('btn-share-reddit');
+    if (!shareBtn) return;
+    shareBtn.textContent = `Share as ${this.userHandle}`;
+    shareBtn.setAttribute(
+      'aria-label',
+      `Share my result as ${this.userHandle} (posts a reply to the pinned results comment)`
+    );
   }
 
   /* ------------------------------------------------------------------------
@@ -571,8 +593,29 @@ class DerbyApp {
 
     document.getElementById('btn-share-reddit')?.addEventListener('click', () => {
       sound.playSwitchClick();
-      this.shareResultToClipboard();
+      this.openShareConfirmModal();
     });
+
+    document.getElementById('btn-report-problem')?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      void this.openModmailReport();
+    });
+  }
+
+  private async openModmailReport() {
+    const url = 'https://www.reddit.com/message/compose?to=/r/daily_derby_dev&subject=Daily%20Derby%20Issue';
+    try {
+      const mod = (await import('@devvit/web/client')) as {
+        navigateTo?: (target: string) => void | Promise<void>;
+      };
+      if (typeof mod.navigateTo === 'function') {
+        await mod.navigateTo(url);
+        return;
+      }
+    } catch {
+      // Local browser fallback outside Reddit Devvit host
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   /* ------------------------------------------------------------------------
@@ -621,8 +664,13 @@ class DerbyApp {
       label.className = 'tile-name';
       label.textContent = this.getShortHorseLabel(horse.name);
 
+      const pctBadge = document.createElement('span');
+      pctBadge.className = 'tile-crowd-pct hidden';
+      pctBadge.dataset.crowdHorseId = String(horse.id);
+
       tile.appendChild(canvas);
       tile.appendChild(label);
+      tile.appendChild(pctBadge);
 
       tile.addEventListener('click', () => {
         if (this.selectedHorseId === horse.id) return;
@@ -642,6 +690,77 @@ class DerbyApp {
 
       rail.appendChild(tile);
     });
+
+    this.refreshRailCrowdBadges();
+  }
+
+  private refreshRailCrowdBadges() {
+    const shares = this.crowdData?.share;
+    const players = this.crowdData?.players ?? 0;
+    const hasData = Boolean(shares && shares.length > 0 && players > 0);
+    const maxShare = hasData ? Math.max(...shares!) : 0;
+
+    document.querySelectorAll<HTMLElement>('[data-crowd-horse-id]').forEach((el) => {
+      const hid = Number(el.dataset.crowdHorseId);
+      if (!hasData || !Number.isFinite(hid)) {
+        el.classList.add('hidden');
+        return;
+      }
+      const share = shares![hid - 1] ?? 0;
+      const pct = Math.round(share * 100);
+      el.textContent = `${pct}%`;
+      el.classList.remove('hidden');
+      el.classList.toggle('is-fav', share > 0 && share >= maxShare - 0.001);
+    });
+  }
+
+  private renderHeroCrowdBacking(horse: RaceCard['horses'][number]) {
+    const textEl = document.getElementById('hero-crowd-text');
+    const badgeEl = document.getElementById('hero-crowd-badge');
+    const fillEl = document.getElementById('hero-crowd-fill');
+    if (!textEl || !badgeEl || !fillEl) return;
+
+    const pal = HORSE_PALETTES[horse.id];
+    const shares = this.crowdData?.share;
+    const players = this.crowdData?.players ?? 0;
+
+    if (!this.crowdData || !shares) {
+      textEl.textContent = 'Live crowd picks reveal once connected';
+      badgeEl.textContent = 'LIVE POOL';
+      badgeEl.className = 'spot-crowd-badge';
+      fillEl.style.width = '0%';
+      return;
+    }
+
+    if (players <= 0) {
+      textEl.textContent = '0 tipsters so far · Be the first to pick!';
+      badgeEl.textContent = 'FIRST PICK';
+      badgeEl.className = 'spot-crowd-badge good';
+      fillEl.style.width = '0%';
+      return;
+    }
+
+    const share = Math.max(0, Math.min(1, shares[horse.id - 1] ?? 0));
+    const pct = Math.round(share * 100);
+    const count = Math.round(share * players);
+    const maxShare = Math.max(...shares);
+    const minShare = Math.min(...shares);
+    const estPts = Math.max(25, Math.round(100 * (1 - share)));
+
+    textEl.textContent = `${pct}% backed (${count} of ${players} tipsters)`;
+    fillEl.style.width = `${Math.max(4, pct)}%`;
+    if (pal) fillEl.style.background = pal.silk;
+
+    if (share >= maxShare - 0.001 && pct > 0) {
+      badgeEl.textContent = `CROWD FAVORITE · +${estPts} PTS`;
+      badgeEl.className = 'spot-crowd-badge fav';
+    } else if (share <= minShare + 0.02 || pct <= 12) {
+      badgeEl.textContent = `LONG SHOT · +${estPts} PTS`;
+      badgeEl.className = 'spot-crowd-badge good';
+    } else {
+      badgeEl.textContent = `CONTENDER · +${estPts} PTS`;
+      badgeEl.className = 'spot-crowd-badge';
+    }
   }
 
   private setupPaddockActions() {
@@ -729,6 +848,8 @@ class DerbyApp {
       bioEl.textContent = HORSE_BIOS[horse.id] ?? '';
       if (pal) bioEl.style.borderLeftColor = pal.silk;
     }
+
+    this.renderHeroCrowdBacking(horse);
     if (formEl) {
       formEl.innerHTML = horse.form
         .map((pos, idx) => `<span class="form-stamp ${pos === 1 ? 'win' : ''}" style="--i:${idx}">${pos}</span>`)
@@ -936,7 +1057,10 @@ class DerbyApp {
     // Crowd picks unlock right after tipping on the live server!
     try {
       const freshCrowd = await fetchCrowd(this.todayData.day);
-      if (freshCrowd) this.crowdData = freshCrowd;
+      if (freshCrowd) {
+        this.crowdData = freshCrowd;
+        this.refreshRailCrowdBadges();
+      }
     } catch {
       // Keep existing crowd state if unavailable
     }
@@ -1037,7 +1161,7 @@ class DerbyApp {
       const estPts = Math.max(25, Math.round(100 * (1 - share)));
       if (payoffEl) payoffEl.textContent = `IF WINS: +${estPts} PTS`;
     } else if (payoffEl) {
-      payoffEl.textContent = 'LOCKED · ODDS UPDATING';
+      payoffEl.textContent = 'LOCKED · POINTS UPDATING';
     }
 
     if (this.lockedTip?.action?.kind === 'carrot') {
@@ -1474,20 +1598,39 @@ class DerbyApp {
     });
   }
 
-  private shareResultToClipboard() {
-    if (!this.resultData) return;
+  private buildShareResultText(): string {
+    if (!this.resultData) return '';
     const winnerId = this.resultData.order[0];
+    const winner = this.todayData.horses.find((h) => h.id === winnerId);
     const tippedId = this.lockedTip?.horseId ?? this.selectedHorseId;
     const picked = this.todayData.horses.find((h) => h.id === tippedId);
     const rank = this.resultData.order.indexOf(tippedId) + 1;
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
 
-    const text = [
+    return [
       `Daily Derby - Day ${String(this.todayData.day).padStart(2, '0')}`,
       `My Pick: #${picked?.id} ${picked?.name} (Finished ${rank}${suffix[rank - 1] || 'th'})`,
-      `Winner: #${winnerId} (${this.resultData.margin})`,
+      `Winner: #${winnerId} ${winner?.name ?? ''} (${this.resultData.margin})`,
     ].join('\n');
+  }
 
+  private openShareConfirmModal() {
+    if (!this.resultData) return;
+    const scrim = document.getElementById('share-confirm-scrim');
+    const titleEl = document.getElementById('share-confirm-title');
+    const previewEl = document.getElementById('share-preview-box');
+    const confirmBtn = document.getElementById('btn-confirm-share-post');
+    if (!scrim) return;
+
+    if (titleEl) titleEl.textContent = `Post this as ${this.userHandle}?`;
+    if (previewEl) previewEl.textContent = this.buildShareResultText();
+    if (confirmBtn) confirmBtn.textContent = `Post as ${this.userHandle}`;
+    scrim.classList.remove('hidden');
+  }
+
+  private shareResultToClipboard() {
+    const text = this.buildShareResultText();
+    if (!text) return;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text).then(
         () => this.showToast('Result copied to clipboard'),
@@ -1506,12 +1649,14 @@ class DerbyApp {
     const photoScrim = document.getElementById('photo-lightbox-scrim');
     const ticketScrim = document.getElementById('ticket-slip-scrim');
     const standingsScrim = document.getElementById('standings-scrim');
+    const shareScrim = document.getElementById('share-confirm-scrim');
 
     const closeAll = () => {
       noteScrim?.classList.add('hidden');
       photoScrim?.classList.add('hidden');
       ticketScrim?.classList.add('hidden');
       standingsScrim?.classList.add('hidden');
+      shareScrim?.classList.add('hidden');
     };
 
     document.getElementById('btn-close-note')?.addEventListener('click', () => {
@@ -1530,14 +1675,58 @@ class DerbyApp {
       sound.playSwitchClick();
       closeAll();
     });
+    document.getElementById('btn-close-share')?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      closeAll();
+    });
 
-    [noteScrim, photoScrim, ticketScrim, standingsScrim].forEach((scrim) => {
+    [noteScrim, photoScrim, ticketScrim, standingsScrim, shareScrim].forEach((scrim) => {
       scrim?.addEventListener('click', (e) => {
         if (e.target === scrim) {
           sound.playSwitchClick();
           closeAll();
         }
       });
+    });
+
+    // Share confirmation modal actions (explicit user confirmation before posting as user)
+    document.getElementById('btn-copy-share-text')?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      this.shareResultToClipboard();
+      closeAll();
+    });
+
+    document.getElementById('btn-confirm-share-post')?.addEventListener('click', async () => {
+      if (!this.todayData) return;
+      sound.playButtonTap();
+      try {
+        const outcome = await postShareResult(this.todayData.day);
+        if (outcome.status === 'unavailable') {
+          this.shareResultToClipboard();
+        }
+        this.showToast(outcome.message);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Could not post result';
+        this.showToast(msg);
+      }
+      closeAll();
+    });
+
+    // Opt-in Top Tipster flair toggle (off by default per Devvit Rules)
+    const flairToggle = document.getElementById('chk-top-tipster-flair') as HTMLInputElement | null;
+    flairToggle?.addEventListener('change', async () => {
+      const nextVal = flairToggle.checked;
+      sound.playSwitchClick();
+      try {
+        const res = await updateFlairPreference(nextVal);
+        flairToggle.checked = res.enabled;
+        this.showToast(
+          res.message ?? (res.enabled ? 'Top Tipster flair turned on' : 'Top Tipster flair turned off')
+        );
+      } catch (err) {
+        flairToggle.checked = !nextVal;
+        this.showToast(err instanceof Error ? err.message : 'Could not update flair');
+      }
     });
 
     // Season Standings modal trigger & tabs
@@ -1908,7 +2097,7 @@ class DerbyApp {
     // Header
     ctx.fillStyle = '#8C651B';
     ctx.font = 'bold 12px monospace';
-    ctx.fillText('DAILY DERBY TURF CLUB · OFFICIAL PARI-MUTUEL TICKET', 24, 44);
+    ctx.fillText('DAILY DERBY TURF CLUB · OFFICIAL TIP TICKET', 24, 44);
 
     ctx.fillStyle = '#5E584D';
     ctx.font = 'bold 12px monospace';
@@ -1968,7 +2157,7 @@ class DerbyApp {
     // Ledger row
     const cols = [
       { k: 'CROWD BACKING', v: share !== undefined ? `${Math.round(share * 100)}%` : 'TBD' },
-      { k: 'WIN PAYOFF', v: estPts !== null ? `+${estPts} PTS` : 'UPDATING' },
+      { k: 'WIN POINTS', v: estPts !== null ? `+${estPts} PTS` : 'UPDATING' },
       { k: 'STATUS', v: won ? '1ST PLACE' : finished ? 'OFFICIAL' : 'AT POST' },
     ];
     cols.forEach((col, i) => {
@@ -1997,7 +2186,7 @@ class DerbyApp {
     link.download = `daily-derby-day-${dayStr}-ticket.png`;
     link.href = exp.toDataURL('image/png');
     link.click();
-    this.showToast('Official pari-mutuel ticket saved');
+    this.showToast('Official club tip ticket saved');
   }
 
   private openStandingsModal() {
@@ -2006,6 +2195,13 @@ class DerbyApp {
     sound.playCardFlip();
     this.renderStandingsList();
     scrim.classList.remove('hidden');
+
+    const flairToggle = document.getElementById('chk-top-tipster-flair') as HTMLInputElement | null;
+    if (flairToggle) {
+      void fetchFlairPreference().then(({ enabled }) => {
+        flairToggle.checked = enabled;
+      });
+    }
   }
 
   private renderStandingsList() {

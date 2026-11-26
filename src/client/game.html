@@ -112,7 +112,7 @@
             <div class="card-silk-strip" id="intro-ribbon-bar" aria-hidden="true"></div>
             <div class="intro-body">
               <div class="intro-top">
-                <span class="brass-eyebrow">DAILY RACECARD · ONE RACE PER DAY</span>
+                <span class="brass-eyebrow">DAILY RACECARD · FREE PREDICTION GAME, NO STAKES</span>
                 <h2 class="intro-heading">How Daily Derby Works</h2>
                 <p class="intro-lead" id="intro-condition-lead">
                   Muddy mile today. Quiet crowd in the stands.
@@ -206,6 +206,17 @@
               <!-- Editorial Horse Bio -->
               <p class="spot-bio" id="hero-bio"></p>
 
+              <!-- Live Crowd Backing Meter (Real-time daily pick share & favorite/long-shot tag) -->
+              <div class="spot-crowd-bar" id="hero-crowd-bar" aria-live="polite">
+                <div class="spot-crowd-top">
+                  <span class="spot-crowd-text" id="hero-crowd-text">Crowd backing loading...</span>
+                  <span class="spot-crowd-badge" id="hero-crowd-badge">CONTENDER</span>
+                </div>
+                <div class="spot-crowd-track" aria-hidden="true">
+                  <span class="spot-crowd-fill" id="hero-crowd-fill" style="width: 0%"></span>
+                </div>
+              </div>
+
               <!-- 2x2 Interactive Spacious Trait Grid (Tap any trait for steward note) -->
               <div class="spot-traits-grid">
                 <button class="spot-trait-box trait-interactive" type="button" data-note="speed" aria-label="Explain Speed stat">
@@ -285,7 +296,7 @@
           <div class="track-ticket-strip" id="track-ticket-strip">
             <div class="ticket-pattern-edge" id="ticket-pattern-edge" aria-hidden="true"></div>
             <div class="track-ticket-body">
-              <div class="track-ticket-left" id="ticket-strip-open" role="button" tabindex="0" title="View official pari-mutuel ticket slip">
+              <div class="track-ticket-left" id="ticket-strip-open" role="button" tabindex="0" title="View official club tip slip">
                 <canvas id="ticket-portrait" class="ticket-mini-portrait" aria-label="Your backed horse"></canvas>
                 <div class="track-ticket-meta">
                   <span class="ticket-mini-eyebrow">YOUR TICKET · <span id="ticket-payoff">IF WINS: +82 PTS</span></span>
@@ -432,8 +443,8 @@
                 <span class="icon-slot" id="icon-results-ticket"></span>
                 <span>Ticket</span>
               </button>
-              <button id="btn-share-reddit" class="btn-turf" type="button">
-                Share
+              <button id="btn-share-reddit" class="btn-turf" type="button" title="Post your result as a reply under your Reddit username">
+                Share as Tipster
               </button>
               <button id="btn-new-pick" class="btn-outline" type="button">
                 Paddock
@@ -532,7 +543,7 @@
                 <strong class="ledger-v" id="slip-crowd-share">18%</strong>
               </div>
               <div class="ledger-cell">
-                <span class="ledger-k">WIN PAYOFF</span>
+                <span class="ledger-k">WIN POINTS</span>
                 <strong class="ledger-v" id="slip-payoff-pts">+82 PTS</strong>
               </div>
               <div class="ledger-cell">
@@ -582,8 +593,44 @@
             <span id="standings-me-rank">YOUR RANK: #2</span>
             <strong id="standings-me-pts">290 PTS</strong>
           </div>
+
+          <!-- Opt-in Reddit Flair Toggle (Off by default per Devvit Rules) -->
+          <label class="standings-flair-bar" for="chk-top-tipster-flair">
+            <div class="standings-flair-copy">
+              <strong>Show my Top Tipster flair</strong>
+              <span>Optional. Off by default. Sets or removes your subreddit flair.</span>
+            </div>
+            <input type="checkbox" id="chk-top-tipster-flair" class="flair-checkbox" />
+          </label>
         </div>
       </div>
+
+      <!-- ==============================================
+           SHARE RESULT CONFIRMATION MODAL (POST AS USER)
+           ============================================== -->
+      <div class="overlay-scrim hidden" id="share-confirm-scrim" role="dialog" aria-modal="true" aria-labelledby="share-confirm-title">
+        <div class="steward-note-card share-confirm-card">
+          <div class="steward-note-head">
+            <span class="brass-eyebrow">SHARE TO PINNED RESULTS COMMENT</span>
+            <button id="btn-close-share" class="modal-close-btn" type="button" aria-label="Cancel sharing">✕</button>
+          </div>
+          <h3 class="steward-note-title" id="share-confirm-title">Post this as u/Tipster?</h3>
+          <p class="steward-note-body" id="share-confirm-desc">
+            This will post your race result as a reply to today's pinned results comment under your Reddit username. Nothing is posted unless you confirm.
+          </p>
+          <pre class="share-preview-box" id="share-preview-box"></pre>
+          <div class="share-confirm-actions">
+            <button id="btn-copy-share-text" class="btn-outline-sm" type="button">Copy Only</button>
+            <button id="btn-confirm-share-post" class="btn-turf btn-share-confirm" type="button">Post as u/Tipster</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Persistent Devvit Compliance Micro-Footer -->
+      <footer class="club-footer" aria-label="Game info and support">
+        <span class="club-footer-note">Free prediction game, no stakes.</span>
+        <button id="btn-report-problem" class="club-footer-link" type="button">Report a problem</button>
+      </footer>
 
       <!-- Quiet Toast -->
       <div id="toast-message" class="toast-message" aria-live="polite"></div>
