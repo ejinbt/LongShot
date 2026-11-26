@@ -65,6 +65,7 @@ export interface RaceResult {
   margin: string; // "by a neck"
   events: RaceEvent[];
   frames: number[][]; // per tick, position per horse (~280 × 6)
+  tuning?: string; // which game-feel preset the race ran with (testing only)
   myPoints?: number;
   myPlace?: number;
 }

@@ -41,6 +41,8 @@ export const keys = {
   shares: (day: number) => `day:${day}:shares`,
   /** userId -> timestamp: players who have watched (or skipped) that day's replay. Prevents result spoilers. */
   watched: (day: number) => `day:${day}:watched`,
+  /** TEST TOOL: active game tuning (JSON ActiveTuning). Absent = the engine's DEFAULT_TUNING. */
+  tuning: 'derby:tuning',
   /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */
   flairOptIn: 'derby:flairOptIn',
 } as const;

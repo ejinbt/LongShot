@@ -21,7 +21,6 @@ export type Effects = { carrots: number[]; bells: number[]; players?: number };
 // ---- Tuning (balanced in the prototype; change only together with the balance test) ----
 const BASE_SPEED = 3.4;
 const SPEED_PER_POINT = 0.22;
-const DAY_FORM_RANGE = 0.9; // a horse's good-day/bad-day swing (±0.45): controls the upset rate
 const TICK_NOISE = 0.6; // ±0.3 per tick
 /**
  * Track surfaces. `speed` is added per tick by the horse's fit; `fatigue` multiplies the
@@ -47,9 +46,39 @@ const STUMBLE_BASE = { nervousLoud: 0.0028, normal: 0.00015 } as const;
  * can't max out every horse (carrots) or break one (bells). With few players the effect is damped
  * (confidence = players / (players + DAMPING)), so one person in a quiet subreddit can't swing a race.
  */
-const ACTION_DAMPING = 20;
-const MAX_CARROT_STAMINA = 1.5; // reached only if (nearly) every player carrots the same horse
-const MAX_BELL_STUMBLE = 0.004; // per tick; ~1.4x a nervous horse in a loud crowd
+
+/**
+ * The game-feel knobs we're still deciding on. A moderator can switch presets live ("Game tuning (test)"),
+ * so DEFAULT_TUNING must stay the shipped values: the balance tests run against it.
+ */
+export type Tuning = {
+  /** A horse's good-day/bad-day swing (0.9 = ±0.45). Higher = more upsets, form matters less. */
+  luck: number;
+  /** Players needed for actions to reach half strength (confidence = players / (players + damping)). */
+  damping: number;
+  /** Extra stamina if (nearly) every player carrots the same horse. */
+  carrot: number;
+  /** Extra stumble chance per tick if (nearly) every player bells the same horse. */
+  bell: number;
+};
+
+export const TUNING_PRESETS = {
+  current: { luck: 0.9, damping: 20, carrot: 1.5, bell: 0.004 },
+  medium: { luck: 0.9, damping: 10, carrot: 3, bell: 0.008 },
+  strong: { luck: 0.9, damping: 10, carrot: 4, bell: 0.012 },
+  chaos: { luck: 1.4, damping: 10, carrot: 3, bell: 0.008 },
+} as const satisfies Record<string, Tuning>;
+export type TuningPreset = keyof typeof TUNING_PRESETS;
+
+export const DEFAULT_TUNING: Tuning = TUNING_PRESETS.current;
+
+/** Safe ranges, so a typo in the moderator form can't break races. */
+export const TUNING_LIMITS: Record<keyof Tuning, [number, number]> = {
+  luck: [0, 3],
+  damping: [0, 200],
+  carrot: [0, 10],
+  bell: [0, 0.05],
+};
 const STUMBLE_TICKS = 12;
 const STUMBLE_SPEED = 0.35;
 const MIN_SPEED = 0.8;
@@ -97,7 +126,8 @@ export function simulateRace(
   horses: readonly Horse[],
   conditions: Conditions,
   effects: Effects,
-  seed: number
+  seed: number,
+  tuning: Tuning = DEFAULT_TUNING
 ): RaceResult {
   const rand = mulberry32(seed);
   const n = horses.length;
@@ -109,18 +139,18 @@ export function simulateRace(
   // Action shares: fraction of the day's players who carroted / belled each horse, damped when few played.
   const totalActions = sum(effects.carrots) + sum(effects.bells);
   const players = Math.max(effects.players ?? totalActions, totalActions, 0);
-  const confidence = players / (players + ACTION_DAMPING);
+  const confidence = players > 0 ? players / (players + tuning.damping) : 0;
   const shareOf = (count: number | undefined) => (players > 0 ? clamp01((count ?? 0) / players) : 0);
 
   const pos = new Array<number>(n).fill(0);
   const stumbleLeft = new Array<number>(n).fill(0);
   const finishTime = new Array<number>(n).fill(Infinity);
-  const dayForm = horses.map(() => (rand() - 0.5) * DAY_FORM_RANGE);
+  const dayForm = horses.map(() => (rand() - 0.5) * tuning.luck);
   const speedBonus = horses.map((h) => surface.speed[fitOf(h)]);
-  const stamina = horses.map((h, i) => h.stamina + MAX_CARROT_STAMINA * shareOf(effects.carrots[i]) * confidence);
+  const stamina = horses.map((h, i) => h.stamina + tuning.carrot * shareOf(effects.carrots[i]) * confidence);
   const stumbleChance = horses.map((h, i) => {
     const base = h.nerves === 'nervous' && conditions.crowd === 'loud' ? STUMBLE_BASE.nervousLoud : STUMBLE_BASE.normal;
-    return base * surface.stumble[fitOf(h)] + MAX_BELL_STUMBLE * shareOf(effects.bells[i]) * confidence;
+    return base * surface.stumble[fitOf(h)] + tuning.bell * shareOf(effects.bells[i]) * confidence;
   });
 
   // frames[0] is the start line; frames[t] is the field after tick t. Event `t` indexes frames.
@@ -229,12 +259,13 @@ export function winChances(
   conditions: Conditions,
   effects: Effects | null,
   seedBase: number,
-  runs = 300
+  runs = 300,
+  tuning: Tuning = DEFAULT_TUNING
 ): number[] {
   const none: Effects = { carrots: horses.map(() => 0), bells: horses.map(() => 0) };
   const wins = new Array<number>(horses.length).fill(0);
   for (let k = 0; k < runs; k++) {
-    const winnerId = simulateRace(horses, conditions, effects ?? none, (seedBase + k * 101) >>> 0).order[0];
+    const winnerId = simulateRace(horses, conditions, effects ?? none, (seedBase + k * 101) >>> 0, tuning).order[0];
     wins[horses.findIndex((h) => h.id === winnerId)]++;
   }
   return wins.map((w) => w / runs);

@@ -9,6 +9,7 @@ import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 import { ensureCard } from './card.ts';
 import { deleteResultsComment } from './comments.ts';
 import { refreshFlairs } from './flair.ts';
+import { describeTuning, getTuning } from './tuning.ts';
 
 const CLAIM_TIMEOUT_MS = 2 * 60 * 1000;
 const FORM_HISTORY = 30; // real results kept per horse (only the last FORM_LENGTH are shown)
@@ -48,8 +49,9 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
       if (tip.action) (tip.action.kind === 'carrot' ? carrots : bells)[index.get(tip.action.horseId)!]++;
     }
 
-    const sim = simulateRace(card.horses, card.conditions, { carrots, bells, players: tips.length }, card.seed);
-    const result: RaceResult = { ...sim, day };
+    const tuning = await getTuning();
+    const sim = simulateRace(card.horses, card.conditions, { carrots, bells, players: tips.length }, card.seed, tuning);
+    const result: RaceResult = { ...sim, day, tuning: describeTuning(tuning) };
 
     // Store the result FIRST: once it exists the card reads "finished" and new tips are refused.
     await redis.set(keys.result(day), JSON.stringify(result));

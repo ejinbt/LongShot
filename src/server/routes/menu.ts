@@ -7,6 +7,8 @@ import { dayOfPost, ensureRacePost, getLatestDay } from '../core/post.ts';
 import { resetRace, runRace } from '../core/race.ts';
 import { addTestBots, BOT_POOL } from '../core/bots.ts';
 import { ensureResultsComment } from '../core/comments.ts';
+import { describeTuning, getTuning, isPreset, setTuning } from '../core/tuning.ts';
+import { TUNING_PRESETS } from '../../shared/engine.ts';
 
 export const menu = new Hono();
 
@@ -46,7 +48,7 @@ menu.post('/run-race', async (c) => {
       console.error(`[run-race] day ${day}: results comment failed`, error);
       return null;
     });
-    console.log(`[run-race] day ${day} post ${targetId}: ${run.ran ? 'ran' : 'already ran'}, order ${run.result.order.join(',')}, results comment ${comment ?? 'none'}`);
+    console.log(`[run-race] day ${day} post ${targetId}: ${run.ran ? 'ran' : 'already ran'} (${run.result.tuning ?? 'default'}), order ${run.result.order.join(',')}, results comment ${comment ?? 'none'}`);
     return c.json<UiResponse>({
       showToast: { text: run.ran ? `Race Day ${day} run: ${winner} Reload the post to watch.` : `Race Day ${day} already ran.`, appearance: 'success' },
     });
@@ -89,6 +91,54 @@ menu.post('/add-bots', async (c) => {
   } catch (error) {
     console.error('Error adding test bots:', error);
     return c.json<UiResponse>({ showToast: { text: 'Failed to add test bots.', appearance: 'neutral' } }, 400);
+  }
+});
+
+// In the subreddit menu: "Game tuning (test)". Pick a preset (or custom numbers) for the NEXT races run.
+menu.post('/tuning', async (c) => {
+  const t = await getTuning();
+  return c.json<UiResponse>({
+    showForm: {
+      name: 'tuningForm',
+      form: {
+        title: 'Game tuning (test)',
+        description: `Now: ${describeTuning(t)}. Applies to races run from now on.`,
+        acceptLabel: 'Apply',
+        fields: [
+          {
+            type: 'select',
+            name: 'preset',
+            label: 'Preset',
+            options: [
+              ...Object.entries(TUNING_PRESETS).map(([name, p]) => ({
+                label: `${name}: luck ${p.luck}, damping ${p.damping}, carrot ${p.carrot}, bell ${p.bell}`,
+                value: name,
+              })),
+              { label: 'custom: use the numbers below', value: 'custom' },
+            ],
+            defaultValue: [t.preset],
+          },
+          { type: 'number', name: 'luck', label: 'Luck (day-form swing, shipped 0.9)', defaultValue: t.luck },
+          { type: 'number', name: 'damping', label: 'Damping (players for half-strength actions, shipped 20)', defaultValue: t.damping },
+          { type: 'number', name: 'carrot', label: 'Carrot strength (max extra stamina, shipped 1.5)', defaultValue: t.carrot },
+          { type: 'number', name: 'bell', label: 'Bell strength (max extra stumble per tick, shipped 0.004)', defaultValue: t.bell },
+        ],
+      },
+    },
+  });
+});
+
+menu.post('/tuning-submit', async (c) => {
+  try {
+    const values = await c.req.json<{ preset?: string[] | string; luck?: number; damping?: number; carrot?: number; bell?: number }>();
+    const picked = Array.isArray(values.preset) ? values.preset[0] : values.preset;
+    const preset = isPreset(picked) ? picked : 'custom';
+    const active = await setTuning(preset, { luck: values.luck, damping: values.damping, carrot: values.carrot, bell: values.bell });
+    console.log(`[tuning] ${describeTuning(active)}`);
+    return c.json<UiResponse>({ showToast: { text: `Tuning set: ${describeTuning(active)}`, appearance: 'success' } });
+  } catch (error) {
+    console.error('Error saving tuning:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Failed to save tuning.', appearance: 'neutral' } }, 400);
   }
 });
 

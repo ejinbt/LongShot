@@ -25,6 +25,9 @@
       "asUser": ["SUBMIT_COMMENT"]
     }
   },
+  "forms": {
+    "tuningForm": "/internal/menu/tuning-submit"
+  },
   "menu": {
     "items": [
       {
@@ -54,6 +57,13 @@
         "location": "post",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/reset-race"
+      },
+      {
+        "label": "Game tuning (test)",
+        "description": "Try carrot, bell and luck settings for the next races",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/tuning"
       },
       {
         "label": "Start next race day (test)",

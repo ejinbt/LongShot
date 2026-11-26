@@ -7,6 +7,7 @@ import type { Tip } from '../../shared/types.ts';
 import { winChances } from '../../shared/engine.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 import { cardStatus, ensureCard } from './card.ts';
+import { getTuning } from './tuning.ts';
 
 /** The same bots come back every day, so they build up a season on the leaderboard. */
 export const BOT_POOL = 50;
@@ -18,7 +19,7 @@ export async function addTestBots(day: number, now: number): Promise<{ added: nu
   if (cardStatus(card, hasResult, now) !== 'open') return 'closed';
 
   // Bots mostly follow the form guide, like a real crowd: chance of picking a horse ~ its win chance, plus noise.
-  const chances = winChances(card.horses, card.conditions, null, Math.floor(Math.random() * 2 ** 31), 200);
+  const chances = winChances(card.horses, card.conditions, null, Math.floor(Math.random() * 2 ** 31), 200, await getTuning());
   const weights = chances.map((p) => p + 0.05);
   const ids = card.horses.map((h) => h.id);
 
