@@ -113,10 +113,11 @@ menu.post('/stats', async (c) => {
     const errors = await getErrors(dateForDay(launch, day));
     const pct = (n: number, of: number) => (of > 0 ? `${Math.round((100 * n) / of)}%` : '–');
     const seen = s.replayWatched + s.replaySkipped + s.resultsSeen;
+    const players = Math.max(s.visitors, s.tips); // tips can't outnumber players
     lines.push(
-      `Day ${day}: ${s.visitors} players, ${s.opens} opens · ${s.tips} tips (${pct(s.tips, s.visitors)} of players)` +
+      `Day ${day}: ${s.visitors} players, ${s.opens} opens · ${s.tips} tips (${pct(s.tips, players)} of players)` +
         ` · 🥕 ${s.carrots} 🔔 ${s.bells} none ${s.noAction}` +
-        ` · replay ${s.replayWatched} watched, ${s.replaySkipped} skipped (${pct(s.replayWatched, seen)} watched)` +
+        ` · results seen by ${seen} (${s.replayWatched} watched replay, ${s.replaySkipped} skipped, ${s.resultsSeen} not told)` +
         ` · ${s.shares} shares · flair +${s.flairOn}/-${s.flairOff} · ${errors} errors`
     );
   }

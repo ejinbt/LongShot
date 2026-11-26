@@ -12,6 +12,8 @@ export type StoredCard = Omit<RaceCard, 'status' | 'myTip'> & { seed: number };
 
 /** Launch date of this subreddit's derby. The first caller sets it; everyone then reads the same value. */
 export async function getLaunchDate(now: number): Promise<string> {
+  const existing = await redis.get(keys.launchDate); // one read on every call after the first
+  if (existing) return existing;
   await redis.set(keys.launchDate, utcDate(now), { nx: true });
   return (await redis.get(keys.launchDate)) ?? utcDate(now);
 }

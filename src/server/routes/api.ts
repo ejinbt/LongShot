@@ -19,16 +19,22 @@ export const api = new Hono();
 api.get('/today', async (c) => {
   const now = Date.now();
   const day = await resolveDay(now);
-  const card = await ensureCard(day, now);
-  const hasResult = (await redis.exists(keys.result(day))) > 0;
-
   const userId = context.userId;
-  await count(day, 'opens');
-  if (userId) await countVisitor(day, userId);
-  const myTip = userId ? parseStoredTip(await redis.hGet(keys.tips(day), userId)) : undefined;
+  // Everything after the day is independent: run it in parallel (this is the first call every post open makes).
+  const [card, resultCount, tipJson, watchedAt, nextSeed] = await Promise.all([
+    ensureCard(day, now),
+    redis.exists(keys.result(day)),
+    userId ? redis.hGet(keys.tips(day), userId) : undefined,
+    userId ? redis.hGet(keys.watched(day), userId) : undefined,
+    seedForDay(day + 1, now),
+    count(day, 'opens'),
+    userId ? countVisitor(day, userId) : undefined,
+  ]);
+  const hasResult = resultCount > 0;
+  const myTip = parseStoredTip(tipJson);
   // Spoiler guard: for a finished race, tell the UI whether this player has seen the replay yet.
-  const watched = hasResult ? Boolean(userId && (await redis.hGet(keys.watched(day), userId))) : undefined;
-  const forecast = forecastFor(day + 1, (await seedForDay(day + 1, now)).seed);
+  const watched = hasResult ? Boolean(watchedAt) : undefined;
+  const forecast = forecastFor(day + 1, nextSeed.seed);
   return c.json({
     ...publicCard(card, cardStatus(card, hasResult, now)),
     ...(myTip ? { myTip } : {}),
