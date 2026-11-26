@@ -2878,9 +2878,11 @@ class DerbyApp {
     if (subEl) {
       if (cust.customName) {
         const orig = this.baseHorseNames[horse.id] ?? HORSE_PALETTES[horse.id]?.name ?? '';
-        subEl.textContent = `Formerly ${orig}. Visible to everyone on Day ${dayStr}.`;
+        subEl.textContent = `was ${orig} · Day ${dayStr}`;
+        subEl.classList.remove('hidden');
       } else {
-        subEl.textContent = `Visible to everyone on this subreddit for Day ${dayStr}.`;
+        subEl.textContent = '';
+        subEl.classList.add('hidden');
       }
     }
 
@@ -2894,9 +2896,9 @@ class DerbyApp {
       slotPillsEl.innerHTML = slots
         .map((s) => {
           if (s.entry) {
-            return `<span class="stable-slot-pill is-locked" title="Locked by ${s.entry.by}">${s.label}: ${s.entry.by}</span>`;
+            return `<span class="stable-slot-pill is-locked" title="${s.label} locked by ${s.entry.by}">${s.label} ✓</span>`;
           }
-          return `<span class="stable-slot-pill">${s.label}: Open</span>`;
+          return `<span class="stable-slot-pill">${s.label}</span>`;
         })
         .join('');
     }

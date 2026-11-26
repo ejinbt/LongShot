@@ -419,53 +419,55 @@
               <div id="winner-rosette" class="winner-rosette" aria-hidden="true"></div>
             </div>
 
-            <!-- Crowd Impact Callout (Carrots & Bells effect summary) -->
-            <div class="crowd-impact-strip hidden" id="results-crowd-impact" aria-live="polite">
-              <span class="icon-slot crowd-impact-icon" id="results-crowd-impact-icon" aria-hidden="true"></span>
-              <span class="crowd-impact-text" id="results-crowd-impact-text"></span>
-            </div>
+            <div class="results-body">
+              <!-- Crowd Impact Callout (Carrots & Bells effect summary) -->
+              <div class="crowd-impact-strip hidden" id="results-crowd-impact" aria-live="polite">
+                <span class="icon-slot crowd-impact-icon" id="results-crowd-impact-icon" aria-hidden="true"></span>
+                <span class="crowd-impact-text" id="results-crowd-impact-text"></span>
+              </div>
 
-            <!-- Editorial 2-Column Spread: Archival Photo-Finish Print + Official Finish Order -->
-            <div class="results-spread">
-              <!-- Official Stewards' Zoomed Photo-Finish Photography Template -->
-              <div
-                class="photo-print-card"
-                id="photo-print-trigger"
-                role="button"
-                tabindex="0"
-                aria-label="Inspect full-size official photo finish photograph"
-                title="Tap to enlarge official photo-finish print"
-              >
-                <div class="photo-print-head">
-                  <span class="photo-rubber-stamp">PHOTO FINISH</span>
-                  <span class="photo-plate-code" id="photo-plate-code">DAY 01 · OFFICIAL</span>
-                </div>
-                <div class="photo-canvas-frame">
-                  <canvas id="photo-finish-canvas" width="300" height="168" aria-label="Zoomed photo finish at the wire"></canvas>
-                  <span class="photo-inspect-pill">
-                    <span class="icon-slot" id="icon-photo-cam"></span>
-                    <span>INSPECT</span>
-                  </span>
-                </div>
-                <div class="photo-print-caption">
-                  <div class="photo-caption-left">
-                    <strong id="photo-caption-winner">#3 Biscuit</strong>
-                    <span id="photo-caption-margin">Won by a neck at the wire</span>
+              <!-- Editorial 2-Column Spread: Archival Photo-Finish Print + Official Finish Order -->
+              <div class="results-spread">
+                <!-- Official Stewards' Zoomed Photo-Finish Photography Template -->
+                <div
+                  class="photo-print-card"
+                  id="photo-print-trigger"
+                  role="button"
+                  tabindex="0"
+                  aria-label="Inspect full-size official photo finish photograph"
+                  title="Tap to enlarge official photo-finish print"
+                >
+                  <div class="photo-print-head">
+                    <span class="photo-rubber-stamp">PHOTO FINISH</span>
+                    <span class="photo-plate-code" id="photo-plate-code">DAY 01 · OFFICIAL</span>
                   </div>
-                  <span class="photo-wire-tag">WIRE CAM</span>
+                  <div class="photo-canvas-frame">
+                    <canvas id="photo-finish-canvas" width="300" height="168" aria-label="Zoomed photo finish at the wire"></canvas>
+                    <span class="photo-inspect-pill">
+                      <span class="icon-slot" id="icon-photo-cam"></span>
+                      <span>INSPECT</span>
+                    </span>
+                  </div>
+                  <div class="photo-print-caption">
+                    <div class="photo-caption-left">
+                      <strong id="photo-caption-winner">#3 Biscuit</strong>
+                      <span id="photo-caption-margin">Won by a neck at the wire</span>
+                    </div>
+                    <span class="photo-wire-tag">WIRE CAM</span>
+                  </div>
+                </div>
+
+                <!-- 6 Official Finish Rows -->
+                <div class="podium-list" id="podium-list">
+                  <!-- 6 official finish rows with staggered cascade -->
                 </div>
               </div>
 
-              <!-- 6 Official Finish Rows -->
-              <div class="podium-list" id="podium-list">
-                <!-- 6 official finish rows with staggered cascade -->
+              <!-- Tomorrow's Forecast Strip (Calibrated track & distance outlook for next race day) -->
+              <div class="forecast-strip hidden" id="results-forecast-card" aria-label="Tomorrow's race forecast">
+                <span class="forecast-eyebrow" id="forecast-eyebrow">TOMORROW'S FORECAST</span>
+                <span class="forecast-summary" id="forecast-summary"></span>
               </div>
-            </div>
-
-            <!-- Tomorrow's Forecast Strip (Calibrated track & distance outlook for next race day) -->
-            <div class="forecast-strip hidden" id="results-forecast-card" aria-label="Tomorrow's race forecast">
-              <span class="forecast-eyebrow" id="forecast-eyebrow">TOMORROW'S FORECAST</span>
-              <span class="forecast-summary" id="forecast-summary"></span>
             </div>
 
             <div class="results-actions">
@@ -665,10 +667,7 @@
       <div class="overlay-scrim hidden" id="stable-shop-scrim" role="dialog" aria-modal="true" aria-labelledby="stable-modal-title">
         <div class="stable-modal-card">
           <div class="stable-head">
-            <div>
-              <span class="brass-eyebrow">SUBREDDIT STABLE · LOCKED PER RACE DAY</span>
-              <h3 class="stable-title" id="stable-modal-title">Stable Shop</h3>
-            </div>
+            <h3 class="stable-title" id="stable-modal-title">Stable Shop</h3>
             <div class="stable-head-right">
               <span class="stable-hay-pill" title="Your Hay balance (earned by playing; never reduces season points)">
                 <span class="icon-slot" id="icon-stable-hay" aria-hidden="true"></span>
@@ -679,9 +678,9 @@
             </div>
           </div>
 
-          <!-- 1-Line Hay Economy Guide -->
+          <!-- Compact 1-Line Hay Economy Guide -->
           <div class="stable-earn-bar">
-            Earn Hay daily: <strong>+20</strong> per tip · <strong>+30 to +110</strong> for Top 3 (never lowers season points)
+            Earn Hay: <strong>+20/tip</strong> · <strong>+30–110</strong> for Top 3 (keeps points)
           </div>
 
           <!-- 6-Horse Selector Strip -->
@@ -689,7 +688,7 @@
             <!-- Populated dynamically -->
           </div>
 
-          <!-- Live Dual Preview (Portrait + Bigger Animated Gallop Sprite on Today's Turf) -->
+          <!-- Compact Live Preview (Portrait on desktop + Animated Gallop Sprite on Today's Turf) -->
           <div class="stable-preview-bar">
             <div class="stable-preview-canvases">
               <canvas id="stable-preview-portrait" class="stable-portrait-canvas" aria-label="Horse portrait preview"></canvas>
@@ -701,16 +700,14 @@
                 <span class="stable-styled-badge hidden" id="stable-horse-badge">STYLED</span>
               </div>
               <div class="stable-slot-pills" id="stable-slot-pills" aria-label="Accessory slot statuses"></div>
-              <p class="stable-preview-sub" id="stable-horse-sub">
-                Accessories & names show for everyone on this subreddit for today's race.
-              </p>
+              <p class="stable-preview-sub hidden" id="stable-horse-sub"></p>
             </div>
           </div>
 
-          <!-- 4 Category Tabs -->
+          <!-- 4 Clean Category Tabs -->
           <div class="stable-tabs" role="tablist" aria-label="Stable Shop categories">
             <button type="button" class="stable-tab active" data-stable-tab="head" role="tab" aria-selected="true">Head</button>
-            <button type="button" class="stable-tab" data-stable-tab="neck" role="tab" aria-selected="false">Face/Neck</button>
+            <button type="button" class="stable-tab" data-stable-tab="neck" role="tab" aria-selected="false">Neck</button>
             <button type="button" class="stable-tab" data-stable-tab="hooves" role="tab" aria-selected="false">Hooves</button>
             <button type="button" class="stable-tab" data-stable-tab="name" role="tab" aria-selected="false">Name</button>
           </div>

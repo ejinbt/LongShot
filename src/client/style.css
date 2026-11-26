@@ -1055,7 +1055,7 @@ body {
    ========================================================= */
 .stable-modal-card {
   width: min(500px, 100%);
-  max-height: min(560px, calc(100dvh - 20px));
+  max-height: min(660px, calc(100dvh - 20px));
   background: var(--card-bg);
   color: var(--ink);
   border: 2px solid var(--ink);
@@ -1072,7 +1072,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px 8px;
+  padding: 8px 12px;
   border-bottom: 1.5px solid var(--card-lip);
   flex-shrink: 0;
 }
@@ -1497,22 +1497,27 @@ body {
   transform: none;
 }
 
-@media (max-width: 420px) {
-  .stable-acc-grid {
-    grid-template-columns: repeat(2, 1fr);
+@media (max-width: 480px) {
+  .stable-portrait-canvas {
+    display: none;
+  }
+  .stable-preview-bar {
+    padding: 7px 10px;
+    gap: 9px;
   }
   .stable-sprite-canvas {
-    width: 102px;
-    height: 60px;
+    width: 108px;
+    height: 64px;
   }
-  .stable-portrait-canvas {
-    width: 48px;
-    height: 48px;
+  .stable-acc-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
   }
   .stable-footer {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
+    padding: 7px 10px 9px;
   }
   .btn-stable-claim {
     width: 100%;
@@ -3293,10 +3298,26 @@ body {
   animation: ribbonFlutterRight 2.1s ease-in-out 0.42s 2;
 }
 
-/* Editorial 2-Column Spread: Archival Photo-Finish Print + Official Finish Order */
-.results-spread {
+/* Scrollable Results Middle Body (Zero overlap between impact, photo, podium & forecast) */
+.results-body {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 1px 1px 2px;
+}
+
+.results-body .crowd-impact-strip,
+.results-body .forecast-strip {
+  margin-bottom: 0;
+}
+
+/* Editorial 2-Column Spread: Archival Photo-Finish Print + Official Finish Order */
+.results-spread {
+  flex: 1 0 auto;
   display: grid;
   grid-template-columns: 1.15fr 1fr;
   gap: 11px;
@@ -4503,13 +4524,21 @@ body {
   }
 
   .header-actions {
-    gap: 4px;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .club-hay-btn {
+    height: 26px;
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 10px;
   }
 
   .club-user {
-    padding: 0 6px;
-    gap: 4px;
-    height: 28px;
+    padding: 0 5px;
+    gap: 3px;
+    height: 26px;
     font-size: 10px;
   }
 
@@ -4518,8 +4547,8 @@ body {
   }
 
   .theme-btn {
-    height: 28px;
-    padding: 0 6px;
+    height: 26px;
+    padding: 0 5px;
   }
 
   .theme-label {
@@ -4527,7 +4556,8 @@ body {
   }
 
   .sound-btn {
-    width: 28px;
+    width: 26px;
+    height: 26px;
   }
 
   /* Mobile ticket strip: clean 2-row perforated card layout (zero cramped wrapping) */
@@ -4722,15 +4752,16 @@ body {
   .results-spread {
     grid-template-columns: 1fr;
     gap: 7px;
-    align-content: center;
+    align-content: start;
+    flex: 0 0 auto;
   }
 
   .photo-print-card {
     transform: rotate(0deg);
     padding: 5px 6px;
     gap: 4px;
-    width: min(100%, 340px);
-    margin: 0 auto;
+    width: 100%;
+    margin: 0;
   }
 
   .photo-canvas-frame {
@@ -4783,20 +4814,31 @@ body {
   }
 }
 
-@media (max-width: 440px) {
+@media (max-width: 460px) {
   .user-handle {
     display: none;
   }
 
+  #masthead-weather-text,
   .weather-dist {
     display: none;
   }
 
+  .weather-stamp {
+    padding: 2px 4px;
+  }
+
   .club-logo {
-    font-size: 15.5px;
+    font-size: 15px;
   }
 
   .mini-q {
+    display: none;
+  }
+}
+
+@media (max-width: 345px) {
+  .day-stamp {
     display: none;
   }
 }
