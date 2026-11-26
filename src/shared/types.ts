@@ -1,6 +1,8 @@
 // src/shared/types.ts — Shared contract between UI and Backend
 // Defined in daily-derby-plan.html Section 08
 
+import type { Forecast } from './forecast.ts';
+
 export type Track = "dry" | "muddy" | "snow" | "night";
 export type Distance = "sprint" | "mile" | "marathon";
 export type Crowd = "quiet" | "loud";
@@ -34,6 +36,8 @@ export interface RaceCard {
   myTip?: Tip;
   /** Finished races only: has this player already watched (or skipped) the replay? Show results only if true. */
   watched?: boolean;
+  /** Forecast for the NEXT race day (most likely first). The crowd (loud/quiet) stays a surprise. */
+  forecast?: Forecast;
 }
 
 export interface Tip {

@@ -26,13 +26,18 @@ export async function resolveDay(now: number): Promise<number> {
   return Math.max(1, dayNumber(await getLaunchDate(now), utcDate(now)));
 }
 
+/** A race day's date and private seed. Pure: works for days whose card doesn't exist yet (forecasts). */
+export async function seedForDay(day: number, now: number): Promise<{ date: string; seed: number }> {
+  const date = dateForDay(await getLaunchDate(now), day);
+  return { date, seed: hashString(`${date}|${context.subredditId}`) };
+}
+
 /** Returns the day's card, creating it exactly once (concurrent callers converge on one card). */
 export async function ensureCard(day: number, now: number): Promise<StoredCard> {
   const existing = await redis.get(keys.card(day));
   if (existing) return JSON.parse(existing) as StoredCard;
 
-  const date = dateForDay(await getLaunchDate(now), day);
-  const seed = hashString(`${date}|${context.subredditId}`);
+  const { date, seed } = await seedForDay(day, now);
   const card: StoredCard = {
     day,
     dateUtc: date,

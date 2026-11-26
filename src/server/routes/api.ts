@@ -3,7 +3,8 @@ import { context, redis } from '@devvit/web/server';
 import type { CrowdView, Leaderboard, RaceResult, Tip } from '../../shared/types.ts';
 import { crowdShares } from '../../shared/engine.ts';
 import { parseTip } from '../../shared/tip.ts';
-import { cardStatus, ensureCard, publicCard, resolveDay, type StoredCard } from '../core/card.ts';
+import { cardStatus, ensureCard, publicCard, resolveDay, seedForDay, type StoredCard } from '../core/card.ts';
+import { forecastFor } from '../../shared/forecast.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from '../core/keys.ts';
 import { getLeaderboard } from '../core/leaderboard.ts';
 import { shareResult } from '../core/comments.ts';
@@ -27,10 +28,12 @@ api.get('/today', async (c) => {
   const myTip = userId ? parseStoredTip(await redis.hGet(keys.tips(day), userId)) : undefined;
   // Spoiler guard: for a finished race, tell the UI whether this player has seen the replay yet.
   const watched = hasResult ? Boolean(userId && (await redis.hGet(keys.watched(day), userId))) : undefined;
+  const forecast = forecastFor(day + 1, (await seedForDay(day + 1, now)).seed);
   return c.json({
     ...publicCard(card, cardStatus(card, hasResult, now)),
     ...(myTip ? { myTip } : {}),
     ...(watched !== undefined ? { watched } : {}),
+    forecast,
   });
 });
 
