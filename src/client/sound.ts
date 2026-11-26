@@ -4,6 +4,8 @@
 //   - Persistent mute/unmute control
 //   - Auto-silences on document visibilitychange (tab switch / scroll away)
 
+import type { AccessoryId } from './sprites/accessories.js';
+
 const STORAGE_MUTE_KEY = 'daily_derby_muted_v1';
 
 class DerbySoundEngine {
@@ -930,6 +932,153 @@ class DerbySoundEngine {
     const t = this.ctx.currentTime;
     this.playWarmTone(t, 0.22, 440, 440, 'triangle', 0.15, 1600);      // A4
     this.playWarmTone(t + 0.16, 0.38, 392, 392, 'triangle', 0.16, 1500); // G4
+  }
+
+  /* ------------------------------------------------------------------------
+     4. STABLE SHOP: HAY CURRENCY & 15 TAILORED ACCESSORY FOLEY SOUNDS
+     ------------------------------------------------------------------------ */
+
+  /** Dry golden hay straw rustle + cheerful harvest double-chime */
+  public playHayEarn() {
+    if (!this.unlock() || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.playFilteredNoise(t, 0.09, 'bandpass', 2600, 1.3, 0.22);
+    this.playWarmTone(t + 0.03, 0.14, 587.33, 659.25, 'triangle', 0.16, 2400);
+    this.playWarmTone(t + 0.12, 0.22, 880, 880, 'sine', 0.18, 3000);
+  }
+
+  /** Satisfying burlap hay bale thump + warm wooden trade chime */
+  public playHaySpend() {
+    if (!this.unlock() || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.playWarmTone(t, 0.08, 180, 88, 'triangle', 0.26, 680);
+    this.playFilteredNoise(t + 0.02, 0.075, 'bandpass', 2100, 1.4, 0.22);
+    this.playWarmTone(t + 0.09, 0.18, 523.25, 783.99, 'triangle', 0.16, 2400);
+  }
+
+  /** Celebratory royal turf fanfare when claiming a horse's Reddit username */
+  public playNameClaimFanfare() {
+    if (!this.unlock() || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const notes: Array<[number, number, number]> = [
+      [0.0, 440, 0.14],
+      [0.08, 554.37, 0.14],
+      [0.16, 659.25, 0.16],
+      [0.25, 880, 0.42],
+    ];
+    for (const [offset, freq, dur] of notes) {
+      this.playWarmTone(t + offset, dur, freq, freq, 'triangle', 0.19, 2800);
+      this.playWarmTone(t + offset, dur, freq * 0.5, freq * 0.5, 'sine', 0.1, 1400);
+    }
+    this.playFilteredNoise(t + 0.24, 0.06, 'highpass', 3200, 1.0, 0.14);
+  }
+
+  /** Tailored handcrafted foley/chime for equipping or previewing any of the 15 accessories */
+  public playAccessoryEquip(id: AccessoryId) {
+    if (!this.unlock() || !this.ctx) return;
+    const t = this.ctx.currentTime;
+
+    switch (id) {
+      case 'gold_crown': {
+        // Regal brass-gold triad shimmer
+        const chord = [587.33, 739.99, 880, 1174.66];
+        chord.forEach((f, idx) => {
+          this.playWarmTone(t + idx * 0.045, 0.34, f, f, 'triangle', 0.15, 3600);
+          this.playWarmTone(t + idx * 0.045, 0.28, f * 2, f * 2, 'sine', 0.06, 5200);
+        });
+        break;
+      }
+      case 'cowboy_hat': {
+        // Crisp western leather brim snap + warm cowboy fifth twang
+        this.playFilteredNoise(t, 0.045, 'bandpass', 1800, 1.8, 0.34);
+        this.playWarmTone(t + 0.04, 0.18, 293.66, 286, 'sawtooth', 0.12, 1200);
+        this.playWarmTone(t + 0.12, 0.24, 440, 434, 'triangle', 0.16, 1700);
+        break;
+      }
+      case 'top_hat': {
+        // Dapper Ascot silk brush + crisp woodblock double-tap
+        this.playFilteredNoise(t, 0.06, 'bandpass', 2400, 1.2, 0.18);
+        this.playWarmTone(t + 0.03, 0.07, 660, 520, 'triangle', 0.18, 2200);
+        this.playWarmTone(t + 0.11, 0.16, 783.99, 783.99, 'sine', 0.15, 2800);
+        break;
+      }
+      case 'wizard_hat': {
+        // Ascending sparkling magic harp arpeggio
+        const arp = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+        arp.forEach((f, idx) => {
+          this.playWarmTone(t + idx * 0.035, 0.24, f, f * 1.01, 'sine', 0.13, 5200);
+        });
+        break;
+      }
+      case 'flower_crown':
+      case 'garland': {
+        // Soft petal rustle + gentle botanical harp bloom
+        this.playFilteredNoise(t, 0.08, 'highpass', 2600, 0.9, 0.14);
+        this.playWarmTone(t + 0.02, 0.2, 523.25, 523.25, 'sine', 0.14, 2800);
+        this.playWarmTone(t + 0.09, 0.24, 659.25, 659.25, 'sine', 0.15, 3000);
+        this.playWarmTone(t + 0.16, 0.28, 987.77, 987.77, 'sine', 0.12, 3400);
+        break;
+      }
+      case 'halo': {
+        // Ethereal radiant harmonic choir-bell shimmer
+        this.playWarmTone(t, 0.48, 880, 880, 'sine', 0.14, 4800);
+        this.playWarmTone(t + 0.04, 0.44, 1318.5, 1318.5, 'sine', 0.11, 5200);
+        this.playWarmTone(t + 0.09, 0.42, 1760, 1760, 'sine', 0.08, 6000);
+        break;
+      }
+      case 'pixel_shades': {
+        // Slick retro snap + cool ascending synth slide
+        this.playFilteredNoise(t, 0.028, 'highpass', 3200, 1.1, 0.24);
+        this.playWarmTone(t + 0.02, 0.12, 240, 560, 'triangle', 0.2, 2400);
+        this.playWarmTone(t + 0.11, 0.15, 660, 880, 'sine', 0.14, 3200);
+        break;
+      }
+      case 'monocle': {
+        // Delicate polished crystal lens ping
+        this.playWarmTone(t, 0.32, 1480, 1480, 'sine', 0.16, 6000);
+        this.playWarmTone(t + 0.015, 0.22, 2220, 2220, 'sine', 0.08, 6000);
+        this.playFilteredNoise(t, 0.018, 'highpass', 4200, 1.0, 0.12);
+        break;
+      }
+      case 'red_scarf':
+      case 'leg_wraps': {
+        // Cozy woven fabric flutter whoosh + snug tuck pop
+        this.playFilteredNoise(t, 0.13, 'bandpass', 1450, 1.1, 0.24);
+        this.playWarmTone(t + 0.08, 0.1, 340, 480, 'triangle', 0.14, 1800);
+        break;
+      }
+      case 'royal_cape': {
+        // Dramatic velvet cape billow + low regal brass swell
+        this.playFilteredNoise(t, 0.2, 'bandpass', 950, 0.9, 0.28);
+        this.playWarmTone(t + 0.05, 0.28, 220, 329.63, 'sawtooth', 0.1, 1300);
+        this.playWarmTone(t + 0.08, 0.34, 440, 659.25, 'triangle', 0.16, 2200);
+        break;
+      }
+      case 'gold_shoes': {
+        // Bright metallic horseshoe anvil clink-clink!
+        this.playWarmTone(t, 0.24, 1174.66, 1174.66, 'sine', 0.18, 6000);
+        this.playWarmTone(t, 0.16, 2780, 2780, 'sine', 0.09, 6000);
+        this.playWarmTone(t + 0.1, 0.28, 1396.91, 1396.91, 'sine', 0.18, 6000);
+        this.playWarmTone(t + 0.1, 0.18, 3150, 3150, 'sine', 0.09, 6000);
+        break;
+      }
+      case 'racing_boots': {
+        // Snappy leather turf-boot double stomp
+        this.playWarmTone(t, 0.06, 190, 74, 'triangle', 0.3, 700);
+        this.playFilteredNoise(t, 0.035, 'bandpass', 1200, 1.4, 0.24);
+        this.playWarmTone(t + 0.11, 0.07, 220, 82, 'triangle', 0.32, 760);
+        this.playFilteredNoise(t + 0.11, 0.04, 'bandpass', 1500, 1.4, 0.26);
+        break;
+      }
+      case 'flame_hooves': {
+        // Fiery ignition flare + crackling heat whoosh
+        this.playFilteredNoise(t, 0.26, 'bandpass', 1300, 0.85, 0.32);
+        this.playFilteredNoise(t + 0.06, 0.18, 'highpass', 2600, 1.2, 0.18);
+        this.playWarmTone(t, 0.22, 160, 420, 'sawtooth', 0.14, 1500);
+        this.playWarmTone(t + 0.09, 0.16, 420, 680, 'triangle', 0.13, 2400);
+        break;
+      }
+    }
   }
 }
 

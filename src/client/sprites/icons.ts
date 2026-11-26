@@ -166,4 +166,18 @@ export const ICONS = {
     <rect x="4" y="11" width="8" height="2" fill="#8C651B"/>
     <rect x="3" y="13" width="10" height="1" fill="#1E1B16"/>
   </svg>`,
+
+  hay: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="2" y="4" width="12" height="9" fill="#8C6218"/>
+    <rect x="3" y="5" width="10" height="7" fill="#E5B53C"/>
+    <rect x="4" y="5" width="8" height="2" fill="#FFE88A"/>
+    <rect x="2" y="6" width="1" height="1" fill="#FFE88A"/>
+    <rect x="13" y="8" width="1" height="1" fill="#FFE88A"/>
+    <rect x="4" y="9" width="3" height="1" fill="#C48F22"/>
+    <rect x="9" y="10" width="3" height="1" fill="#C48F22"/>
+    <rect x="5" y="4" width="2" height="9" fill="#B83227"/>
+    <rect x="10" y="4" width="2" height="9" fill="#B83227"/>
+    <rect x="5" y="5" width="1" height="2" fill="#E05246"/>
+    <rect x="10" y="5" width="1" height="2" fill="#E05246"/>
+  </svg>`,
 };

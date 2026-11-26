@@ -6,6 +6,7 @@
 
 import type { Horse, RaceCard } from '../../shared/types.js';
 import { drawHorseSprite, drawTinyDigit, HORSE_PALETTES, type HorseFrameKind } from './horses.js';
+import type { HorseOutfit } from './accessories.js';
 
 export type VisualTrack = 'dry' | 'muddy' | 'snow' | 'night';
 
@@ -103,6 +104,7 @@ export class RaceTrackRenderer {
   private horses: Horse[];
   private day: number;
   private tipHorseId: number | null = null;
+  private outfits: Record<number, HorseOutfit> = {};
 
   private spectators: Spectator[] = [];
   private puddles: Puddle[] = [];
@@ -137,6 +139,10 @@ export class RaceTrackRenderer {
 
   public setTipHorse(horseId: number | null) {
     this.tipHorseId = horseId;
+  }
+
+  public setOutfits(outfits: Record<number, HorseOutfit>) {
+    this.outfits = outfits;
   }
 
   public resetCamera() {
@@ -418,6 +424,7 @@ export class RaceTrackRenderer {
       drawHorseSprite(ctx, horse.id, kind, frameIdx, screenX, screenY, 1, {
         showShadow: true,
         showNumber: true,
+        outfit: this.outfits[horse.id],
       });
 
       // Unicorn delicate pastel starlight trail while galloping or idling
@@ -1591,6 +1598,7 @@ export class RaceTrackRenderer {
         drawHorseSprite(ctx, horse.id, kind, frameIdx, screenX, screenY, 1, {
           showShadow: true,
           showNumber: true,
+          outfit: this.outfits[horse.id],
         });
       }
     }
@@ -1713,7 +1721,8 @@ export function renderSplashGateScene(
   horses: Horse[],
   conditions: RaceCard['conditions'],
   tick = 0,
-  visualTrackOverride?: VisualTrack
+  visualTrackOverride?: VisualTrack,
+  outfits?: Record<number, HorseOutfit>
 ) {
   ctx.imageSmoothingEnabled = false;
   const w = ctx.canvas.width;
@@ -1849,6 +1858,7 @@ export function renderSplashGateScene(
       drawHorseSprite(ctx, horse.id, 'idle', frame, 13, ly - 1, 1, {
         showShadow: true,
         showNumber: true,
+        outfit: outfits?.[horse.id],
       });
     }
   }

@@ -1,6 +1,11 @@
 // Handcrafted 16-bit Pixel-Art Thoroughbred Sprites (40x28) & Portraits (32x32)
 // 6-frame Muybridge gallop cycle, 2-frame gate idle, 2-frame stumble,
 // distinct horse coats, equine markings, and authentic patterned vintage jockey silks.
+import {
+  drawSpriteAccessories,
+  drawPortraitAccessories,
+  type HorseOutfit,
+} from './accessories.js';
 
 export type SilkPattern = 'sash' | 'hoops' | 'chevron' | 'diamond' | 'stripes' | 'star';
 
@@ -779,7 +784,7 @@ export function drawHorseSprite(
   x: number,
   y: number,
   scale = 1,
-  options?: { showShadow?: boolean; showNumber?: boolean }
+  options?: { showShadow?: boolean; showNumber?: boolean; outfit?: HorseOutfit }
 ): void {
   const pal = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
   let grid: string[];
@@ -893,12 +898,24 @@ export function drawHorseSprite(
     const numY = Math.round(y + 10 * scale);
     drawTinyDigit(ctx, horseId, numX, numY, pal.outline, Math.max(1, Math.round(scale * 0.6)));
   }
+
+  // Optional Stable Shop pixel-art accessories (head, face/neck, legs/hooves)
+  if (options?.outfit) {
+    drawSpriteAccessories(ctx, options.outfit, x, y, scale, {
+      grid,
+      eyeRow,
+      eyeCol,
+      frameIdx,
+      isUnicorn: pal.isUnicorn,
+    });
+  }
 }
 
 export function renderHorsePortraitToCanvas(
   canvas: HTMLCanvasElement,
   horseId: number,
-  scale = 2
+  scale = 2,
+  outfit?: HorseOutfit
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -1040,6 +1057,11 @@ export function renderHorsePortraitToCanvas(
   ctx.fillStyle = 'rgba(22, 18, 14, 0.80)';
   ctx.fillRect(bx + 3 * scale, by + 2 * scale, 5 * scale, 7 * scale);
   drawTinyDigit(ctx, horseId, bx + 4 * scale, by + 3 * scale, '#FFFFFF', scale);
+
+  // Optional Stable Shop pixel-art accessories on portrait
+  if (outfit) {
+    drawPortraitAccessories(ctx, outfit, scale, pal.isUnicorn);
+  }
 }
 
 // 16x16 Handcrafted Pixel-Art Jockey Portrait (helmet with visor, white-rimmed goggles,
