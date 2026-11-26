@@ -3503,6 +3503,64 @@ body {
     width: 28px;
   }
 
+  /* Mobile ticket strip: clean 2-row perforated card layout (zero cramped wrapping) */
+  .track-ticket-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 8px 10px;
+  }
+
+  .track-ticket-left {
+    width: 100%;
+    gap: 9px;
+  }
+
+  .track-ticket-meta {
+    flex: 1;
+    gap: 2px;
+  }
+
+  .ticket-mini-eyebrow {
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ticket-mini-name-row {
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .ticket-mini-name-row strong {
+    font-size: 14.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ticket-mini-tactic {
+    font-size: 10.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .track-ticket-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--card-lip);
+  }
+
+  .track-ticket-btns .btn-outline-sm {
+    width: 100%;
+    min-height: 30px;
+    font-size: 11px;
+  }
+
   /* Portrait mobile race theater: hug zoomed 260x240 canvas tightly (zero dead black bars) */
   .screen-race-full {
     justify-content: center;
