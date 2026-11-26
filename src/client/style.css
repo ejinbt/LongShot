@@ -1979,7 +1979,7 @@ body {
    ========================================================= */
 .selector-rail {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 8px;
   flex-shrink: 0;
@@ -1987,6 +1987,7 @@ body {
 
 .portrait-tile {
   position: relative;
+  min-width: 0;
   background: var(--tile-bg);
   border: 2px solid var(--tile-border);
   border-radius: 10px;
@@ -3303,11 +3304,13 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 1px 1px 2px;
+  gap: 7px;
+  padding: 1px 0 2px;
+  width: 100%;
 }
 
 .results-body .crowd-impact-strip,
@@ -4775,13 +4778,17 @@ body {
 
   .podium-list {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 4px;
+    width: 100%;
+    min-width: 0;
   }
 
   .podium-row {
-    padding: 4px 6px;
+    padding: 4px 5px;
     font-size: 10.5px;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .podium-rank {
@@ -4834,6 +4841,59 @@ body {
 
   .mini-q {
     display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .bell-target-chips {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .rival-chip {
+    justify-content: center;
+    padding: 3px 4px;
+    min-width: 0;
+  }
+
+  .rival-chip-name {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .selector-rail {
+    gap: 4px;
+  }
+
+  .portrait-tile {
+    padding: 3px 2px;
+  }
+
+  .spot-crowd-top {
+    flex-wrap: wrap;
+    row-gap: 3px;
+  }
+
+  .stable-pill-name {
+    display: none;
+  }
+
+  .stable-horse-pill {
+    padding: 5px 2px;
+  }
+
+  .stable-footer-note {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .photo-canvas-frame {
+    max-height: 132px;
   }
 }
 

@@ -1049,7 +1049,8 @@ class DerbyApp {
           const chip = document.createElement('button');
           chip.type = 'button';
           chip.className = `rival-chip ${this.bellTargetId === rival.id ? 'active' : ''}`;
-          chip.innerHTML = `<span class="silk-dot" style="background:${pal.silk}"></span>#${rival.id} ${this.getShortHorseLabel(rival.name)}`;
+          chip.title = `Ring brass bell on #${rival.id} ${rival.name}`;
+          chip.innerHTML = `<span class="silk-dot" style="background:${pal.silk}"></span><span>#${rival.id}</span><span class="rival-chip-name">${this.getShortHorseLabel(rival.name)}</span>`;
           chip.addEventListener('click', () => {
             sound.playCardFlip();
             this.bellTargetId = rival.id;
@@ -3032,7 +3033,7 @@ class DerbyApp {
         const canAfford = this.stableState.hay >= selectedItem.costHay;
         if (footerNote) {
           footerNote.textContent = canAfford
-            ? `${selectedItem.tagline} · Locks slot for Day ${dayStr}`
+            ? `${selectedItem.tagline} · Day ${dayStr} lock`
             : `Need ${selectedItem.costHay - this.stableState.hay} more Hay`;
         }
         if (claimBtn) {
