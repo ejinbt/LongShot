@@ -478,9 +478,9 @@ class DerbyApp {
     if (!shareBtn) return;
     const labelEl = document.getElementById('share-btn-label');
     if (labelEl) {
-      labelEl.textContent = `Share as ${this.userHandle}`;
+      labelEl.textContent = 'Share';
     } else {
-      shareBtn.textContent = `Share as ${this.userHandle}`;
+      shareBtn.textContent = 'Share';
     }
     shareBtn.setAttribute(
       'aria-label',
