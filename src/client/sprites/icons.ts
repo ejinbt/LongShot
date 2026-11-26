@@ -36,6 +36,28 @@ export const ICONS = {
     <rect x="11" y="8" width="2" height="3" fill="#457B9D"/>
   </svg>`,
 
+  snow: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="7" y="1" width="2" height="14" fill="#5E8FB8"/>
+    <rect x="1" y="7" width="14" height="2" fill="#5E8FB8"/>
+    <rect x="3" y="3" width="2" height="2" fill="#8BB8DB"/>
+    <rect x="11" y="3" width="2" height="2" fill="#8BB8DB"/>
+    <rect x="3" y="11" width="2" height="2" fill="#8BB8DB"/>
+    <rect x="11" y="11" width="2" height="2" fill="#8BB8DB"/>
+    <rect x="6" y="6" width="4" height="4" fill="#D6EAFA"/>
+    <rect x="7" y="7" width="2" height="2" fill="#FFFFFF"/>
+  </svg>`,
+
+  night: `<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="5" y="2" width="4" height="2" fill="#E8B84B"/>
+    <rect x="3" y="4" width="3" height="2" fill="#F2C94C"/>
+    <rect x="2" y="6" width="3" height="4" fill="#F2C94C"/>
+    <rect x="3" y="10" width="3" height="2" fill="#E8B84B"/>
+    <rect x="5" y="12" width="6" height="2" fill="#D99B2B"/>
+    <rect x="9" y="10" width="3" height="2" fill="#E8B84B"/>
+    <rect x="11" y="3" width="2" height="2" fill="#FFF3C4"/>
+    <rect x="13" y="6" width="1" height="1" fill="#FFD27D"/>
+  </svg>`,
+
   speed: `<svg viewBox="0 0 16 16" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true">
     <rect x="2" y="4" width="6" height="2" fill="currentColor"/>
     <rect x="5" y="7" width="9" height="2" fill="currentColor"/>

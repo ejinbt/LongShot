@@ -15,7 +15,7 @@ class DerbySoundEngine {
 
   private gallopTimer: number | null = null;
   private gallopStep = 0;
-  private gallopMuddy = false;
+  private gallopSurface: 'dry' | 'muddy' | 'snow' | 'night' = 'dry';
   private gallopIntensity = 0;
 
   // Rain ambience state
@@ -23,6 +23,18 @@ class DerbySoundEngine {
   private rainGain: GainNode | null = null;
   private rainDropTimer: number | null = null;
   private isRainActive = false;
+
+  // Snow wind ambience state
+  private snowSource: AudioBufferSourceNode | null = null;
+  private snowGain: GainNode | null = null;
+  private snowLfo: OscillatorNode | null = null;
+  private isSnowActive = false;
+
+  // Night ambience state (warm stadium hum + subtle evening crickets)
+  private nightHumOsc: OscillatorNode | null = null;
+  private nightHumGain: GainNode | null = null;
+  private nightChirpTimer: number | null = null;
+  private isNightActive = false;
 
   // Crowd murmur state (pre-race grandstand chatter)
   private murmurSource: AudioBufferSourceNode | null = null;
@@ -325,11 +337,11 @@ class DerbySoundEngine {
   }
 
   /** Soft rhythmic triple-beat hoof cadence during the live race */
-  public startGallop(isMuddy: boolean) {
+  public startGallop(surface: boolean | 'dry' | 'muddy' | 'snow' | 'night') {
     this.stopGallop();
     if (this.muted || !this.unlock()) return;
 
-    this.gallopMuddy = isMuddy;
+    this.gallopSurface = typeof surface === 'boolean' ? (surface ? 'muddy' : 'dry') : surface;
     this.gallopStep = 0;
     this.gallopIntensity = 0;
 
@@ -345,14 +357,18 @@ class DerbySoundEngine {
       // Classic horse gallop rhythm: da-da-DUM - (rest)
       if (beat !== 3) {
         const accent = beat === 2 ? 1.25 : 0.85;
-        const baseFreq = this.gallopMuddy ? 95 : 122;
+        const baseFreq =
+          this.gallopSurface === 'muddy' ? 95 : this.gallopSurface === 'snow' ? 104 : 122;
         this.playWarmTone(t, 0.055, baseFreq + beat * 12, 52, 'triangle', 0.15 * accent, 420);
 
-        if (this.gallopMuddy) {
+        if (this.gallopSurface === 'muddy') {
           // Subtle wet-turf mud splash
           this.playFilteredNoise(t, 0.045, 'bandpass', 950 + beat * 140, 1.5, 0.09 * accent);
+        } else if (this.gallopSurface === 'snow') {
+          // Crisp packed-snow hoof crunch
+          this.playFilteredNoise(t, 0.04, 'bandpass', 1850 + beat * 180, 1.8, 0.085 * accent);
         } else {
-          // Soft dry turf kick
+          // Soft dry turf kick (dry or night dirt)
           this.playFilteredNoise(t, 0.03, 'lowpass', 720, 0.9, 0.08 * accent);
         }
       }
@@ -646,15 +662,186 @@ class DerbySoundEngine {
   }
 
   /**
+   * Soft winter breeze for snowy tracks using slow LFO-modulated pink noise.
+   */
+  public startSnowWind() {
+    if (this.muted || !this.unlock() || !this.ctx || !this.masterGain) return;
+    if (this.isSnowActive) return;
+    this.isSnowActive = true;
+
+    try {
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.getLoopNoiseBuffer();
+      src.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(520, t);
+      filter.Q.value = 1.6;
+
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      lfo.frequency.setValueAtTime(0.18, t);
+      lfoGain.gain.setValueAtTime(210, t);
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.04, t + 0.45);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+
+      src.start(t);
+      lfo.start(t);
+
+      this.snowSource = src;
+      this.snowGain = gain;
+      this.snowLfo = lfo;
+    } catch {
+      this.isSnowActive = false;
+    }
+  }
+
+  public stopSnowWind() {
+    this.isSnowActive = false;
+    if (this.snowLfo) {
+      try {
+        this.snowLfo.stop();
+        this.snowLfo.disconnect();
+      } catch {}
+      this.snowLfo = null;
+    }
+    if (this.snowGain && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.snowGain.gain.setValueAtTime(Math.max(0.0001, this.snowGain.gain.value), t);
+      this.snowGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      const src = this.snowSource;
+      window.setTimeout(() => {
+        try {
+          src?.stop();
+          src?.disconnect();
+        } catch {}
+      }, 280);
+    }
+    this.snowSource = null;
+    this.snowGain = null;
+  }
+
+  /**
+   * Subtle evening stadium floodlight warmth + distant summer-night cricket chirps.
+   */
+  public startNightAmbience() {
+    if (this.muted || !this.unlock() || !this.ctx || !this.masterGain) return;
+    if (this.isNightActive) return;
+    this.isNightActive = true;
+
+    try {
+      const t = this.ctx.currentTime;
+      // Very soft 120Hz warm stadium ballast hum
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(120, t);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.012, t + 0.5);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+
+      this.nightHumOsc = osc;
+      this.nightHumGain = gain;
+
+      const scheduleChirp = () => {
+        if (!this.isNightActive || this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const baseFreq = 3950 + Math.random() * 260;
+        // Soft 3-pulse evening cricket trill
+        for (let p = 0; p < 3; p++) {
+          this.playWarmTone(now + p * 0.055, 0.036, baseFreq, baseFreq + 40, 'sine', 0.011, 5200);
+        }
+        const delay = 1100 + Math.floor(Math.random() * 1900);
+        this.nightChirpTimer = window.setTimeout(scheduleChirp, delay);
+      };
+      this.nightChirpTimer = window.setTimeout(scheduleChirp, 420);
+    } catch {
+      this.isNightActive = false;
+    }
+  }
+
+  public stopNightAmbience() {
+    this.isNightActive = false;
+    if (this.nightChirpTimer !== null) {
+      window.clearTimeout(this.nightChirpTimer);
+      this.nightChirpTimer = null;
+    }
+    if (this.nightHumGain && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.nightHumGain.gain.setValueAtTime(Math.max(0.0001, this.nightHumGain.gain.value), t);
+      this.nightHumGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      const osc = this.nightHumOsc;
+      window.setTimeout(() => {
+        try {
+          osc?.stop();
+          osc?.disconnect();
+        } catch {}
+      }, 280);
+    }
+    this.nightHumOsc = null;
+    this.nightHumGain = null;
+  }
+
+  /**
    * Starts on-track weather and crowd murmur for pre-race countdown.
    */
-  public startTrackAmbience(isMuddy: boolean, crowdType: 'quiet' | 'loud' = 'loud') {
-    if (isMuddy) {
+  public startTrackAmbience(track: boolean | 'dry' | 'muddy' | 'snow' | 'night', crowdType: 'quiet' | 'loud' = 'loud') {
+    const mode = typeof track === 'boolean' ? (track ? 'muddy' : 'dry') : track;
+    if (mode === 'muddy') {
+      this.stopSnowWind();
+      this.stopNightAmbience();
       this.startRain();
+    } else if (mode === 'snow') {
+      this.stopRain();
+      this.stopNightAmbience();
+      this.startSnowWind();
+    } else if (mode === 'night') {
+      this.stopRain();
+      this.stopSnowWind();
+      this.startNightAmbience();
     } else {
       this.stopRain();
+      this.stopSnowWind();
+      this.stopNightAmbience();
     }
     this.startCrowdMurmur(crowdType);
+  }
+
+  /**
+   * Starts weather layer alone (useful during live racing when crowd murmur switches to roar).
+   */
+  public startWeatherForTrack(track: 'dry' | 'muddy' | 'snow' | 'night') {
+    if (track === 'muddy') {
+      this.stopSnowWind();
+      this.stopNightAmbience();
+      this.startRain();
+    } else if (track === 'snow') {
+      this.stopRain();
+      this.stopNightAmbience();
+      this.startSnowWind();
+    } else if (track === 'night') {
+      this.stopRain();
+      this.stopSnowWind();
+      this.startNightAmbience();
+    } else {
+      this.stopRain();
+      this.stopSnowWind();
+      this.stopNightAmbience();
+    }
   }
 
   /**
@@ -662,6 +849,8 @@ class DerbySoundEngine {
    */
   public stopAllAmbience() {
     this.stopRain();
+    this.stopSnowWind();
+    this.stopNightAmbience();
     this.stopCrowdMurmur();
     this.stopRaceCrowd();
   }

@@ -313,6 +313,17 @@
               </div>
             </div>
 
+            <!-- Interactive Track Preview Bar (Visible in local mock preview mode) -->
+            <div class="theater-track-strip hidden" id="theater-track-strip" role="group" aria-label="Preview track atmosphere">
+              <span class="track-strip-label">TRACK PREVIEW</span>
+              <div class="track-strip-btns">
+                <button type="button" class="track-switch-btn" data-preview-track="dry">Dry</button>
+                <button type="button" class="track-switch-btn" data-preview-track="muddy">Muddy</button>
+                <button type="button" class="track-switch-btn" data-preview-track="snow">Snow</button>
+                <button type="button" class="track-switch-btn" data-preview-track="night">Night</button>
+              </div>
+            </div>
+
             <div class="canvas-stage" id="canvas-stage">
               <canvas id="raceCanvas" width="440" height="240" aria-label="Daily Derby Pixel Racecourse"></canvas>
               <!-- Photo Finish Freeze-Frame Scanline & Viewfinder Overlay -->
@@ -437,6 +448,15 @@
           <h3 class="steward-note-title" id="steward-note-title">Muddy Mile</h3>
           <p class="steward-note-body" id="steward-note-body"></p>
           <div class="steward-note-meta" id="steward-note-meta"></div>
+          <div class="steward-preview-box hidden" id="steward-track-preview" role="group" aria-label="Preview track atmosphere">
+            <span class="steward-preview-label">PREVIEW TRACK (UI MODE)</span>
+            <div class="steward-preview-btns">
+              <button type="button" class="track-switch-btn light" data-preview-track="dry">Dry</button>
+              <button type="button" class="track-switch-btn light" data-preview-track="muddy">Muddy</button>
+              <button type="button" class="track-switch-btn light" data-preview-track="snow">Snow</button>
+              <button type="button" class="track-switch-btn light" data-preview-track="night">Night</button>
+            </div>
+          </div>
         </div>
       </div>
 

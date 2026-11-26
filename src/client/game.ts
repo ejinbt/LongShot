@@ -1,7 +1,11 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
 import { IS_MOCK_MODE, fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
 import { renderHorsePortraitToCanvas, HORSE_PALETTES } from './sprites/horses.js';
-import { RaceTrackRenderer } from './sprites/track.js';
+import {
+  RaceTrackRenderer,
+  normalizeVisualTrack,
+  type VisualTrack,
+} from './sprites/track.js';
 import {
   getSignatureRibbonCss,
   getHorseSilkStripCss,
@@ -33,6 +37,7 @@ class DerbyApp {
   private userBasePoints = 0;
   private userHandle = 'Tipster';
   private standingsTab: 'players' | 'horses' = 'players';
+  private activeVisualTrack: VisualTrack = 'dry';
 
   private trackRenderer!: RaceTrackRenderer;
   private canvasCtx!: CanvasRenderingContext2D;
@@ -61,6 +66,7 @@ class DerbyApp {
 
     this.setupCanvasRenderer();
     this.populateMasthead();
+    this.setupTrackPreviewControls();
     this.setupNavigation();
     this.buildPortraitRail();
     this.setupPaddockActions();
@@ -186,6 +192,16 @@ class DerbyApp {
     this.todayData = await fetchToday();
     const day = this.todayData.day;
 
+    // Resolve active visual track (supports live backend values + optional ?track= preview param in mock mode)
+    let resolvedTrack = normalizeVisualTrack(this.todayData.conditions.track);
+    if (IS_MOCK_MODE) {
+      const paramTrack = new URLSearchParams(window.location.search).get('track');
+      if (paramTrack === 'dry' || paramTrack === 'muddy' || paramTrack === 'snow' || paramTrack === 'night') {
+        resolvedTrack = paramTrack;
+      }
+    }
+    this.activeVisualTrack = resolvedTrack;
+
     // On the real server, /api/crowd/:day returns 403 until the player tips,
     // and /api/result/:day returns 404 until the daily race has run.
     const [crowd, leaderboard] = await Promise.all([
@@ -283,27 +299,113 @@ class DerbyApp {
   }
 
   /* ------------------------------------------------------------------------
-     MASTHEAD
+     MASTHEAD & TRACK CONDITION HELPERS
      ------------------------------------------------------------------------ */
-  private populateMasthead() {
-    const dayEl = document.getElementById('masthead-day');
+  private getTrackLabel(track: VisualTrack): string {
+    if (track === 'muddy') return 'Muddy';
+    if (track === 'snow') return 'Snow';
+    if (track === 'night') return 'Night';
+    return 'Dry';
+  }
+
+  private getTrackIcon(track: VisualTrack): string {
+    if (track === 'muddy') return ICONS.muddy;
+    if (track === 'snow') return ICONS.snow;
+    if (track === 'night') return ICONS.night;
+    return ICONS.dry;
+  }
+
+  private refreshTrackConditionUI() {
+    const weatherBtn = document.getElementById('masthead-weather');
     const weatherIcon = document.getElementById('masthead-weather-icon');
     const weatherText = document.getElementById('masthead-weather-text');
     const introLead = document.getElementById('intro-condition-lead');
 
-    const dayStr = String(this.todayData.day).padStart(2, '0');
-    if (dayEl) dayEl.textContent = `DAY ${dayStr}`;
-
-    const { track, dist, crowd } = this.todayData.conditions;
-    const trackLabel = track === 'muddy' ? 'Muddy' : 'Dry';
+    const track = this.activeVisualTrack;
+    const { dist, crowd } = this.todayData.conditions;
+    const trackLabel = this.getTrackLabel(track);
     const distLabel = dist.charAt(0).toUpperCase() + dist.slice(1);
-    if (weatherIcon) weatherIcon.innerHTML = track === 'muddy' ? ICONS.muddy : ICONS.dry;
+
+    if (weatherBtn) weatherBtn.setAttribute('data-track', track);
+    if (weatherIcon) weatherIcon.innerHTML = this.getTrackIcon(track);
     if (weatherText) weatherText.textContent = `${trackLabel} ${distLabel}`;
 
     if (introLead) {
       const crowdText = crowd === 'loud' ? 'Loud crowd packing the stands.' : 'Quiet crowd in the stands.';
-      introLead.textContent = `${trackLabel} ${dist} today. ${crowdText}`;
+      const leadPrefix =
+        track === 'night'
+          ? `Night ${dist} under the lights today.`
+          : track === 'snow'
+            ? `Snowy ${dist} today.`
+            : `${trackLabel} ${dist} today.`;
+      introLead.textContent = `${leadPrefix} ${crowdText}`;
     }
+
+    document.querySelectorAll<HTMLButtonElement>('[data-preview-track]').forEach((btn) => {
+      const active = btn.dataset.previewTrack === track;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  private setupTrackPreviewControls() {
+    const theaterStrip = document.getElementById('theater-track-strip');
+    if (IS_MOCK_MODE) {
+      theaterStrip?.classList.remove('hidden');
+    } else {
+      theaterStrip?.classList.add('hidden');
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('[data-preview-track]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.previewTrack as VisualTrack | undefined;
+        if (!next || next === this.activeVisualTrack) return;
+        sound.playSwitchClick();
+        this.setPreviewTrack(next);
+      });
+    });
+
+    this.refreshTrackConditionUI();
+  }
+
+  private setPreviewTrack(next: VisualTrack) {
+    this.activeVisualTrack = next;
+    this.trackRenderer.setVisualTrack(next);
+    this.refreshTrackConditionUI();
+
+    if (this.currentScreen === 'paddock') {
+      this.renderSpotlightHero(false);
+    } else if (this.currentScreen === 'race') {
+      if (this.isRacing) {
+        sound.startGallop(next);
+        sound.startWeatherForTrack(next);
+      } else {
+        sound.startTrackAmbience(next, this.todayData.conditions.crowd);
+        this.trackRenderer.render(this.canvasCtx, [0, 0, 0, 0, 0, 0], this.idleTick, {
+          isRacing: false,
+          finished: false,
+        });
+      }
+    } else if (this.currentScreen === 'results') {
+      const photoCanvas = document.getElementById('photo-finish-canvas') as HTMLCanvasElement | null;
+      if (photoCanvas) this.ensurePhotoFinishRendered(photoCanvas);
+    }
+
+    // If the Stewards' Course Report modal is currently open, refresh its copy live
+    const noteScrim = document.getElementById('steward-note-scrim');
+    if (noteScrim && !noteScrim.classList.contains('hidden')) {
+      this.openStewardNote('conditions', true);
+    }
+
+    this.showToast(`Track preview: ${this.getTrackLabel(next)}`);
+  }
+
+  private populateMasthead() {
+    const dayEl = document.getElementById('masthead-day');
+    const dayStr = String(this.todayData.day).padStart(2, '0');
+    if (dayEl) dayEl.textContent = `DAY ${dayStr}`;
+
+    this.refreshTrackConditionUI();
 
     // Dynamic Reddit handle & season points (replaces hardcoded placeholder)
     let resolvedHandle = 'Tipster';
@@ -589,14 +691,30 @@ class DerbyApp {
         .join('');
     }
 
-    const isMuddy = this.todayData.conditions.track === 'muddy';
+    const track = this.activeVisualTrack;
     if (weatherNote) {
-      if (isMuddy && horse.mud === 'loves') {
+      if (track === 'muddy' && horse.mud === 'loves') {
         weatherNote.textContent = "Thrives on today's muddy track";
         weatherNote.className = 'spot-weather-note good';
-      } else if (isMuddy && horse.mud === 'hates') {
+      } else if (track === 'muddy' && horse.mud === 'hates') {
         weatherNote.textContent = "Struggles on today's muddy track";
         weatherNote.className = 'spot-weather-note warn';
+      } else if (track === 'snow') {
+        if (horse.stamina >= 4 || horse.mud === 'loves') {
+          weatherNote.textContent = 'Built to power through heavy snow';
+          weatherNote.className = 'spot-weather-note good';
+        } else {
+          weatherNote.textContent = 'Heavy snow will test late stamina';
+          weatherNote.className = 'spot-weather-note warn';
+        }
+      } else if (track === 'night') {
+        if (horse.nerves === 'calm') {
+          weatherNote.textContent = 'Locked in under the stadium floodlights';
+          weatherNote.className = 'spot-weather-note good';
+        } else {
+          weatherNote.textContent = 'Can get rattled by floodlight shadows';
+          weatherNote.className = 'spot-weather-note warn';
+        }
       } else {
         weatherNote.textContent = horse.nerves === 'calm' ? 'Steady composure in tight finishes' : 'Fast starter, sensitive to noise';
         weatherNote.className = 'spot-weather-note';
@@ -793,7 +911,8 @@ class DerbyApp {
     this.trackRenderer = new RaceTrackRenderer(
       this.todayData.horses,
       this.todayData.conditions,
-      this.todayData.day
+      this.todayData.day,
+      this.activeVisualTrack
     );
   }
 
@@ -876,10 +995,7 @@ class DerbyApp {
     this.startIdleLoop();
 
     // Start track weather and crowd murmur ambience
-    sound.startTrackAmbience(
-      this.todayData.conditions.track === 'muddy',
-      this.todayData.conditions.crowd
-    );
+    sound.startTrackAmbience(this.activeVisualTrack, this.todayData.conditions.crowd);
 
     // Start live ticking countdown right on the track
     this.startCountdownLoop();
@@ -1023,10 +1139,8 @@ class DerbyApp {
     if (theater) this.retriggerClass(theater, 'anim-shake');
     sound.playGateOpenAndBugle();
     sound.startRaceCrowd(this.todayData.conditions.crowd);
-    sound.startGallop(this.todayData.conditions.track === 'muddy');
-    if (this.todayData.conditions.track === 'muddy') {
-      sound.startRain();
-    }
+    sound.startGallop(this.activeVisualTrack);
+    sound.startWeatherForTrack(this.activeVisualTrack);
 
     let frameIdx = 0;
     let flashFired = false;
@@ -1420,28 +1534,44 @@ class DerbyApp {
     });
   }
 
-  private openStewardNote(kind: string) {
+  private openStewardNote(kind: string, silent = false) {
     const scrim = document.getElementById('steward-note-scrim');
     const eyebrow = document.getElementById('steward-note-eyebrow');
     const title = document.getElementById('steward-note-title');
     const body = document.getElementById('steward-note-body');
     const meta = document.getElementById('steward-note-meta');
+    const previewBox = document.getElementById('steward-track-preview');
     if (!scrim || !eyebrow || !title || !body || !meta) return;
 
     const horse = this.todayData.horses.find((h) => h.id === this.selectedHorseId) || this.todayData.horses[0];
-    const { track, dist, crowd } = this.todayData.conditions;
+    const track = this.activeVisualTrack;
+    const { dist, crowd } = this.todayData.conditions;
 
-    sound.playCardFlip();
+    if (!silent) sound.playCardFlip();
+    if (previewBox) {
+      previewBox.classList.toggle('hidden', !(kind === 'conditions' && IS_MOCK_MODE));
+    }
 
     if (kind === 'conditions') {
-      const trackWord = track === 'muddy' ? 'Muddy Track' : 'Dry Fast Turf';
+      const trackWord =
+        track === 'muddy'
+          ? 'Muddy Track'
+          : track === 'snow'
+            ? 'Snow Track'
+            : track === 'night'
+              ? 'Night Under Lights'
+              : 'Dry Fast Turf';
       const crowdWord = crowd === 'loud' ? 'Loud Grandstand' : 'Quiet Grandstand';
       eyebrow.textContent = "TODAY'S COURSE REPORT";
       title.textContent = `${trackWord} · ${dist.charAt(0).toUpperCase() + dist.slice(1)}`;
       body.textContent =
         track === 'muddy'
           ? 'Standing rain and heavy turf slow down runners that hate mud, while mud-lovers hold full stride through the middle furlongs.'
-          : 'Firm dry footing gives pure Speed runners clean acceleration from the gates all the way down the homestretch.';
+          : track === 'snow'
+            ? 'Packed frost and snowfall create heavy drag across all six lanes. High-stamina grinders and heavy-track specialists hold pace best.'
+            : track === 'night'
+              ? 'Evening dirt under warm stadium floodlights. Fast footing, but light pools and grandstand shadows test runner focus and surge timing.'
+              : 'Firm dry footing gives pure Speed runners clean acceleration from the gates all the way down the homestretch.';
       meta.textContent = `${crowdWord}: ${
         crowd === 'loud'
           ? 'Roaring stands rattle Nervous horses and increase stumble risk.'
@@ -1469,11 +1599,15 @@ class DerbyApp {
       eyebrow.textContent = 'TRACK PREFERENCE';
       title.textContent = `Mud Fit · ${horse.mud.charAt(0).toUpperCase() + horse.mud.slice(1)}`;
       body.textContent =
-        'Measures footing confidence in wet weather. Runners who Love mud gain momentum on muddy days, while those who Hate it lose stride.';
+        'Measures footing confidence in wet or heavy weather. Runners who Love mud gain momentum on soft tracks, while those who Hate it lose stride.';
       meta.textContent =
         track === 'muddy'
           ? `Today's track is MUDDY: ${horse.name} ${horse.mud === 'loves' ? 'gains a strong advantage.' : horse.mud === 'hates' ? 'faces a heavy penalty.' : 'runs neutrally.'}`
-          : "Today's track is DRY: mud preference has no penalty today.";
+          : track === 'snow'
+            ? `Today's track is SNOW: heavy winter footing rewards strong Stamina and balanced runners.`
+            : track === 'night'
+              ? `Today's track is NIGHT: warm floodlit dirt favors Calm nerves and crisp pacing.`
+              : "Today's track is DRY: mud preference has no penalty today.";
     } else if (kind === 'nerves') {
       eyebrow.textContent = 'TEMPERAMENT';
       title.textContent = `Nerves · ${horse.nerves.charAt(0).toUpperCase() + horse.nerves.slice(1)}`;
@@ -1514,8 +1648,8 @@ class DerbyApp {
     const winnerId = this.resultData.order[0];
     const winner = this.todayData.horses.find((h) => h.id === winnerId) || this.todayData.horses[0];
     const dayStr = String(this.todayData.day).padStart(2, '0');
-    const { track, dist } = this.todayData.conditions;
-    const condLabel = `${track === 'muddy' ? 'Muddy' : 'Dry'} ${dist.charAt(0).toUpperCase() + dist.slice(1)}`;
+    const { dist } = this.todayData.conditions;
+    const condLabel = `${this.getTrackLabel(this.activeVisualTrack)} ${dist.charAt(0).toUpperCase() + dist.slice(1)}`;
 
     if (plateCode) plateCode.textContent = `DAILY DERBY · DAY ${dayStr} · PLATE 01`;
     if (titleEl) titleEl.textContent = `#${winner.id} ${winner.name} · Official Winner`;
@@ -1531,8 +1665,8 @@ class DerbyApp {
     const winnerId = this.resultData.order[0];
     const winner = this.todayData.horses.find((h) => h.id === winnerId) || this.todayData.horses[0];
     const dayStr = String(this.todayData.day).padStart(2, '0');
-    const { track, dist } = this.todayData.conditions;
-    const condLabel = `${track === 'muddy' ? 'MUDDY' : 'DRY'} ${dist.toUpperCase()}`;
+    const { dist } = this.todayData.conditions;
+    const condLabel = `${this.getTrackLabel(this.activeVisualTrack).toUpperCase()} ${dist.toUpperCase()}`;
 
     const exp = document.createElement('canvas');
     exp.width = 660;
@@ -1594,8 +1728,8 @@ class DerbyApp {
     const horse = this.todayData.horses.find((h) => h.id === horseId) || this.todayData.horses[0];
     const pal = HORSE_PALETTES[horse.id];
     const dayStr = String(this.todayData.day).padStart(2, '0');
-    const { track, dist } = this.todayData.conditions;
-    const condLabel = `${track === 'muddy' ? 'MUDDY' : 'DRY'} ${dist.toUpperCase()}`;
+    const { dist } = this.todayData.conditions;
+    const condLabel = `${this.getTrackLabel(this.activeVisualTrack).toUpperCase()} ${dist.toUpperCase()}`;
 
     const silkBar = document.getElementById('slip-silk-bar');
     if (silkBar) silkBar.style.backgroundImage = getHorseSilkStripCss(horse.id);
@@ -1664,8 +1798,8 @@ class DerbyApp {
     const horse = this.todayData.horses.find((h) => h.id === horseId) || this.todayData.horses[0];
     const pal = HORSE_PALETTES[horse.id];
     const dayStr = String(this.todayData.day).padStart(2, '0');
-    const { track, dist } = this.todayData.conditions;
-    const condLabel = `${track === 'muddy' ? 'MUDDY' : 'DRY'} ${dist.toUpperCase()}`;
+    const { dist } = this.todayData.conditions;
+    const condLabel = `${this.getTrackLabel(this.activeVisualTrack).toUpperCase()} ${dist.toUpperCase()}`;
     const share = this.crowdData?.share[horse.id - 1];
     const estPts = share !== undefined ? Math.max(25, Math.round(100 * (1 - share))) : null;
     const finished =
