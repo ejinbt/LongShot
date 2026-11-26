@@ -11,8 +11,15 @@ import {
   updateFlairPreference,
   postShareResult,
   markRaceWatched,
+  fetchStableState,
+  claimStableItem,
+  awardMockHay,
+  extractOutfitsFromStable,
+  type StableState,
+  type StableClaimSlot,
 } from './api.js';
 import {
+  drawHorseSprite,
   renderHorsePortraitToCanvas,
   renderJockeyPortraitToCanvas,
   HORSE_PALETTES,
@@ -21,6 +28,14 @@ import {
   HORSE_PRONOUNS,
   type TrackFitLevel,
 } from './sprites/horses.js';
+import {
+  ACCESSORIES,
+  ACCESSORY_BY_ID,
+  NAME_CLAIM_COST_HAY,
+  renderAccessoryIconToCanvas,
+  type AccessoryId,
+  type HorseOutfit,
+} from './sprites/accessories.js';
 import {
   RaceTrackRenderer,
   normalizeVisualTrack,
@@ -59,6 +74,13 @@ class DerbyApp {
   private userHandle = 'Tipster';
   private standingsTab: 'players' | 'horses' = 'players';
   private activeVisualTrack: VisualTrack = 'dry';
+  private stableState: StableState = { hay: 0, day: 1, horses: {}, available: false };
+  private baseHorseNames: Record<number, string> = {};
+  private stableHorseId = 1;
+  private stableTab: StableClaimSlot = 'head';
+  private stablePreviewAccId: AccessoryId | null = null;
+  private stablePreviewTimer: number | null = null;
+  private stablePreviewTick = 0;
 
   private trackRenderer!: RaceTrackRenderer;
   private canvasCtx!: CanvasRenderingContext2D;
@@ -191,6 +213,8 @@ class DerbyApp {
     setIcon('icon-download-photo', ICONS.download);
     setIcon('icon-download-ticket', ICONS.download);
     setIcon('icon-masthead-trophy', ICONS.trophy);
+    setIcon('icon-masthead-hay', ICONS.hay);
+    setIcon('icon-stable-hay', ICONS.hay);
   }
 
   /* ------------------------------------------------------------------------
@@ -223,6 +247,10 @@ class DerbyApp {
   private async loadData() {
     this.todayData = await fetchToday();
     const day = this.todayData.day;
+    this.baseHorseNames = {};
+    for (const h of this.todayData.horses) {
+      this.baseHorseNames[h.id] = h.name;
+    }
 
     // Resolve active visual track (supports live backend values + optional ?track= preview param in mock mode)
     let resolvedTrack = normalizeVisualTrack(this.todayData.conditions.track);
@@ -236,12 +264,15 @@ class DerbyApp {
 
     // On the real server, /api/crowd/:day returns 403 until the player tips,
     // and /api/result/:day returns 404 until the daily race has run.
-    const [crowd, leaderboard] = await Promise.all([
+    const [crowd, leaderboard, stable] = await Promise.all([
       fetchCrowd(day),
       fetchLeaderboard(),
+      fetchStableState(day),
     ]);
     this.crowdData = crowd;
     this.leaderboardData = leaderboard;
+    this.stableState = stable;
+    this.applyStableNamesToCard();
 
     if (IS_MOCK_MODE || this.todayData.status === 'finished') {
       this.resultData = await fetchResult(day, this.todayData, this.crowdData);
@@ -457,6 +488,7 @@ class DerbyApp {
     if (userEl) userEl.textContent = this.userHandle;
     if (scoreEl) scoreEl.textContent = `${this.userBasePoints} pts`;
     this.refreshShareButtonLabel();
+    this.refreshHayUI();
 
     // Prefer live Reddit Devvit username when running inside Reddit host
     void import('@devvit/web/client')
@@ -707,7 +739,7 @@ class DerbyApp {
 
       const canvas = document.createElement('canvas');
       canvas.className = 'tile-canvas';
-      renderHorsePortraitToCanvas(canvas, horse.id, 2);
+      renderHorsePortraitToCanvas(canvas, horse.id, 2, this.getHorseOutfit(horse.id));
 
       const label = document.createElement('span');
       label.className = 'tile-name';
@@ -898,7 +930,7 @@ class DerbyApp {
     const pedestal = document.getElementById('portrait-pedestal');
     const heroCanvas = document.getElementById('hero-portrait') as HTMLCanvasElement | null;
     const jockeyCanvas = document.getElementById('hero-jockey-portrait') as HTMLCanvasElement | null;
-    if (heroCanvas) renderHorsePortraitToCanvas(heroCanvas, horse.id, 3);
+    if (heroCanvas) renderHorsePortraitToCanvas(heroCanvas, horse.id, 3, this.getHorseOutfit(horse.id));
     if (jockeyCanvas) renderJockeyPortraitToCanvas(jockeyCanvas, horse.id, 3);
     if (pedestal && animate) this.retriggerClass(pedestal, 'anim-pop');
 
@@ -1136,6 +1168,12 @@ class DerbyApp {
     this.lockedTip = candidateTip;
     if (IS_MOCK_MODE) {
       this.savePersistedTip(this.todayData.day, this.lockedTip);
+      const hayGain = awardMockHay(this.todayData.day, 'tip', 20);
+      if (hayGain.awarded > 0) {
+        this.stableState.hay = hayGain.hay;
+        this.refreshHayUI();
+        window.setTimeout(() => sound.playHayEarn(), 260);
+      }
     }
 
     // Crowd picks unlock right after tipping on the live server!
@@ -1180,6 +1218,7 @@ class DerbyApp {
       this.todayData.day,
       this.activeVisualTrack
     );
+    this.trackRenderer.setOutfits(extractOutfitsFromStable(this.stableState.horses));
     window.addEventListener('resize', () => {
       const prevW = canvas.width;
       this.syncRaceCanvasResolution();
@@ -1234,7 +1273,7 @@ class DerbyApp {
 
     // Populate ticket details
     const portrait = document.getElementById('ticket-portrait') as HTMLCanvasElement | null;
-    if (portrait) renderHorsePortraitToCanvas(portrait, horse.id, 2);
+    if (portrait) renderHorsePortraitToCanvas(portrait, horse.id, 2, this.getHorseOutfit(horse.id));
 
     const nameEl = document.getElementById('ticket-horse-name');
     const payoffEl = document.getElementById('ticket-payoff');
@@ -1770,7 +1809,7 @@ class DerbyApp {
     document.getElementById('btn-share-reddit')?.classList.toggle('hidden', !hasTip);
 
     const portrait = document.getElementById('winner-portrait') as HTMLCanvasElement | null;
-    if (portrait) renderHorsePortraitToCanvas(portrait, winner.id, 2);
+    if (portrait) renderHorsePortraitToCanvas(portrait, winner.id, 2, this.getHorseOutfit(winner.id));
 
     const rosette = document.getElementById('winner-rosette');
     if (rosette) {
@@ -1849,6 +1888,14 @@ class DerbyApp {
           );
           this.userBasePoints += ptsEarned;
           this.retriggerClass(mastheadScore, 'bump');
+          const podiumHay = userWon ? ptsEarned : userRank === 2 ? 50 : userRank === 3 ? 30 : 0;
+          if (podiumHay > 0) {
+            const hayGain = awardMockHay(this.todayData.day, 'result', podiumHay);
+            if (hayGain.awarded > 0) {
+              this.stableState.hay = hayGain.hay;
+              this.refreshHayUI();
+            }
+          }
         }
       } else {
         void fetchLeaderboard()
@@ -1948,6 +1995,7 @@ class DerbyApp {
     const ticketScrim = document.getElementById('ticket-slip-scrim');
     const standingsScrim = document.getElementById('standings-scrim');
     const shareScrim = document.getElementById('share-confirm-scrim');
+    const stableScrim = document.getElementById('stable-shop-scrim');
 
     const closeAll = () => {
       noteScrim?.classList.add('hidden');
@@ -1955,6 +2003,8 @@ class DerbyApp {
       ticketScrim?.classList.add('hidden');
       standingsScrim?.classList.add('hidden');
       shareScrim?.classList.add('hidden');
+      stableScrim?.classList.add('hidden');
+      this.stopStablePreviewLoop();
     };
 
     document.getElementById('btn-close-note')?.addEventListener('click', () => {
@@ -1977,8 +2027,12 @@ class DerbyApp {
       sound.playSwitchClick();
       closeAll();
     });
+    document.getElementById('btn-close-stable')?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      closeAll();
+    });
 
-    [noteScrim, photoScrim, ticketScrim, standingsScrim, shareScrim].forEach((scrim) => {
+    [noteScrim, photoScrim, ticketScrim, standingsScrim, shareScrim, stableScrim].forEach((scrim) => {
       scrim?.addEventListener('click', (e) => {
         if (e.target === scrim) {
           sound.playSwitchClick();
@@ -2031,6 +2085,28 @@ class DerbyApp {
     document.getElementById('btn-open-standings')?.addEventListener('click', () => {
       if (!this.todayData) return;
       this.openStandingsModal();
+    });
+
+    // Stable Shop modal trigger, category tabs & claim CTA
+    document.getElementById('btn-open-stable')?.addEventListener('click', () => {
+      if (!this.todayData) return;
+      sound.playCardFlip();
+      this.openStableShopModal();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-stable-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        const nextTab = tabBtn.dataset.stableTab as StableClaimSlot | undefined;
+        if (!nextTab || this.stableTab === nextTab) return;
+        sound.playSwitchClick();
+        this.stableTab = nextTab;
+        this.stablePreviewAccId = null;
+        this.renderStableShop();
+      });
+    });
+
+    document.getElementById('btn-stable-claim')?.addEventListener('click', () => {
+      void this.handleStableClaim();
     });
     document.getElementById('tab-standings-players')?.addEventListener('click', () => {
       if (this.standingsTab === 'players') return;
@@ -2298,7 +2374,7 @@ class DerbyApp {
     if (silkBar) silkBar.style.backgroundImage = getHorseSilkStripCss(horse.id);
 
     const portrait = document.getElementById('slip-portrait') as HTMLCanvasElement | null;
-    if (portrait) renderHorsePortraitToCanvas(portrait, horse.id, 2);
+    if (portrait) renderHorsePortraitToCanvas(portrait, horse.id, 2, this.getHorseOutfit(horse.id));
 
     const serialEl = document.getElementById('slip-serial');
     const dayCondEl = document.getElementById('slip-day-cond');
@@ -2575,6 +2651,358 @@ class DerbyApp {
           listEl.appendChild(row);
         });
       }
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     STABLE SHOP: HAY CURRENCY, 15 ACCESSORIES & REDDIT USERNAME CLAIMS
+     ------------------------------------------------------------------------ */
+  private applyStableNamesToCard() {
+    if (!this.todayData) return;
+    for (const horse of this.todayData.horses) {
+      const cust = this.stableState.horses[horse.id];
+      const base = this.baseHorseNames[horse.id] ?? HORSE_PALETTES[horse.id]?.name ?? horse.name;
+      horse.name = cust?.customName?.name ?? base;
+    }
+  }
+
+  private getHorseOutfit(horseId: number): HorseOutfit | undefined {
+    const cust = this.stableState.horses[horseId];
+    if (!cust) return undefined;
+    const outfit: HorseOutfit = {};
+    if (cust.head) outfit.head = cust.head.id;
+    if (cust.neck) outfit.neck = cust.neck.id;
+    if (cust.hooves) outfit.hooves = cust.hooves.id;
+    return outfit.head || outfit.neck || outfit.hooves ? outfit : undefined;
+  }
+
+  private refreshHayUI() {
+    const btn = document.getElementById('btn-open-stable');
+    const mastheadHay = document.getElementById('masthead-hay');
+    const modalHay = document.getElementById('stable-hay-balance');
+    if (btn) btn.classList.toggle('hidden', !this.stableState.available);
+    if (mastheadHay) mastheadHay.textContent = String(this.stableState.hay);
+    if (modalHay) modalHay.textContent = String(this.stableState.hay);
+  }
+
+  private syncStableVisualsAcrossApp() {
+    this.applyStableNamesToCard();
+    this.refreshHayUI();
+    if (this.trackRenderer) {
+      this.trackRenderer.setOutfits(extractOutfitsFromStable(this.stableState.horses));
+    }
+    this.buildPortraitRail();
+    this.refreshLockedBannerAndRail();
+    if (this.currentScreen === 'paddock') {
+      this.renderSpotlightHero(false);
+    } else if (this.currentScreen === 'race' && !this.isRacing) {
+      this.enterPreRaceGatesState();
+    } else if (this.currentScreen === 'results' && this.hasRevealedResults) {
+      this.renderOfficialResults();
+    }
+  }
+
+  private openStableShopModal() {
+    const scrim = document.getElementById('stable-shop-scrim');
+    if (!scrim || !this.todayData) return;
+    this.stableHorseId = this.selectedHorseId || 1;
+    this.stablePreviewAccId = null;
+    this.refreshHayUI();
+    this.renderStableShop();
+    scrim.classList.remove('hidden');
+    this.startStablePreviewLoop();
+  }
+
+  private startStablePreviewLoop() {
+    this.stopStablePreviewLoop();
+    this.stablePreviewTick = 0;
+    this.renderStablePreview();
+    this.stablePreviewTimer = window.setInterval(() => {
+      this.stablePreviewTick++;
+      this.renderStablePreview();
+    }, 110);
+  }
+
+  private stopStablePreviewLoop() {
+    if (this.stablePreviewTimer !== null) {
+      window.clearInterval(this.stablePreviewTimer);
+      this.stablePreviewTimer = null;
+    }
+  }
+
+  private getEffectiveStablePreviewOutfit(horseId: number): HorseOutfit {
+    const base = { ...(this.getHorseOutfit(horseId) ?? {}) };
+    if (this.stableTab !== 'name' && this.stablePreviewAccId) {
+      const acc = ACCESSORY_BY_ID[this.stablePreviewAccId];
+      if (acc && acc.slot === this.stableTab) {
+        base[acc.slot] = acc.id;
+      }
+    }
+    return base;
+  }
+
+  private renderStablePreview() {
+    const horse = this.todayData?.horses.find((h) => h.id === this.stableHorseId);
+    if (!horse) return;
+
+    const outfit = this.getEffectiveStablePreviewOutfit(horse.id);
+    const portraitCanvas = document.getElementById('stable-preview-portrait') as HTMLCanvasElement | null;
+    if (portraitCanvas) {
+      renderHorsePortraitToCanvas(portraitCanvas, horse.id, 2, outfit);
+    }
+
+    const spriteCanvas = document.getElementById('stable-preview-sprite') as HTMLCanvasElement | null;
+    if (spriteCanvas) {
+      const ctx = spriteCanvas.getContext('2d');
+      if (ctx) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, spriteCanvas.width, spriteCanvas.height);
+        // Subtle turf strip under the galloping preview horse
+        ctx.fillStyle = 'rgba(140, 108, 66, 0.22)';
+        ctx.fillRect(0, spriteCanvas.height - 16, spriteCanvas.width, 16);
+        drawHorseSprite(ctx, horse.id, 'gallop', this.stablePreviewTick % 6, 4, 2, 2.8, {
+          showShadow: true,
+          showNumber: true,
+          outfit,
+        });
+      }
+    }
+  }
+
+  private renderStableShop() {
+    if (!this.todayData) return;
+    this.refreshHayUI();
+
+    const horse = this.todayData.horses.find((h) => h.id === this.stableHorseId) || this.todayData.horses[0];
+    const cust = this.stableState.horses[horse.id] ?? {};
+    const dayStr = String(this.todayData.day).padStart(2, '0');
+
+    // 1. Render 6-horse selector rail
+    const rail = document.getElementById('stable-horse-rail');
+    if (rail) {
+      rail.innerHTML = '';
+      this.todayData.horses.forEach((h) => {
+        const pal = HORSE_PALETTES[h.id];
+        const hc = this.stableState.horses[h.id];
+        const hasGear = Boolean(hc && (hc.head || hc.neck || hc.hooves || hc.customName));
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `stable-horse-pill ${h.id === horse.id ? 'active' : ''} ${hasGear ? 'has-gear' : ''}`;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(h.id === horse.id));
+        btn.innerHTML = `
+          <span class="stable-pill-top">
+            <span class="stable-silk-dot" style="background:${pal?.silk ?? h.silk}"></span>
+            <span>#${h.id}</span>
+          </span>
+          <span class="stable-pill-name">${this.getShortHorseLabel(h.name)}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (this.stableHorseId === h.id) return;
+          sound.playCardFlip();
+          this.stableHorseId = h.id;
+          this.stablePreviewAccId = null;
+          this.renderStableShop();
+        });
+        rail.appendChild(btn);
+      });
+    }
+
+    // 2. Preview banner metadata
+    const nameEl = document.getElementById('stable-horse-name');
+    const badgeEl = document.getElementById('stable-horse-badge');
+    const subEl = document.getElementById('stable-horse-sub');
+    const styledCount = [cust.head, cust.neck, cust.hooves, cust.customName].filter(Boolean).length;
+
+    if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
+    if (badgeEl) {
+      badgeEl.classList.toggle('hidden', styledCount === 0);
+      badgeEl.textContent = cust.customName ? `CLAIMED · ${cust.customName.by}` : `${styledCount} STYLED`;
+    }
+    if (subEl) {
+      if (cust.customName) {
+        const orig = this.baseHorseNames[horse.id] ?? HORSE_PALETTES[horse.id]?.name ?? '';
+        subEl.textContent = `Formerly ${orig}. Visible to everyone on this subreddit for Day ${dayStr}.`;
+      } else {
+        subEl.textContent = `Every item you equip appears for the whole subreddit on Day ${dayStr}.`;
+      }
+    }
+
+    // 3. Sync category tabs
+    document.querySelectorAll<HTMLButtonElement>('[data-stable-tab]').forEach((tabBtn) => {
+      const isAct = tabBtn.dataset.stableTab === this.stableTab;
+      tabBtn.classList.toggle('active', isAct);
+      tabBtn.setAttribute('aria-selected', String(isAct));
+    });
+
+    // 4. Render either Accessory Grid OR Username Claim Panel
+    const accGrid = document.getElementById('stable-acc-grid');
+    const namePanel = document.getElementById('stable-name-panel');
+    const footerNote = document.getElementById('stable-footer-note');
+    const claimBtn = document.getElementById('btn-stable-claim') as HTMLButtonElement | null;
+
+    if (this.stableTab === 'name') {
+      accGrid?.classList.add('hidden');
+      namePanel?.classList.remove('hidden');
+
+      const nameHead = document.getElementById('stable-name-headline');
+      const nameDesc = document.getElementById('stable-name-desc');
+      const displayHandle = this.userHandle.startsWith('u/') ? this.userHandle : `u/${this.userHandle}`;
+      const cooldownActive =
+        typeof this.stableState.myClaimedNameDay === 'number' &&
+        this.todayData.day - this.stableState.myClaimedNameDay < 3;
+
+      if (cust.customName) {
+        if (nameHead) nameHead.textContent = `Claimed by ${cust.customName.by}`;
+        if (nameDesc) {
+          nameDesc.textContent = `Horse #${horse.id} is locked as "${cust.customName.name}" for the entire Day ${dayStr} race. All 6 name slots reset fresh tomorrow.`;
+        }
+        if (footerNote) footerNote.textContent = `Locked for Day ${dayStr} by ${cust.customName.by}`;
+        if (claimBtn) {
+          claimBtn.disabled = true;
+          claimBtn.textContent = 'Claimed Today';
+        }
+      } else {
+        if (nameHead) nameHead.textContent = `Rename #${horse.id} to ${displayHandle}`;
+        if (nameDesc) {
+          nameDesc.textContent = `Only your verified Reddit username can be used. Once claimed, nobody can overwrite #${horse.id} for all of Day ${dayStr}.`;
+        }
+        if (cooldownActive) {
+          const readyDay = (this.stableState.myClaimedNameDay ?? 0) + 3;
+          if (footerNote) footerNote.textContent = `Naming cooldown active (ready Day ${String(readyDay).padStart(2, '0')})`;
+          if (claimBtn) {
+            claimBtn.disabled = true;
+            claimBtn.textContent = `${NAME_CLAIM_COST_HAY} Hay`;
+          }
+        } else if (this.stableState.hay < NAME_CLAIM_COST_HAY) {
+          if (footerNote) footerNote.textContent = `Need ${NAME_CLAIM_COST_HAY - this.stableState.hay} more Hay`;
+          if (claimBtn) {
+            claimBtn.disabled = true;
+            claimBtn.textContent = `Claim Name · ${NAME_CLAIM_COST_HAY} Hay`;
+          }
+        } else {
+          if (footerNote) footerNote.textContent = `Locks #${horse.id} as ${displayHandle} all of Day ${dayStr}`;
+          if (claimBtn) {
+            claimBtn.disabled = false;
+            claimBtn.textContent = `Claim Name · ${NAME_CLAIM_COST_HAY} Hay`;
+          }
+        }
+      }
+    } else {
+      accGrid?.classList.remove('hidden');
+      namePanel?.classList.add('hidden');
+
+      const slot = this.stableTab;
+      const items = ACCESSORIES.filter((a) => a.slot === slot);
+      const lockedEntry = cust[slot];
+
+      if (!this.stablePreviewAccId || ACCESSORY_BY_ID[this.stablePreviewAccId]?.slot !== slot) {
+        this.stablePreviewAccId = lockedEntry?.id ?? items[0]?.id ?? null;
+      }
+
+      if (accGrid) {
+        accGrid.innerHTML = '';
+        for (const item of items) {
+          const isEquipped = lockedEntry?.id === item.id;
+          const isSelected = this.stablePreviewAccId === item.id;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `stable-acc-card ${isSelected ? 'selected' : ''} ${isEquipped ? 'is-equipped' : ''}`;
+          card.title = item.tagline;
+
+          const iconCanvas = document.createElement('canvas');
+          iconCanvas.className = 'stable-acc-icon';
+          renderAccessoryIconToCanvas(iconCanvas, item.id, 3);
+
+          const nm = document.createElement('span');
+          nm.className = 'stable-acc-name';
+          nm.textContent = item.name;
+
+          const costEl = document.createElement('span');
+          if (isEquipped) {
+            costEl.className = 'stable-acc-equipped-tag';
+            costEl.textContent = 'EQUIPPED';
+          } else {
+            costEl.className = 'stable-acc-cost';
+            costEl.innerHTML = `<span class="icon-slot icon-xs">${ICONS.hay}</span><span>${item.costHay}</span>`;
+          }
+
+          card.append(iconCanvas, nm, costEl);
+          card.addEventListener('click', () => {
+            this.stablePreviewAccId = item.id;
+            sound.playAccessoryEquip(item.id);
+            this.renderStableShop();
+          });
+          accGrid.appendChild(card);
+        }
+      }
+
+      const selectedItem = this.stablePreviewAccId ? ACCESSORY_BY_ID[this.stablePreviewAccId] : undefined;
+      const styledOthers = (this.stableState.myStyledHorseIds ?? []).filter((id) => id !== horse.id);
+
+      if (lockedEntry) {
+        const eqName = ACCESSORY_BY_ID[lockedEntry.id]?.name ?? 'Accessory';
+        if (footerNote) footerNote.textContent = `Locked for Day ${dayStr}: ${eqName} by ${lockedEntry.by}`;
+        if (claimBtn) {
+          claimBtn.disabled = true;
+          claimBtn.textContent = 'Slot Locked Today';
+        }
+      } else if (styledOthers.length > 0) {
+        if (footerNote) footerNote.textContent = `1 horse per player per day (already styled #${styledOthers[0]})`;
+        if (claimBtn) {
+          claimBtn.disabled = true;
+          claimBtn.textContent = selectedItem ? `Equip · ${selectedItem.costHay} Hay` : 'Select Item';
+        }
+      } else if (selectedItem) {
+        const canAfford = this.stableState.hay >= selectedItem.costHay;
+        if (footerNote) {
+          footerNote.textContent = canAfford
+            ? `${selectedItem.tagline} · Locks slot for Day ${dayStr}`
+            : `Need ${selectedItem.costHay - this.stableState.hay} more Hay`;
+        }
+        if (claimBtn) {
+          claimBtn.disabled = !canAfford;
+          claimBtn.textContent = `Equip ${selectedItem.name} · ${selectedItem.costHay} Hay`;
+        }
+      }
+    }
+
+    this.renderStablePreview();
+  }
+
+  private async handleStableClaim() {
+    if (!this.todayData) return;
+    const claimBtn = document.getElementById('btn-stable-claim') as HTMLButtonElement | null;
+    if (claimBtn) claimBtn.disabled = true;
+
+    try {
+      const updated = await claimStableItem({
+        day: this.todayData.day,
+        horseId: this.stableHorseId,
+        slot: this.stableTab,
+        accessoryId: this.stableTab === 'name' ? undefined : this.stablePreviewAccId ?? undefined,
+        userHandle: this.userHandle.startsWith('u/') ? this.userHandle : `u/${this.userHandle}`,
+      });
+      this.stableState = updated;
+
+      if (this.stableTab === 'name') {
+        sound.playNameClaimFanfare();
+        this.showToast(`Horse #${this.stableHorseId} is now riding as ${this.userHandle} for Day ${String(this.todayData.day).padStart(2, '0')}!`);
+      } else if (this.stablePreviewAccId) {
+        const acc = ACCESSORY_BY_ID[this.stablePreviewAccId];
+        sound.playHaySpend();
+        window.setTimeout(() => {
+          if (this.stablePreviewAccId) sound.playAccessoryEquip(this.stablePreviewAccId);
+        }, 120);
+        this.showToast(`Equipped ${acc?.name ?? 'accessory'} on #${this.stableHorseId} for the whole subreddit!`);
+      }
+
+      this.syncStableVisualsAcrossApp();
+      this.renderStableShop();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not complete stable claim';
+      this.showToast(msg);
+      this.renderStableShop();
     }
   }
 

@@ -1,8 +1,7 @@
 import './style.css';
-import { fetchToday } from './api.js';
+import { fetchToday, fetchStableState, extractOutfitsFromStable, IS_MOCK_MODE } from './api.js';
 import { renderSplashGateScene, normalizeVisualTrack, type VisualTrack } from './sprites/track.js';
 import { HORSE_PALETTES, HORSE_TRACK_FIT } from './sprites/horses.js';
-import { IS_MOCK_MODE } from './api.js';
 import { getSignatureRibbonCss, getBackgroundPatternCss } from './sprites/patterns.js';
 import type { Horse } from '../shared/types.js';
 
@@ -114,19 +113,26 @@ async function initSplash() {
       condEl.textContent = `${lead} ${crowdSentence}`;
     }
 
-    renderSplashLaneLabels(today.horses, visualTrack);
+    const stable = await fetchStableState(today.day);
+    const outfits = stable.available ? extractOutfitsFromStable(stable.horses) : undefined;
+    const displayHorses = today.horses.map((h) => ({
+      ...h,
+      name: stable.horses[h.id]?.customName?.name ?? h.name,
+    }));
+
+    renderSplashLaneLabels(displayHorses, visualTrack);
 
     const canvas = document.getElementById('splashCanvas') as HTMLCanvasElement | null;
     if (canvas) {
       const ctx = canvas.getContext('2d');
       if (ctx) {
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        renderSplashGateScene(ctx, today.horses, today.conditions, 0, visualTrack);
+        renderSplashGateScene(ctx, displayHorses, today.conditions, 0, visualTrack, outfits);
         if (!reducedMotion) {
           let tick = 0;
           window.setInterval(() => {
             tick++;
-            renderSplashGateScene(ctx, today.horses, today.conditions, tick, visualTrack);
+            renderSplashGateScene(ctx, displayHorses, today.conditions, tick, visualTrack, outfits);
           }, 120);
         }
       }

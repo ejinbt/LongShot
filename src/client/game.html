@@ -67,6 +67,16 @@
         </div>
         <div class="header-actions">
           <button
+            id="btn-open-stable"
+            class="club-hay-btn stamp-pop hidden"
+            type="button"
+            title="Open Stable Shop — Style horses with Hay"
+            aria-label="Open Stable Shop"
+          >
+            <span class="icon-slot" id="icon-masthead-hay" aria-hidden="true"></span>
+            <span class="hay-count" id="masthead-hay">0</span>
+          </button>
+          <button
             id="btn-open-standings"
             class="club-user club-user-btn stamp-pop"
             type="button"
@@ -643,6 +653,85 @@
           <div class="share-confirm-actions">
             <button id="btn-copy-share-text" class="btn-outline-sm" type="button">Copy Only</button>
             <button id="btn-confirm-share-post" class="btn-turf btn-share-confirm" type="button">Post as u/Tipster</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================
+           STABLE SHOP MODAL (HAY CURRENCY, 15 ACCESSORIES & USERNAME CLAIM)
+           ============================================== -->
+      <div class="overlay-scrim hidden" id="stable-shop-scrim" role="dialog" aria-modal="true" aria-labelledby="stable-modal-title">
+        <div class="stable-modal-card">
+          <div class="stable-head">
+            <div>
+              <span class="brass-eyebrow">SUBREDDIT STABLE · LOCKED PER RACE DAY</span>
+              <h3 class="stable-title" id="stable-modal-title">Stable Shop</h3>
+            </div>
+            <div class="stable-head-right">
+              <span class="stable-hay-pill" title="Your Hay balance (earned by playing; never reduces season points)">
+                <span class="icon-slot" id="icon-stable-hay" aria-hidden="true"></span>
+                <strong id="stable-hay-balance">0</strong>
+                <span class="stable-hay-unit">HAY</span>
+              </span>
+              <button id="btn-close-stable" class="modal-close-btn" type="button" aria-label="Close Stable Shop">✕</button>
+            </div>
+          </div>
+
+          <!-- 6-Horse Selector Strip -->
+          <div class="stable-horse-rail" id="stable-horse-rail" role="tablist" aria-label="Choose a horse to style">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Live Dual Preview (Portrait + Animated Gallop Sprite) -->
+          <div class="stable-preview-bar">
+            <div class="stable-preview-canvases">
+              <canvas id="stable-preview-portrait" class="stable-portrait-canvas" aria-label="Horse portrait preview"></canvas>
+              <canvas id="stable-preview-sprite" class="stable-sprite-canvas" width="120" height="84" aria-label="Horse gallop preview"></canvas>
+            </div>
+            <div class="stable-preview-info">
+              <div class="stable-preview-title-row">
+                <strong id="stable-horse-name">#1 Duke Thunder</strong>
+                <span class="stable-styled-badge hidden" id="stable-horse-badge">STYLED</span>
+              </div>
+              <p class="stable-preview-sub" id="stable-horse-sub">
+                Accessories & names show for everyone on this subreddit for today's race.
+              </p>
+            </div>
+          </div>
+
+          <!-- 4 Category Tabs -->
+          <div class="stable-tabs" role="tablist" aria-label="Stable Shop categories">
+            <button type="button" class="stable-tab active" data-stable-tab="head" role="tab" aria-selected="true">Head</button>
+            <button type="button" class="stable-tab" data-stable-tab="neck" role="tab" aria-selected="false">Face/Neck</button>
+            <button type="button" class="stable-tab" data-stable-tab="hooves" role="tab" aria-selected="false">Hooves</button>
+            <button type="button" class="stable-tab" data-stable-tab="name" role="tab" aria-selected="false">Name</button>
+          </div>
+
+          <!-- Scrollable Content Area (Accessory Grid OR Username Claim Panel) -->
+          <div class="stable-content" id="stable-content">
+            <div class="stable-acc-grid" id="stable-acc-grid"></div>
+            <div class="stable-name-panel hidden" id="stable-name-panel">
+              <div class="stable-name-plaque">
+                <span class="brass-eyebrow">SADDLE NAME CLAIM</span>
+                <h4 class="stable-name-headline" id="stable-name-headline">Ride as u/Tipster</h4>
+                <p class="stable-name-desc" id="stable-name-desc">
+                  Rename this runner to your verified Reddit username for the entire subreddit on today's race card, live commentary, and photo finish.
+                </p>
+                <div class="stable-name-rules">
+                  <span>Locked all day once claimed</span>
+                  <span>·</span>
+                  <span>1 name per player (3-day cooldown)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pinned Bottom Action Bar (Always visible, never clipped) -->
+          <div class="stable-footer" id="stable-footer">
+            <span class="stable-footer-note" id="stable-footer-note">Tap any item to preview & hear its sound</span>
+            <button id="btn-stable-claim" class="btn-crimson btn-stable-claim" type="button">
+              Equip · 120 Hay
+            </button>
           </div>
         </div>
       </div>

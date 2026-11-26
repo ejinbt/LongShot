@@ -3,6 +3,13 @@ import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../share
 import { simulateRace } from '../shared/engine.js';
 import { forecastFor } from '../shared/forecast.js';
 import { HORSE_PALETTES } from './sprites/horses.js';
+import {
+  ACCESSORY_BY_ID,
+  NAME_CLAIM_COST_HAY,
+  type AccessoryId,
+  type AccessorySlot,
+  type HorseOutfit,
+} from './sprites/accessories.js';
 import todayMock from '../../mock/today.json' with { type: 'json' };
 import crowdMock from '../../mock/crowd.json' with { type: 'json' };
 import resultMock from '../../mock/result.json' with { type: 'json' };
@@ -215,4 +222,278 @@ export async function postShareResult(
     throw new Error(err.error || 'Could not post result comment');
   }
   return { status: 'posted', message: 'Result posted as your Reddit reply!' };
+}
+
+/* ============================================================================
+   STABLE SHOP: HAY CURRENCY, DAILY-LOCKED ACCESSORIES & USERNAME CLAIMS
+   ============================================================================ */
+
+export interface HorseCustomization {
+  head?: { id: AccessoryId; by: string };
+  neck?: { id: AccessoryId; by: string };
+  hooves?: { id: AccessoryId; by: string };
+  customName?: { name: string; by: string };
+}
+
+export interface StableState {
+  hay: number;
+  day: number;
+  horses: Record<number, HorseCustomization>;
+  myClaimedNameDay?: number;
+  myStyledHorseIds?: number[];
+  available: boolean;
+}
+
+export type StableClaimSlot = AccessorySlot | 'name';
+
+const STORAGE_MOCK_STABLE_KEY = 'daily_derby_mock_stable_v1';
+
+interface MockStableStore {
+  hay: number;
+  day: number;
+  horses: Record<number, HorseCustomization>;
+  myClaimedNameDay?: number;
+  myStyledHorseIds: number[];
+  awardedTipDay?: number;
+  awardedResultDay?: number;
+}
+
+function loadMockStable(day: number): MockStableStore {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_MOCK_STABLE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as MockStableStore;
+      if (parsed && typeof parsed.hay === 'number') {
+        if (parsed.day !== day) {
+          // Fresh race day: reset all daily horse slots while preserving Hay & cooldown!
+          const fresh: MockStableStore = {
+            hay: parsed.hay,
+            day,
+            horses: {
+              2: { head: { id: 'flower_crown', by: 'u/TurfWizard' } },
+            },
+            myClaimedNameDay: parsed.myClaimedNameDay,
+            myStyledHorseIds: [],
+          };
+          saveMockStable(fresh);
+          return fresh;
+        }
+        return {
+          ...parsed,
+          horses: parsed.horses || {},
+          myStyledHorseIds: Array.isArray(parsed.myStyledHorseIds) ? parsed.myStyledHorseIds : [],
+        };
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  // Default preview balance (680 Hay) + 1 community-styled horse so both open & locked states are visible
+  const seeded: MockStableStore = {
+    hay: 680,
+    day,
+    horses: {
+      2: { head: { id: 'flower_crown', by: 'u/TurfWizard' } },
+    },
+    myStyledHorseIds: [],
+  };
+  saveMockStable(seeded);
+  return seeded;
+}
+
+function saveMockStable(store: MockStableStore) {
+  try {
+    window.localStorage.setItem(STORAGE_MOCK_STABLE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function extractOutfitsFromStable(horses: Record<number, HorseCustomization>): Record<number, HorseOutfit> {
+  const out: Record<number, HorseOutfit> = {};
+  for (const [key, cust] of Object.entries(horses)) {
+    const id = Number(key);
+    if (!Number.isFinite(id) || !cust) continue;
+    const outfit: HorseOutfit = {};
+    if (cust.head) outfit.head = cust.head.id;
+    if (cust.neck) outfit.neck = cust.neck.id;
+    if (cust.hooves) outfit.hooves = cust.hooves.id;
+    if (outfit.head || outfit.neck || outfit.hooves) {
+      out[id] = outfit;
+    }
+  }
+  return out;
+}
+
+export function getMockStableSnapshot(day: number): StableState | null {
+  if (!USE_MOCK) return null;
+  const s = loadMockStable(day);
+  return {
+    hay: s.hay,
+    day: s.day,
+    horses: s.horses,
+    myClaimedNameDay: s.myClaimedNameDay,
+    myStyledHorseIds: s.myStyledHorseIds,
+    available: true,
+  };
+}
+
+export function awardMockHay(
+  day: number,
+  reason: 'tip' | 'result',
+  amount: number
+): { awarded: number; hay: number } {
+  if (!USE_MOCK || amount <= 0) return { awarded: 0, hay: 0 };
+  const store = loadMockStable(day);
+  if (reason === 'tip' && store.awardedTipDay === day) {
+    return { awarded: 0, hay: store.hay };
+  }
+  if (reason === 'result' && store.awardedResultDay === day) {
+    return { awarded: 0, hay: store.hay };
+  }
+  store.hay += amount;
+  if (reason === 'tip') store.awardedTipDay = day;
+  if (reason === 'result') store.awardedResultDay = day;
+  saveMockStable(store);
+  return { awarded: amount, hay: store.hay };
+}
+
+export async function fetchStableState(day: number): Promise<StableState> {
+  if (USE_MOCK) {
+    const store = loadMockStable(day);
+    return {
+      hay: store.hay,
+      day: store.day,
+      horses: store.horses,
+      myClaimedNameDay: store.myClaimedNameDay,
+      myStyledHorseIds: store.myStyledHorseIds,
+      available: true,
+    };
+  }
+  try {
+    const res = await fetch(`/api/stable?day=${encodeURIComponent(String(day))}`);
+    if (res.status === 404 || res.status === 501) {
+      return { hay: 0, day, horses: {}, available: false };
+    }
+    if (!res.ok) {
+      return { hay: 0, day, horses: {}, available: false };
+    }
+    const data = (await res.json()) as Partial<StableState>;
+    return {
+      hay: typeof data.hay === 'number' ? data.hay : 0,
+      day: typeof data.day === 'number' ? data.day : day,
+      horses: data.horses ?? {},
+      myClaimedNameDay: data.myClaimedNameDay,
+      myStyledHorseIds: data.myStyledHorseIds ?? [],
+      available: true,
+    };
+  } catch {
+    return { hay: 0, day, horses: {}, available: false };
+  }
+}
+
+export async function claimStableItem(payload: {
+  day: number;
+  horseId: number;
+  slot: StableClaimSlot;
+  accessoryId?: AccessoryId;
+  userHandle?: string;
+}): Promise<StableState> {
+  if (USE_MOCK) {
+    const store = loadMockStable(payload.day);
+    const by = payload.userHandle || 'u/Tipster';
+    const current = store.horses[payload.horseId] ?? {};
+
+    if (payload.slot === 'name') {
+      if (current.customName) {
+        throw new Error(`Already claimed today by ${current.customName.by}`);
+      }
+      if (
+        typeof store.myClaimedNameDay === 'number' &&
+        payload.day - store.myClaimedNameDay < 3
+      ) {
+        const readyDay = store.myClaimedNameDay + 3;
+        throw new Error(`Name cooldown active (available Day ${String(readyDay).padStart(2, '0')})`);
+      }
+      if (store.hay < NAME_CLAIM_COST_HAY) {
+        throw new Error(`Need ${NAME_CLAIM_COST_HAY} Hay to claim a horse name`);
+      }
+      const cleanName = by.replace(/^u\//i, '');
+      store.hay -= NAME_CLAIM_COST_HAY;
+      store.myClaimedNameDay = payload.day;
+      store.horses[payload.horseId] = {
+        ...current,
+        customName: { name: cleanName, by },
+      };
+      saveMockStable(store);
+      return {
+        hay: store.hay,
+        day: store.day,
+        horses: store.horses,
+        myClaimedNameDay: store.myClaimedNameDay,
+        myStyledHorseIds: store.myStyledHorseIds,
+        available: true,
+      };
+    }
+
+    const acc = payload.accessoryId ? ACCESSORY_BY_ID[payload.accessoryId] : undefined;
+    if (!acc || acc.slot !== payload.slot) {
+      throw new Error('Invalid accessory selection');
+    }
+    if (current[payload.slot]) {
+      throw new Error(`Slot already styled today by ${current[payload.slot]!.by}`);
+    }
+    if (
+      store.myStyledHorseIds.length > 0 &&
+      !store.myStyledHorseIds.includes(payload.horseId)
+    ) {
+      throw new Error(`You can style 1 horse per race day (Horse #${store.myStyledHorseIds[0]})`);
+    }
+    if (store.hay < acc.costHay) {
+      throw new Error(`Need ${acc.costHay} Hay for ${acc.name}`);
+    }
+
+    store.hay -= acc.costHay;
+    if (!store.myStyledHorseIds.includes(payload.horseId)) {
+      store.myStyledHorseIds.push(payload.horseId);
+    }
+    store.horses[payload.horseId] = {
+      ...current,
+      [payload.slot]: { id: acc.id, by },
+    };
+    saveMockStable(store);
+    return {
+      hay: store.hay,
+      day: store.day,
+      horses: store.horses,
+      myClaimedNameDay: store.myClaimedNameDay,
+      myStyledHorseIds: store.myStyledHorseIds,
+      available: true,
+    };
+  }
+
+  const res = await fetch('/api/stable/claim', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      day: payload.day,
+      horseId: payload.horseId,
+      slot: payload.slot,
+      accessoryId: payload.accessoryId,
+    }),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not claim stable customization');
+  }
+  const data = (await res.json()) as Partial<StableState>;
+  return {
+    hay: typeof data.hay === 'number' ? data.hay : 0,
+    day: typeof data.day === 'number' ? data.day : payload.day,
+    horses: data.horses ?? {},
+    myClaimedNameDay: data.myClaimedNameDay,
+    myStyledHorseIds: data.myStyledHorseIds ?? [],
+    available: true,
+  };
 }
