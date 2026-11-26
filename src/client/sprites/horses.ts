@@ -33,12 +33,42 @@ export interface HorsePalette {
   hasDapples: boolean;
   hasRoanMuzzle: boolean;
   isNervous: boolean;
+  hasGlowingRedEyes?: boolean;
+  isUnicorn?: boolean;
 }
+
+export type TrackFitLevel = 'loves' | 'neutral' | 'hates';
+
+export interface HorseTrackFit {
+  mud: TrackFitLevel;
+  snow: TrackFitLevel;
+  night: TrackFitLevel;
+}
+
+// Client fallback track-fit profiles for Snow and Night (overridden automatically
+// when backend/shared Horse objects include native `snow` and `night` fields).
+export const HORSE_TRACK_FIT: Record<number, HorseTrackFit> = {
+  1: { mud: 'hates', snow: 'hates', night: 'loves' },
+  2: { mud: 'loves', snow: 'loves', night: 'neutral' },
+  3: { mud: 'loves', snow: 'neutral', night: 'hates' },
+  4: { mud: 'neutral', snow: 'neutral', night: 'loves' },
+  5: { mud: 'neutral', snow: 'loves', night: 'loves' },
+  6: { mud: 'hates', snow: 'loves', night: 'neutral' },
+};
+
+const UNICORN_MANE_BANDS = [
+  ['#FF7AB8', '#D14B8C'], // Rose pink
+  ['#FFAC6B', '#D47A3B'], // Warm peach
+  ['#FFE169', '#C9A732'], // Sunbeam gold
+  ['#6CE6C2', '#3AB08D'], // Mint aqua
+  ['#72BAFF', '#4486CC'], // Sky blue
+  ['#BA85FF', '#8450CC'], // Soft violet
+];
 
 export const HORSE_PALETTES: Record<number, HorsePalette> = {
   1: {
     id: 1,
-    name: 'Thunderhoof',
+    name: 'Duke Thunder',
     coat: '#943F24',
     coatDark: '#5E2311',
     coatLight: '#C05E3E',
@@ -68,7 +98,7 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
   },
   2: {
     id: 2,
-    name: 'Mudlark',
+    name: 'Bella Rose',
     coat: '#959DA4',
     coatDark: '#636B73',
     coatLight: '#C6CDD3',
@@ -98,7 +128,7 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
   },
   3: {
     id: 3,
-    name: 'Biscuit',
+    name: 'Sir Biscuit',
     coat: '#CC8D44',
     coatDark: '#945E23',
     coatLight: '#E8B26B',
@@ -129,13 +159,13 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
   4: {
     id: 4,
     name: 'Lady Zoom',
-    coat: '#373942',
-    coatDark: '#1E2028',
-    coatLight: '#595E6D',
-    mane: '#191A20',
-    maneDark: '#0F1014',
-    marking: '#F5EFE6',
-    hoof: '#141418',
+    coat: '#A65332',
+    coatDark: '#6E3119',
+    coatLight: '#D17852',
+    mane: '#381B11',
+    maneDark: '#1F0E08',
+    marking: '#F7EFE4',
+    hoof: '#1C1614',
     saddle: '#FBF7EE',
     silk: '#E37C34',
     silkDark: '#A85016',
@@ -146,8 +176,8 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
     boot: '#1C1612',
     leather: '#472816',
     brass: '#E8BC4E',
-    outline: '#0E0E12',
-    eye: '#101014',
+    outline: '#1B110D',
+    eye: '#140F0D',
     eyeGlint: '#FFFFFF',
     dust: '#B09671',
     hasBlaze: true,
@@ -158,14 +188,14 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
   },
   5: {
     id: 5,
-    name: 'Old Rusty',
-    coat: '#A85336',
-    coatDark: '#70321E',
-    coatLight: '#CC7758',
-    mane: '#4F2417',
-    maneDark: '#2E130B',
-    marking: '#DDD4C5',
-    hoof: '#261D18',
+    name: 'King Midnight',
+    coat: '#16161C',
+    coatDark: '#0A0A0E',
+    coatLight: '#343747',
+    mane: '#0D0D12',
+    maneDark: '#050508',
+    marking: '#2A2C38',
+    hoof: '#08080B',
     saddle: '#FBF7EE',
     silk: '#238073',
     silkDark: '#15544B',
@@ -173,48 +203,50 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
     silkPattern: 'stripes',
     skin: '#EFC097',
     breeches: '#F4EFE4',
-    boot: '#2B1B12',
-    leather: '#3E2212',
-    brass: '#E2B448',
-    outline: '#1F140F',
-    eye: '#140F0D',
-    eyeGlint: '#FFFFFF',
-    dust: '#B09671',
+    boot: '#141214',
+    leather: '#241816',
+    brass: '#E8BC4E',
+    outline: '#050507',
+    eye: '#F01E2C',
+    eyeGlint: '#FFB3BA',
+    dust: '#6E665C',
     hasBlaze: false,
     hasSocks: false,
-    hasDapples: true,
-    hasRoanMuzzle: true,
+    hasDapples: false,
+    hasRoanMuzzle: false,
     isNervous: false,
+    hasGlowingRedEyes: true,
   },
   6: {
     id: 6,
-    name: 'Comet Kid',
-    coat: '#CFA367',
-    coatDark: '#946C3B',
-    coatLight: '#E8C28B',
-    mane: '#261E19',
-    maneDark: '#140F0C',
-    marking: '#F7F1E6',
-    hoof: '#1D1816',
-    saddle: '#FBF7EE',
-    silk: '#7D4AC4',
-    silkDark: '#51298C',
-    silkAccent: '#F7F1E6',
+    name: 'Princess Aurora',
+    coat: '#FAF6FD',
+    coatDark: '#DDD0EA',
+    coatLight: '#FFFFFF',
+    mane: '#FF7AB8',
+    maneDark: '#B884FF',
+    marking: '#FFFFFF',
+    hoof: '#D9B668',
+    saddle: '#FFFDF7',
+    silk: '#8A4FD4',
+    silkDark: '#5A2BA0',
+    silkAccent: '#FFE485',
     silkPattern: 'star',
     skin: '#EFC097',
-    breeches: '#F4EFE4',
-    boot: '#241A13',
-    leather: '#3E2414',
-    brass: '#E8BC4E',
-    outline: '#1C1510',
-    eye: '#140F0D',
+    breeches: '#FFFDF7',
+    boot: '#3B234A',
+    leather: '#6B4882',
+    brass: '#F5CA4C',
+    outline: '#382647',
+    eye: '#4D2B7A',
     eyeGlint: '#FFFFFF',
-    dust: '#B09671',
+    dust: '#EEDDFC',
     hasBlaze: true,
     hasSocks: false,
     hasDapples: false,
     hasRoanMuzzle: false,
     isNervous: true,
+    isUnicorn: true,
   },
 };
 
@@ -618,10 +650,24 @@ function resolvePixelColor(
       return pal.coatDark;
     case 'H':
       return pal.coatLight;
-    case 'M':
+    case 'M': {
+      if (pal.isUnicorn) {
+        const band = isPortrait
+          ? Math.floor((row + col * 0.45) / 2.6) % UNICORN_MANE_BANDS.length
+          : (row + col) % UNICORN_MANE_BANDS.length;
+        return UNICORN_MANE_BANDS[(band + UNICORN_MANE_BANDS.length) % UNICORN_MANE_BANDS.length][0];
+      }
       return pal.mane;
-    case 'N':
+    }
+    case 'N': {
+      if (pal.isUnicorn) {
+        const band = isPortrait
+          ? Math.floor((row + col * 0.45) / 2.6) % UNICORN_MANE_BANDS.length
+          : (row + col) % UNICORN_MANE_BANDS.length;
+        return UNICORN_MANE_BANDS[(band + UNICORN_MANE_BANDS.length) % UNICORN_MANE_BANDS.length][1];
+      }
       return pal.maneDark;
+    }
     case 'W': {
       const isHeadArea = isPortrait || row <= 15;
       if (isHeadArea) {
@@ -724,11 +770,18 @@ export function drawHorseSprite(
     ctx.fillRect(Math.round(x + 6 * scale), shadowY + Math.round(scale * 0.5), Math.round(27 * scale), Math.round(scale));
   }
 
+  let eyeRow = -1;
+  let eyeCol = -1;
+
   for (let row = 0; row < grid.length; row++) {
     const line = grid[row];
     for (let col = 0; col < line.length; col++) {
       const ch = line[col];
       if (ch === '.') continue;
+      if (ch === 'E') {
+        eyeRow = row;
+        eyeCol = col;
+      }
 
       const color = resolvePixelColor(ch, pal, row, col, false);
       if (!color) continue;
@@ -741,6 +794,38 @@ export function drawHorseSprite(
         Math.ceil(scale)
       );
     }
+  }
+
+  // Pure Black stallion: piercing glowing crimson eye accent
+  if (pal.hasGlowingRedEyes && eyeRow >= 0 && eyeCol >= 0) {
+    const ex = Math.round(x + eyeCol * scale);
+    const ey = Math.round(y + eyeRow * scale);
+    ctx.fillStyle = 'rgba(255, 32, 48, 0.35)';
+    ctx.fillRect(ex - Math.ceil(scale), ey - Math.ceil(scale), Math.ceil(scale * 3), Math.ceil(scale * 3));
+    ctx.fillStyle = '#FF2638';
+    ctx.fillRect(ex, ey, Math.ceil(scale), Math.ceil(scale));
+    ctx.fillStyle = '#FFD1D6';
+    ctx.fillRect(ex - Math.round(scale * 0.5), ey, Math.max(1, Math.floor(scale * 0.7)), Math.max(1, Math.floor(scale * 0.7)));
+  }
+
+  // Unicorn: gleaming angled golden-iridescent horn rising gracefully from forehead
+  if (pal.isUnicorn && eyeRow >= 0 && eyeCol >= 0) {
+    const hx = eyeCol + 1;
+    const hy = eyeRow - 2;
+    const hornPixels: Array<[number, number, string]> = [
+      [hx, hy, '#E6B43C'],
+      [hx + 1, hy - 1, '#FFF5C2'],
+      [hx + 2, hy - 2, '#F7CA4D'],
+      [hx + 3, hy - 3, '#FFFCE8'],
+      [hx + 4, hy - 4, '#FFB6E4'],
+    ];
+    for (const [cx, cy, colHex] of hornPixels) {
+      ctx.fillStyle = colHex;
+      ctx.fillRect(Math.round(x + cx * scale), Math.round(y + cy * scale), Math.ceil(scale), Math.ceil(scale));
+    }
+    // Delicate starlight glint near horn tip
+    ctx.fillStyle = 'rgba(255, 244, 194, 0.55)';
+    ctx.fillRect(Math.round(x + (hx + 4) * scale), Math.round(y + (hy - 5) * scale), Math.ceil(scale), Math.ceil(scale));
   }
 
   // Crisp pixel lane number right on the white saddle cloth
@@ -765,13 +850,22 @@ export function renderHorsePortraitToCanvas(
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Vintage racing program cream backdrop with subtle turf horizon
-  ctx.fillStyle = '#EDE5D3';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#DFD5BF';
-  ctx.fillRect(0, 22 * scale, canvas.width, 10 * scale);
-  ctx.fillStyle = '#D4C8AE';
-  ctx.fillRect(0, 22 * scale, canvas.width, scale);
+  // Vintage racing program backdrop (luminous soft pearl-lavender tint for Unicorn)
+  if (pal.isUnicorn) {
+    ctx.fillStyle = '#F3ECF9';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#E5D9F2';
+    ctx.fillRect(0, 22 * scale, canvas.width, 10 * scale);
+    ctx.fillStyle = '#D7C4EB';
+    ctx.fillRect(0, 22 * scale, canvas.width, scale);
+  } else {
+    ctx.fillStyle = '#EDE5D3';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#DFD5BF';
+    ctx.fillRect(0, 22 * scale, canvas.width, 10 * scale);
+    ctx.fillStyle = '#D4C8AE';
+    ctx.fillRect(0, 22 * scale, canvas.width, scale);
+  }
 
   // Draw 32x32 thoroughbred portrait
   for (let row = 0; row < HORSE_PORTRAIT_GRID.length; row++) {
@@ -786,10 +880,61 @@ export function renderHorsePortraitToCanvas(
     }
   }
 
-  // Nervous horses get a subtle wide-eyed sclera pixel
-  if (pal.isNervous) {
+  // Pure Black stallion: dramatic glowing crimson-ruby eye detail
+  if (pal.hasGlowingRedEyes) {
+    ctx.fillStyle = 'rgba(255, 30, 46, 0.32)';
+    ctx.fillRect(19 * scale, 9 * scale, 4 * scale, 4 * scale);
+    ctx.fillStyle = '#E61726';
+    ctx.fillRect(20 * scale, 10 * scale, 2 * scale, 2 * scale);
+    ctx.fillStyle = '#FF5967';
+    ctx.fillRect(20 * scale, 10 * scale, scale, scale);
+    ctx.fillStyle = '#FFE0E3';
+    ctx.fillRect(19 * scale, 10 * scale, scale, scale);
+  } else if (pal.isNervous && !pal.isUnicorn) {
+    // Nervous horses get a subtle wide-eyed sclera pixel
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(21 * scale, 11 * scale, scale, scale);
+  }
+
+  // Unicorn: sculpted golden-iridescent spiral horn + luminous eye + delicate starlight sparkles
+  if (pal.isUnicorn) {
+    // Radiant violet-blue eye with bright shimmer
+    ctx.fillStyle = '#5F3899';
+    ctx.fillRect(20 * scale, 10 * scale, 2 * scale, 2 * scale);
+    ctx.fillStyle = '#B894FF';
+    ctx.fillRect(21 * scale, 11 * scale, scale, scale);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(19 * scale, 10 * scale, scale, scale);
+
+    // Sculpted spiral golden horn rising from forehead
+    const portraitHorn: Array<[number, number, string]> = [
+      // Base collar on forehead
+      [21, 7, '#B08227'], [22, 7, '#F5CA4C'], [23, 7, '#FFF7CC'],
+      [22, 6, '#B08227'], [23, 6, '#FFE07D'], [24, 6, '#FFFCE8'],
+      [23, 5, '#D49E32'], [24, 5, '#FFF5C2'], [25, 5, '#FFB8E6'],
+      [24, 4, '#B08227'], [25, 4, '#F5CA4C'], [26, 4, '#FFFCE8'],
+      [25, 3, '#D49E32'], [26, 3, '#FFE585'], [27, 3, '#FFB8E6'],
+      [26, 2, '#F5CA4C'], [27, 2, '#FFFCE8'],
+      [27, 1, '#FFFCE8'], [28, 1, '#FFD1EE'],
+    ];
+    for (const [cx, cy, colHex] of portraitHorn) {
+      ctx.fillStyle = colHex;
+      ctx.fillRect(cx * scale, cy * scale, scale, scale);
+    }
+
+    // Soft pastel 4-point starlight sparkles framing the portrait
+    const sparkles: Array<[number, number, string]> = [
+      [5, 4, '#FFE169'],
+      [29, 7, '#FF94CC'],
+      [3, 18, '#7AC2FF'],
+    ];
+    for (const [sx, sy, colHex] of sparkles) {
+      ctx.fillStyle = colHex;
+      ctx.fillRect(sx * scale, (sy - 1) * scale, scale, 3 * scale);
+      ctx.fillRect((sx - 1) * scale, sy * scale, 3 * scale, scale);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(sx * scale, sy * scale, scale, scale);
+    }
   }
 
   // Patterned Silk Corner Shield (bottom-right)

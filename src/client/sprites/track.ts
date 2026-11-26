@@ -1,11 +1,18 @@
 // Handcrafted 16-bit Pixel-Art Racecourse World Renderer (440x240 native pixel space)
-// Features: Parallax sky/clouds/rain, countryside hills, vintage Ascot-style grandstand,
-// animated spectators (quiet vs loud wave), tote clock tower, opening starting gates,
-// 6-lane textured dry/muddy track with puddles, furlong poles, hoof particle system,
+// Features: Parallax sky/clouds/rain/snow/night-stars, countryside hills, vintage Ascot-style grandstand,
+// animated spectators (quiet vs loud wave), tote clock tower, warm night floodlights & string lanterns,
+// opening starting gates, 6-lane textured dry/muddy/snow/night track, furlong poles, hoof particle system,
 // checkered finish wire, and bottom progress radar bar.
 
 import type { Horse, RaceCard } from '../../shared/types.js';
 import { drawHorseSprite, drawTinyDigit, HORSE_PALETTES, type HorseFrameKind } from './horses.js';
+
+export type VisualTrack = 'dry' | 'muddy' | 'snow' | 'night';
+
+export function normalizeVisualTrack(track?: string): VisualTrack {
+  if (track === 'muddy' || track === 'snow' || track === 'night') return track;
+  return 'dry';
+}
 
 export const CANVAS_W = 440;
 export const CANVAS_H = 240;
@@ -15,6 +22,19 @@ const LANE_H = 23; // 6 lanes * 23 = 138px (Y = 88..226)
 const START_WORLD_X = 56;
 const RUN_WORLD_DIST = 1580; // Smooth ~5.7px/tick camera rush
 const FINISH_WORLD_X = START_WORLD_X + RUN_WORLD_DIST;
+
+// Rhythmic stadium floodlight pylon world X positions along the course + flanking finish wire
+const FLOODLIGHT_WORLD_XS = [
+  START_WORLD_X + 26,
+  START_WORLD_X + 220,
+  START_WORLD_X + 430,
+  START_WORLD_X + 640,
+  START_WORLD_X + 850,
+  START_WORLD_X + 1060,
+  START_WORLD_X + 1270,
+  FINISH_WORLD_X - 42,
+  FINISH_WORLD_X + 36,
+];
 
 interface Particle {
   x: number;
@@ -55,6 +75,13 @@ interface TurfSpeck {
   dark: boolean;
 }
 
+interface NightStar {
+  x: number;
+  y: number;
+  phase: number;
+  bright: boolean;
+}
+
 function seededRand(seed: number): () => number {
   let s = seed % 2147483647;
   if (s <= 0) s += 2147483646;
@@ -66,6 +93,7 @@ function seededRand(seed: number): () => number {
 
 export class RaceTrackRenderer {
   private conditions: RaceCard['conditions'];
+  private visualTrack: VisualTrack;
   private horses: Horse[];
   private day: number;
   private tipHorseId: number | null = null;
@@ -73,15 +101,31 @@ export class RaceTrackRenderer {
   private spectators: Spectator[] = [];
   private puddles: Puddle[] = [];
   private specks: TurfSpeck[] = [];
+  private stars: NightStar[] = [];
   private particles: Particle[] = [];
   private cameraX = 0;
   private finishBurstFired = false;
 
-  constructor(horses: Horse[], conditions: RaceCard['conditions'], day = 1) {
+  constructor(
+    horses: Horse[],
+    conditions: RaceCard['conditions'],
+    day = 1,
+    visualTrackOverride?: VisualTrack
+  ) {
     this.horses = horses;
     this.conditions = conditions;
+    this.visualTrack = visualTrackOverride ?? normalizeVisualTrack(conditions.track);
     this.day = day;
     this.generateWorldDetails();
+  }
+
+  public setVisualTrack(track: VisualTrack) {
+    this.visualTrack = track;
+    this.particles = [];
+  }
+
+  public getVisualTrack(): VisualTrack {
+    return this.visualTrack;
   }
 
   public setTipHorse(horseId: number | null) {
@@ -159,16 +203,32 @@ export class RaceTrackRenderer {
         dark: rand() > 0.45,
       });
     }
+
+    // 3. Seeded stars across the night sky
+    this.stars = [];
+    for (let i = 0; i < 42; i++) {
+      this.stars.push({
+        x: Math.floor(rand() * CANVAS_W),
+        y: 2 + Math.floor(rand() * 24),
+        phase: rand() * Math.PI * 2,
+        bright: rand() > 0.65,
+      });
+    }
   }
 
   private spawnHoofParticles(worldX: number, worldY: number, isStumble: boolean) {
-    const isMuddy = this.conditions.track === 'muddy';
+    const track = this.visualTrack;
     const count = isStumble ? 7 : 2;
 
     for (let i = 0; i < count; i++) {
-      const colors = isMuddy
-        ? ['#3D2B1A', '#4F3823', '#8CA3B0']
-        : ['#D9BC8E', '#C4A170', '#8F6B43'];
+      const colors =
+        track === 'muddy'
+          ? ['#3D2B1A', '#4F3823', '#8CA3B0']
+          : track === 'snow'
+            ? ['#FFFFFF', '#DCE8F2', '#9FB4C7']
+            : track === 'night'
+              ? ['#DDA963', '#B07D42', '#6E4E2E']
+              : ['#D9BC8E', '#C4A170', '#8F6B43'];
       const color = colors[Math.floor(Math.random() * colors.length)];
 
       this.particles.push({
@@ -180,7 +240,7 @@ export class RaceTrackRenderer {
         maxLife: isStumble ? 14 + Math.floor(Math.random() * 8) : 9 + Math.floor(Math.random() * 6),
         color,
         size: isStumble && Math.random() > 0.5 ? 2 : 1,
-        gravity: 0.14,
+        gravity: track === 'snow' ? 0.09 : 0.14,
       });
     }
   }
@@ -252,23 +312,28 @@ export class RaceTrackRenderer {
     }
 
     const camX = Math.round(this.cameraX);
-    const isMuddy = this.conditions.track === 'muddy';
+    const track = this.visualTrack;
     const isLoud = this.conditions.crowd === 'loud';
 
     // 2. Sky & Banded Horizon (Y = 0..34)
-    this.drawSky(ctx, camX, tick, isMuddy);
+    this.drawSky(ctx, camX, tick, track);
 
     // 3. Distant Hills & Cypress Treeline (Parallax 0.18x, Y = 20..42)
-    this.drawCountryside(ctx, camX, isMuddy);
+    this.drawCountryside(ctx, camX, track);
 
     // 4. Vintage Grandstand, Tote Tower & Animated Crowd (Parallax 0.55x, Y = 20..82)
-    this.drawGrandstandAndCrowd(ctx, camX, tick, isMuddy, isLoud, opts.isRacing, focusWorldX);
+    this.drawGrandstandAndCrowd(ctx, camX, tick, track, isLoud, opts.isRacing, focusWorldX);
+
+    // 4B. Night Stadium Floodlight Pylon Towers & Warm Volumetric Cones (behind top rail)
+    if (track === 'night') {
+      this.drawNightFloodlightTowers(ctx, camX, tick);
+    }
 
     // 5. Top White Timber Rail & Furlong Marker Poles (Parallax 1.0x, Y = 76..88)
-    this.drawTopRailAndMarkers(ctx, camX);
+    this.drawTopRailAndMarkers(ctx, camX, track);
 
-    // 6. 6-Lane Textured Dirt / Muddy Track (Y = 88..226)
-    this.drawTrackSurface(ctx, camX, isMuddy);
+    // 6. 6-Lane Textured Dirt / Muddy / Snow / Night Track (Y = 88..226)
+    this.drawTrackSurface(ctx, camX, track);
 
     // 7. Starting Gate Back Frame (worldX = START_WORLD_X)
     this.drawStartingGate(ctx, camX, opts.isRacing || opts.finished);
@@ -344,6 +409,33 @@ export class RaceTrackRenderer {
         showNumber: true,
       });
 
+      // Unicorn delicate pastel starlight trail while galloping or idling
+      if (HORSE_PALETTES[horse.id]?.isUnicorn && (opts.isRacing ? tick % 3 === 0 : tick % 10 === 0)) {
+        const sparkColors = ['#FFF6C2', '#FF94CC', '#8CC8FF', '#C79BFF'];
+        this.particles.push({
+          x: worldX + 4 + Math.random() * 14,
+          y: screenY + 6 + Math.random() * 11,
+          vx: opts.isRacing ? -0.9 - Math.random() * 0.9 : (Math.random() - 0.5) * 0.3,
+          vy: -0.35 - Math.random() * 0.45,
+          life: 0,
+          maxLife: 14 + Math.floor(Math.random() * 8),
+          color: sparkColors[Math.floor(Math.random() * sparkColors.length)],
+          size: 1,
+          gravity: 0.01,
+        });
+      }
+
+      // Cold-air horse breath vapor puffs on snow tracks
+      if (track === 'snow') {
+        const breathCycle = (tick + i * 11) % 24;
+        if (breathCycle < 10) {
+          const bx = screenX + 31 + Math.floor(breathCycle * 0.6);
+          const by = screenY + 7 - Math.floor(breathCycle * 0.35);
+          ctx.fillStyle = breathCycle < 5 ? 'rgba(242, 249, 255, 0.72)' : 'rgba(225, 240, 252, 0.38)';
+          ctx.fillRect(bx, by, breathCycle < 6 ? 2 : 3, 2);
+        }
+      }
+
       // Crisp floating gold pixel pointer above the player's tipped horse
       if (this.tipHorseId === horse.id && !isStumbling) {
         const bob = Math.floor(tick / 8) % 2;
@@ -379,22 +471,31 @@ export class RaceTrackRenderer {
       drawTinyDigit(ctx, lag.id, 6, ly + 2, '#FFFFFF', 1);
     }
 
-    // 10. Foreground White Rail + Lush Turf Verge (Parallax 1.05x, Y = 224..233)
-    this.drawForegroundRail(ctx, camX);
+    // 10. Foreground White Rail + Lush Turf / Snow / Night Verge (Parallax 1.05x, Y = 224..233)
+    this.drawForegroundRail(ctx, camX, track);
 
-    // 11. Rain Streaks Overlay (when muddy)
-    if (isMuddy) {
+    // 11. Weather & Night Lighting Atmosphere Overlay
+    if (track === 'muddy') {
       this.drawRainOverlay(ctx, tick);
+    } else if (track === 'snow') {
+      this.drawSnowOverlay(ctx, tick);
+    } else if (track === 'night') {
+      this.drawNightWarmOverlay(ctx, camX, tick);
     }
 
     // 12. Native Pixel Progress Radar Bar (Y = 233..240)
     this.drawProgressRadar(ctx, positions);
   }
 
-  private drawSky(ctx: CanvasRenderingContext2D, camX: number, tick: number, isMuddy: boolean) {
-    const bands = isMuddy
-      ? ['#4A5561', '#5D6975', '#737F8A', '#8A949C']
-      : ['#7FA3BD', '#9BB8CC', '#C2D4D4', '#E5DFC8'];
+  private drawSky(ctx: CanvasRenderingContext2D, camX: number, tick: number, track: VisualTrack) {
+    const bands =
+      track === 'muddy'
+        ? ['#4A5561', '#5D6975', '#737F8A', '#8A949C']
+        : track === 'snow'
+          ? ['#889DB2', '#A3B5C7', '#C0CEDC', '#DAE3EC']
+          : track === 'night'
+            ? ['#090E1F', '#0F172E', '#162140', '#202D50']
+            : ['#7FA3BD', '#9BB8CC', '#C2D4D4', '#E5DFC8'];
 
     const bandH = 8;
     for (let i = 0; i < bands.length; i++) {
@@ -402,10 +503,52 @@ export class RaceTrackRenderer {
       ctx.fillRect(0, i * bandH, CANVAS_W, bandH);
     }
 
+    if (track === 'night') {
+      // Subtle twinkling night stars
+      for (const st of this.stars) {
+        const sx = ((st.x - Math.round(camX * 0.02)) % CANVAS_W + CANVAS_W) % CANVAS_W;
+        const twinkle = Math.sin(tick * 0.14 + st.phase);
+        if (twinkle < -0.55) continue;
+        ctx.fillStyle = st.bright && twinkle > 0.35 ? '#FFF5D6' : 'rgba(220, 232, 255, 0.65)';
+        ctx.fillRect(sx, st.y, 1, 1);
+      }
+
+      // Warm pale crescent moon in the upper-right sky
+      const mx = 368 - Math.round(camX * 0.015);
+      const my = 6;
+      const moonHalo = ctx.createRadialGradient(mx + 4, my + 4, 2, mx + 4, my + 4, 18);
+      moonHalo.addColorStop(0, 'rgba(255, 240, 194, 0.22)');
+      moonHalo.addColorStop(1, 'rgba(255, 240, 194, 0)');
+      ctx.fillStyle = moonHalo;
+      ctx.fillRect(mx - 14, my - 14, 36, 36);
+
+      ctx.fillStyle = '#FFF4CC';
+      ctx.fillRect(mx + 2, my, 4, 1);
+      ctx.fillRect(mx + 1, my + 1, 3, 1);
+      ctx.fillRect(mx, my + 2, 3, 4);
+      ctx.fillRect(mx + 1, my + 6, 3, 1);
+      ctx.fillRect(mx + 2, my + 7, 5, 1);
+      ctx.fillRect(mx + 5, my + 6, 2, 1);
+    }
+
     // Slow drifting pixel cumulus clouds (parallax 0.06x)
     const cloudOffset = Math.round(camX * 0.06 + tick * 0.08);
-    const cloudFill = isMuddy ? '#6C7782' : '#FBF7EE';
-    const cloudShadow = isMuddy ? '#4F5A66' : '#D9DEC8';
+    const cloudFill =
+      track === 'muddy'
+        ? '#6C7782'
+        : track === 'snow'
+          ? '#F1F6FA'
+          : track === 'night'
+            ? '#1C2847'
+            : '#FBF7EE';
+    const cloudShadow =
+      track === 'muddy'
+        ? '#4F5A66'
+        : track === 'snow'
+          ? '#BCCAD8'
+          : track === 'night'
+            ? '#2E3245'
+            : '#D9DEC8';
 
     for (let i = 0; i < 6; i++) {
       const cx = ((i * 96 - cloudOffset) % (CANVAS_W + 96) + (CANVAS_W + 96)) % (CANVAS_W + 96) - 48;
@@ -416,15 +559,48 @@ export class RaceTrackRenderer {
       ctx.fillRect(cx + 4, cy + 2, 26, 4);
       ctx.fillRect(cx + 9, cy, 14, 3);
       ctx.fillRect(cx + 1, cy + 4, 32, 2);
+      // Faint warm amber stadium under-glow on night clouds
+      if (track === 'night') {
+        ctx.fillStyle = 'rgba(255, 188, 92, 0.12)';
+        ctx.fillRect(cx + 4, cy + 6, 26, 1);
+      }
     }
   }
 
-  private drawCountryside(ctx: CanvasRenderingContext2D, camX: number, isMuddy: boolean) {
+  private drawCountryside(ctx: CanvasRenderingContext2D, camX: number, track: VisualTrack) {
     const hillScroll = Math.round(camX * 0.16);
-    const hillFar = isMuddy ? '#445448' : '#6A8A58';
-    const hillNear = isMuddy ? '#354539' : '#4E7041';
-    const treeDark = isMuddy ? '#263329' : '#32522B';
-    const treeLight = isMuddy ? '#384A3C' : '#4A733E';
+    const hillFar =
+      track === 'muddy'
+        ? '#445448'
+        : track === 'snow'
+          ? '#C8D6E2'
+          : track === 'night'
+            ? '#131E29'
+            : '#6A8A58';
+    const hillNear =
+      track === 'muddy'
+        ? '#354539'
+        : track === 'snow'
+          ? '#B1C2D2'
+          : track === 'night'
+            ? '#0D161F'
+            : '#4E7041';
+    const treeDark =
+      track === 'muddy'
+        ? '#263329'
+        : track === 'snow'
+          ? '#223B32'
+          : track === 'night'
+            ? '#081017'
+            : '#32522B';
+    const treeLight =
+      track === 'muddy'
+        ? '#384A3C'
+        : track === 'snow'
+          ? '#35594B'
+          : track === 'night'
+            ? '#12202A'
+            : '#4A733E';
 
     // Gentle stepped pixel hills
     for (let x = 0; x < CANVAS_W; x += 4) {
@@ -444,12 +620,17 @@ export class RaceTrackRenderer {
       const tx = ((i * 39 - Math.round(camX * 0.24)) % treeSpan + treeSpan) % treeSpan - 20;
       if (tx < -12 || tx > CANVAS_W + 12) continue;
       if (i % 3 === 0) {
-        // Tall slender cypress
+        // Tall slender cypress / evergreen pine
         ctx.fillStyle = treeDark;
         ctx.fillRect(tx + 2, 20, 3, 16);
         ctx.fillRect(tx + 1, 23, 5, 11);
         ctx.fillStyle = treeLight;
         ctx.fillRect(tx + 2, 22, 2, 10);
+        if (track === 'snow') {
+          ctx.fillStyle = '#F2F7FC';
+          ctx.fillRect(tx + 2, 20, 3, 2);
+          ctx.fillRect(tx + 1, 24, 5, 1);
+        }
       } else {
         // Rounded oak tree
         ctx.fillStyle = treeDark;
@@ -457,6 +638,11 @@ export class RaceTrackRenderer {
         ctx.fillRect(tx + 2, 22, 6, 4);
         ctx.fillStyle = treeLight;
         ctx.fillRect(tx + 1, 24, 6, 4);
+        if (track === 'snow') {
+          ctx.fillStyle = '#F2F7FC';
+          ctx.fillRect(tx + 2, 22, 6, 2);
+          ctx.fillRect(tx, 25, 9, 1);
+        }
       }
     }
   }
@@ -465,45 +651,76 @@ export class RaceTrackRenderer {
     ctx: CanvasRenderingContext2D,
     camX: number,
     tick: number,
-    isMuddy: boolean,
+    track: VisualTrack,
     isLoud: boolean,
     isRacing: boolean,
     focusWorldX: number
   ) {
     const standCam = Math.round(camX * 0.55);
+    const isNight = track === 'night';
+    const isSnow = track === 'snow';
+    const isMuddy = track === 'muddy';
 
     // 1. Dark recessed timber stand interior (Y = 44..76)
-    ctx.fillStyle = '#2A221C';
+    ctx.fillStyle = isNight ? '#17120E' : '#2A221C';
     ctx.fillRect(0, 44, CANVAS_W, 32);
 
     // Tiered wooden bleacher benches
-    ctx.fillStyle = '#3D3127';
+    ctx.fillStyle = isNight ? '#261E16' : '#3D3127';
     ctx.fillRect(0, 52, CANVAS_W, 2);
     ctx.fillRect(0, 61, CANVAS_W, 2);
     ctx.fillRect(0, 70, CANVAS_W, 2);
+
+    // Warm ambient lantern wash inside the covered grandstand at night
+    if (isNight) {
+      const standGlow = ctx.createLinearGradient(0, 44, 0, 76);
+      standGlow.addColorStop(0, 'rgba(255, 186, 78, 0.24)');
+      standGlow.addColorStop(0.55, 'rgba(255, 162, 56, 0.11)');
+      standGlow.addColorStop(1, 'rgba(255, 140, 38, 0.03)');
+      ctx.fillStyle = standGlow;
+      ctx.fillRect(0, 44, CANVAS_W, 32);
+    }
 
     // 2. Vintage Tote Clock Tower (stands prominently around mid-course & finish)
     const towerPositions = [180, 620, 980];
     for (const twx of towerPositions) {
       const tx = twx - standCam;
       if (tx < -44 || tx > CANVAS_W + 44) continue;
+      // Soft warm glow behind illuminated night tote tower
+      if (isNight) {
+        const tGlow = ctx.createRadialGradient(tx + 20, 26, 4, tx + 20, 26, 30);
+        tGlow.addColorStop(0, 'rgba(255, 204, 102, 0.34)');
+        tGlow.addColorStop(1, 'rgba(255, 174, 66, 0)');
+        ctx.fillStyle = tGlow;
+        ctx.fillRect(tx - 12, 0, 64, 54);
+      }
+
       // Timber gable roof
-      ctx.fillStyle = '#241C16';
+      ctx.fillStyle = isNight ? '#17120E' : '#241C16';
       ctx.fillRect(tx + 2, 16, 36, 18);
-      ctx.fillStyle = '#962E24';
+      ctx.fillStyle = isNight ? '#5C1E19' : '#962E24';
       ctx.fillRect(tx, 14, 40, 4);
       ctx.fillRect(tx + 5, 11, 30, 3);
       ctx.fillRect(tx + 12, 8, 16, 3);
+
+      // Snow cap on tote tower roof
+      if (isSnow) {
+        ctx.fillStyle = '#F4F9FD';
+        ctx.fillRect(tx + 12, 7, 16, 2);
+        ctx.fillRect(tx + 5, 10, 30, 2);
+        ctx.fillRect(tx, 13, 40, 2);
+      }
+
       // Cream trim & clock / tote display
-      ctx.fillStyle = '#E8DFC8';
+      ctx.fillStyle = isNight ? '#D9C298' : '#E8DFC8';
       ctx.fillRect(tx + 4, 19, 32, 14);
-      ctx.fillStyle = '#1C1915';
+      ctx.fillStyle = isNight ? '#241C12' : '#1C1915';
       ctx.fillRect(tx + 6, 21, 28, 10);
-      // Gold tote accents & day number
-      ctx.fillStyle = '#D9A638';
+      // Gold tote accents & day number (bright warm backlit at night)
+      ctx.fillStyle = isNight ? '#FFD46B' : '#D9A638';
       ctx.fillRect(tx + 8, 23, 10, 2);
       ctx.fillRect(tx + 8, 27, 14, 2);
-      drawTinyDigit(ctx, this.day % 10 || 1, tx + 27, 23, '#FBF7EE', 1);
+      drawTinyDigit(ctx, this.day % 10 || 1, tx + 27, 23, isNight ? '#FFF8DB' : '#FBF7EE', 1);
     }
 
     // 3. Striped Vintage Awning Canopy (Y = 34..45)
@@ -512,15 +729,19 @@ export class RaceTrackRenderer {
     const numStripes = Math.ceil(CANVAS_W / stripeW) + 3;
 
     // Roof cornice shadow
-    ctx.fillStyle = '#1F1914';
+    ctx.fillStyle = isNight ? '#0D0B0A' : '#1F1914';
     ctx.fillRect(0, 33, CANVAS_W, 2);
 
     for (let i = 0; i < numStripes; i++) {
       const si = firstStripe + i;
       const sx = si * stripeW - standCam;
       const isAlt = ((si % 2) + 2) % 2 === 0;
-      const topCol = isAlt ? '#F4EEE0' : '#2D5939';
-      const botCol = isAlt ? '#DBD2BE' : '#1F4028';
+      const topCol = isNight
+        ? isAlt ? '#8C8170' : '#1D3624'
+        : isAlt ? '#F4EEE0' : '#2D5939';
+      const botCol = isNight
+        ? isAlt ? '#6B6050' : '#142619'
+        : isAlt ? '#DBD2BE' : '#1F4028';
 
       ctx.fillStyle = topCol;
       ctx.fillRect(sx, 35, stripeW, 7);
@@ -530,10 +751,25 @@ export class RaceTrackRenderer {
       ctx.fillRect(sx + 2, 44, stripeW - 4, 1);
     }
 
+    // Thick winter snow drift resting along the awning roofline
+    if (isSnow) {
+      ctx.fillStyle = '#F5FAFE';
+      ctx.fillRect(0, 33, CANVAS_W, 3);
+      ctx.fillStyle = '#D5E3EE';
+      ctx.fillRect(0, 36, CANVAS_W, 1);
+      for (let ix = -(standCam % 14); ix < CANVAS_W; ix += 14) {
+        ctx.fillStyle = '#E8F2FA';
+        ctx.fillRect(ix + 2, 37, 2, 2);
+        ctx.fillRect(ix + 9, 37, 1, 2);
+      }
+    }
+
     // 4. Fluttering Roof Pennants (Y = 26..34)
     const flagSpacing = 44;
     const firstFlag = Math.floor(standCam / flagSpacing) - 1;
-    const flagColors = ['#C83232', '#D9A638', '#3B6E94', '#F4EEE0'];
+    const flagColors = isNight
+      ? ['#9E2C2C', '#C4912F', '#325A7A', '#CFC3AB']
+      : ['#C83232', '#D9A638', '#3B6E94', '#F4EEE0'];
     const wave = Math.floor(tick / 6) % 2;
 
     for (let i = 0; i < Math.ceil(CANVAS_W / flagSpacing) + 3; i++) {
@@ -542,7 +778,7 @@ export class RaceTrackRenderer {
       // Pole
       ctx.fillStyle = '#4A3D32';
       ctx.fillRect(fx, 25, 1, 9);
-      ctx.fillStyle = '#D9A638';
+      ctx.fillStyle = isNight ? '#FFD270' : '#D9A638';
       ctx.fillRect(fx, 24, 1, 1);
       // Pennant cloth
       ctx.fillStyle = flagColors[((fi % flagColors.length) + flagColors.length) % flagColors.length];
@@ -588,15 +824,12 @@ export class RaceTrackRenderer {
       // Hat / Hair
       ctx.fillStyle = sp.hat;
       if (sp.hatStyle === 0) {
-        // Wide derby sun hat
         ctx.fillRect(sx, py, 6, 1);
         ctx.fillRect(sx + 1, py - 1, 4, 1);
       } else if (sp.hatStyle === 1) {
-        // Boater / flat cap
         ctx.fillRect(sx + 1, py, 5, 1);
         ctx.fillRect(sx + 1, py - 1, 3, 1);
       } else {
-        // Hair crown
         ctx.fillRect(sx + 1, py, 4, 1);
       }
 
@@ -612,38 +845,160 @@ export class RaceTrackRenderer {
       }
     }
 
+    // Subtle warm shade + live camera flashes in the stands at night
+    if (isNight) {
+      ctx.fillStyle = 'rgba(20, 12, 6, 0.22)';
+      ctx.fillRect(0, 44, CANVAS_W, 32);
+
+      // Warm hanging string lanterns strung across the grandstand awning underside!
+      const lanternStep = 22;
+      const firstLantern = Math.floor(standCam / lanternStep) - 1;
+      for (let i = 0; i < Math.ceil(CANVAS_W / lanternStep) + 3; i++) {
+        const lx = (firstLantern + i) * lanternStep - standCam;
+        const ly = 45 + (i % 2);
+        // Warm soft glow halo
+        const lg = ctx.createRadialGradient(lx + 1, ly + 1, 1, lx + 1, ly + 1, 12);
+        lg.addColorStop(0, 'rgba(255, 224, 138, 0.55)');
+        lg.addColorStop(0.45, 'rgba(255, 172, 62, 0.20)');
+        lg.addColorStop(1, 'rgba(255, 146, 36, 0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(lx - 11, ly - 9, 24, 24);
+        // Glowing tungsten bulb
+        ctx.fillStyle = '#FFB647';
+        ctx.fillRect(lx, ly, 3, 3);
+        ctx.fillStyle = '#FFF7D6';
+        ctx.fillRect(lx + 1, ly + 1, 1, 1);
+      }
+
+      // Occasional cheering spectator camera flashes during night races
+      if (isRacing) {
+        const flashSlot = Math.floor(tick / 7);
+        for (let f = 0; f < 2; f++) {
+          const hash = (flashSlot * 73 + f * 197) % 1000;
+          const fx = (hash * 3) % CANVAS_W;
+          const fy = 49 + (hash % 21);
+          if ((tick + f * 3) % 7 < 2) {
+            ctx.fillStyle = 'rgba(255, 250, 224, 0.9)';
+            ctx.fillRect(fx, fy, 2, 2);
+            ctx.fillStyle = 'rgba(255, 232, 168, 0.45)';
+            ctx.fillRect(fx - 1, fy, 4, 2);
+            ctx.fillRect(fx, fy - 1, 2, 4);
+          }
+        }
+      }
+    }
+
     // 6. Wrought-iron structural columns every 88px (drawn over crowd for authentic depth)
     const bayW = 88;
     const firstBay = Math.floor(standCam / bayW) - 1;
     for (let i = 0; i < Math.ceil(CANVAS_W / bayW) + 3; i++) {
       const px = (firstBay + i) * bayW - standCam;
-      ctx.fillStyle = '#1E1A16';
+      ctx.fillStyle = isNight ? '#120F0D' : '#1E1A16';
       ctx.fillRect(px, 44, 3, 33);
-      ctx.fillStyle = '#4A433B';
+      ctx.fillStyle = isNight ? '#5C4A32' : '#4A433B';
       ctx.fillRect(px + 1, 44, 1, 33);
     }
 
     // 7. Trackside Boxwood Hedge & Flower Boxes (Y = 76..82)
-    ctx.fillStyle = isMuddy ? '#233D22' : '#2D5429';
+    ctx.fillStyle = isNight ? '#142619' : isSnow ? '#2D483F' : isMuddy ? '#233D22' : '#2D5429';
     ctx.fillRect(0, 76, CANVAS_W, 6);
-    ctx.fillStyle = isMuddy ? '#325230' : '#42733C';
+    ctx.fillStyle = isNight ? '#1F3A25' : isSnow ? '#426358' : isMuddy ? '#325230' : '#42733C';
     for (let hx = -(standCam % 6); hx < CANVAS_W; hx += 6) {
       ctx.fillRect(hx, 76, 4, 2);
       ctx.fillRect(hx + 2, 78, 3, 2);
     }
-    // Tiny marigolds & crimson blooms in the hedge
-    for (let fx = -(standCam % 18); fx < CANVAS_W; fx += 18) {
-      ctx.fillStyle = '#D9A638';
-      ctx.fillRect(fx + 3, 78, 2, 1);
-      ctx.fillStyle = '#C83232';
-      ctx.fillRect(fx + 11, 79, 2, 1);
+    if (isSnow) {
+      // Frosted snow dusting along boxwood tops
+      ctx.fillStyle = '#EFF6FC';
+      for (let sx = -(standCam % 10); sx < CANVAS_W; sx += 10) {
+        ctx.fillRect(sx + 1, 76, 6, 2);
+      }
+    } else {
+      // Tiny marigolds & crimson blooms in the hedge
+      for (let fx = -(standCam % 18); fx < CANVAS_W; fx += 18) {
+        ctx.fillStyle = isNight ? '#E6B245' : '#D9A638';
+        ctx.fillRect(fx + 3, 78, 2, 1);
+        ctx.fillStyle = isNight ? '#9E2B2B' : '#C83232';
+        ctx.fillRect(fx + 11, 79, 2, 1);
+      }
     }
   }
 
-  private drawTopRailAndMarkers(ctx: CanvasRenderingContext2D, camX: number) {
-    // Grass verge strip under top rail
-    ctx.fillStyle = '#385E33';
+  /**
+   * Tall stadium floodlight pylon towers along the backstretch with blazing warm
+   * tungsten/amber lamp banks and volumetric downward light cones.
+   */
+  private drawNightFloodlightTowers(ctx: CanvasRenderingContext2D, camX: number, tick: number) {
+    for (let idx = 0; idx < FLOODLIGHT_WORLD_XS.length; idx++) {
+      const tx = Math.round(FLOODLIGHT_WORLD_XS[idx] - camX);
+      if (tx < -90 || tx > CANVAS_W + 90) continue;
+
+      // Subtle warm voltage shimmer
+      const shimmer = 0.96 + Math.sin(tick * 0.08 + idx * 1.9) * 0.04;
+
+      // 1. Volumetric downward warm amber stadium light cone (lamp head -> track verge)
+      const coneGrad = ctx.createLinearGradient(tx, 10, tx, 96);
+      coneGrad.addColorStop(0, `rgba(255, 224, 146, ${(0.34 * shimmer).toFixed(3)})`);
+      coneGrad.addColorStop(0.42, `rgba(255, 192, 92, ${(0.17 * shimmer).toFixed(3)})`);
+      coneGrad.addColorStop(1, 'rgba(255, 162, 56, 0.02)');
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(tx - 10, 12);
+      ctx.lineTo(tx + 10, 12);
+      ctx.lineTo(tx + 76, 94);
+      ctx.lineTo(tx - 76, 94);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Steel lattice mast rising behind the top rail
+      ctx.fillStyle = '#19202B';
+      ctx.fillRect(tx - 2, 12, 4, 72);
+      ctx.fillStyle = '#3B4659';
+      ctx.fillRect(tx - 1, 12, 1, 72);
+      // Warm light edge catch on steel mast
+      ctx.fillStyle = '#7A684C';
+      ctx.fillRect(tx + 1, 14, 1, 24);
+      // Cross-bracing struts
+      ctx.fillStyle = '#2B3442';
+      for (let by = 18; by < 78; by += 10) {
+        ctx.fillRect(tx - 3, by, 6, 1);
+      }
+
+      // 3. Stadium lamp crossarm housing
+      ctx.fillStyle = '#151A22';
+      ctx.fillRect(tx - 11, 5, 22, 7);
+      ctx.fillStyle = '#4B5566';
+      ctx.fillRect(tx - 10, 5, 20, 1);
+
+      // 4. Outer warm bloom halo around the blazing lamp bank
+      const halo = ctx.createRadialGradient(tx, 9, 2, tx, 9, 34);
+      halo.addColorStop(0, `rgba(255, 240, 186, ${(0.62 * shimmer).toFixed(3)})`);
+      halo.addColorStop(0.35, `rgba(255, 194, 88, ${(0.28 * shimmer).toFixed(3)})`);
+      halo.addColorStop(1, 'rgba(255, 156, 44, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(tx - 34, -24, 68, 68);
+
+      // 5. Individual crisp glowing warm tungsten bulbs (5 lamps)
+      for (let b = -8; b <= 8; b += 4) {
+        ctx.fillStyle = '#FFC65C';
+        ctx.fillRect(tx + b - 1, 7, 3, 4);
+        ctx.fillStyle = '#FFFBE6';
+        ctx.fillRect(tx + b, 8, 1, 2);
+      }
+    }
+  }
+
+  private drawTopRailAndMarkers(ctx: CanvasRenderingContext2D, camX: number, track: VisualTrack) {
+    const isSnow = track === 'snow';
+    const isNight = track === 'night';
+
+    // Grass / snow / moonlit verge strip under top rail
+    ctx.fillStyle = isSnow ? '#C9D8E5' : isNight ? '#192B1B' : '#385E33';
     ctx.fillRect(0, 82, CANVAS_W, 6);
+    if (isSnow) {
+      ctx.fillStyle = '#ECF4FA';
+      ctx.fillRect(0, 82, CANVAS_W, 2);
+    }
 
     // Top rail posts every 28px
     const postStep = 28;
@@ -652,15 +1007,42 @@ export class RaceTrackRenderer {
       const px = (firstPost + i) * postStep - camX;
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(px + 1, 88, 3, 2);
-      ctx.fillStyle = '#D4CCB8';
+      ctx.fillStyle = isNight ? '#9E9382' : '#D4CCB8';
       ctx.fillRect(px, 82, 2, 6);
     }
 
     // Continuous white horizontal rail beam
-    ctx.fillStyle = '#FAF6EC';
+    ctx.fillStyle = isSnow ? '#FFFFFF' : isNight ? '#DED3BA' : '#FAF6EC';
     ctx.fillRect(0, 82, CANVAS_W, 2);
-    ctx.fillStyle = '#C9C0AC';
+    ctx.fillStyle = isSnow ? '#B4C6D6' : isNight ? '#877B68' : '#C9C0AC';
     ctx.fillRect(0, 84, CANVAS_W, 1);
+
+    // Warm trackside iron post lanterns along the top rail at night
+    if (isNight) {
+      const lampStep = 112;
+      const firstLamp = Math.floor(camX / lampStep) - 1;
+      for (let i = 0; i < Math.ceil(CANVAS_W / lampStep) + 3; i++) {
+        const lx = (firstLamp + i) * lampStep - camX + 14;
+        if (lx < -24 || lx > CANVAS_W + 24) continue;
+        // Post
+        ctx.fillStyle = '#1D222B';
+        ctx.fillRect(lx, 73, 2, 11);
+        ctx.fillStyle = '#4B5566';
+        ctx.fillRect(lx - 1, 72, 4, 2);
+        // Warm amber lantern glow
+        const lg = ctx.createRadialGradient(lx + 1, 75, 1, lx + 1, 75, 16);
+        lg.addColorStop(0, 'rgba(255, 224, 138, 0.58)');
+        lg.addColorStop(0.5, 'rgba(255, 168, 54, 0.20)');
+        lg.addColorStop(1, 'rgba(255, 140, 32, 0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(lx - 15, 59, 32, 32);
+        // Glowing glass lantern
+        ctx.fillStyle = '#FFB84D';
+        ctx.fillRect(lx, 74, 2, 3);
+        ctx.fillStyle = '#FFF9DE';
+        ctx.fillRect(lx, 75, 2, 1);
+      }
+    }
 
     // Furlong distance poles along the rail (1/4, 1/2, 3/4, Final Stretch)
     const milestones = [
@@ -695,12 +1077,20 @@ export class RaceTrackRenderer {
     }
   }
 
-  private drawTrackSurface(ctx: CanvasRenderingContext2D, camX: number, isMuddy: boolean) {
-    // 1. Alternating groomed dirt lane bands
+  private drawTrackSurface(ctx: CanvasRenderingContext2D, camX: number, track: VisualTrack) {
+    const isMuddy = track === 'muddy';
+    const isSnow = track === 'snow';
+    const isNight = track === 'night';
+
+    // 1. Alternating groomed lane bands
     for (let i = 0; i < 6; i++) {
       const ly = TRACK_TOP + i * LANE_H;
       if (isMuddy) {
         ctx.fillStyle = i % 2 === 0 ? '#694E35' : '#5F462F';
+      } else if (isSnow) {
+        ctx.fillStyle = i % 2 === 0 ? '#DDE7F0' : '#D2DEE9';
+      } else if (isNight) {
+        ctx.fillStyle = i % 2 === 0 ? '#554130' : '#4D3B2B';
       } else {
         ctx.fillStyle = i % 2 === 0 ? '#BC9261' : '#B38858';
       }
@@ -708,14 +1098,32 @@ export class RaceTrackRenderer {
 
       // Subtle groomed lane separator furrow
       if (i > 0) {
-        ctx.fillStyle = isMuddy ? '#4D3825' : '#9B7346';
+        ctx.fillStyle = isMuddy
+          ? '#4D3825'
+          : isSnow
+            ? '#AEBFD0'
+            : isNight
+              ? '#392B1E'
+              : '#9B7346';
         ctx.fillRect(0, ly, CANVAS_W, 1);
       }
     }
 
-    // 2. Dirt pebbles & harrow ruts scrolling cleanly
-    const speckDark = isMuddy ? '#4A3522' : '#966E42';
-    const speckLight = isMuddy ? '#7D6044' : '#CFA878';
+    // 2. Dirt pebbles / snow ruts scrolling cleanly
+    const speckDark = isMuddy
+      ? '#4A3522'
+      : isSnow
+        ? '#B3C3D4'
+        : isNight
+          ? '#3B2C1F'
+          : '#966E42';
+    const speckLight = isMuddy
+      ? '#7D6044'
+      : isSnow
+        ? '#F7FBFF'
+        : isNight
+          ? '#6E553D'
+          : '#CFA878';
     for (const sp of this.specks) {
       const sx = sp.x - camX;
       if (sx < -6 || sx > CANVAS_W + 6) continue;
@@ -723,7 +1131,7 @@ export class RaceTrackRenderer {
       ctx.fillRect(sx, sp.y, sp.w, 1);
     }
 
-    // 3. Organic stepped pixel-art mud puddles (muddy track)
+    // 3. Track-specific surface textures
     if (isMuddy) {
       for (const p of this.puddles) {
         const px = p.x - camX;
@@ -744,6 +1152,52 @@ export class RaceTrackRenderer {
         ctx.fillStyle = '#A8BAC7';
         ctx.fillRect(px + 5, py + 1, 2, 1);
       }
+    } else if (isSnow) {
+      // Frosted snowdrifts & icy crystalline patches across lanes
+      for (const p of this.puddles) {
+        const px = p.x - camX;
+        if (px < -p.w - 4 || px > CANVAS_W + 4) continue;
+        const py = TRACK_TOP + p.lane * LANE_H + p.yOff;
+        ctx.fillStyle = '#C2D3E3';
+        ctx.fillRect(px + 1, py, p.w - 2, p.h);
+        ctx.fillStyle = '#F5FAFF';
+        ctx.fillRect(px + 3, py + 1, Math.max(4, Math.floor(p.w * 0.55)), Math.max(1, p.h - 2));
+      }
+      for (let i = 0; i < 6; i++) {
+        const ly = TRACK_TOP + i * LANE_H;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.fillRect(0, ly + 5, CANVAS_W, 2);
+        ctx.fillStyle = 'rgba(120, 148, 176, 0.14)';
+        ctx.fillRect(0, ly + 16, CANVAS_W, 2);
+      }
+    } else if (isNight) {
+      // Subtle groomed dirt lines + rich warm golden stadium floodlight pools on the track!
+      for (let i = 0; i < 6; i++) {
+        const ly = TRACK_TOP + i * LANE_H;
+        ctx.fillStyle = 'rgba(255, 214, 140, 0.05)';
+        ctx.fillRect(0, ly + 6, CANVAS_W, 2);
+        ctx.fillStyle = 'rgba(24, 15, 8, 0.18)';
+        ctx.fillRect(0, ly + 15, CANVAS_W, 2);
+      }
+
+      // Warm elliptical light pools cast directly onto the 6 dirt lanes under each floodlight tower
+      ctx.save();
+      for (const wx of FLOODLIGHT_WORLD_XS) {
+        const tx = Math.round(wx - camX);
+        if (tx < -120 || tx > CANVAS_W + 120) continue;
+        ctx.save();
+        ctx.translate(tx, TRACK_TOP + LANE_H * 3);
+        ctx.scale(1.18, 0.78);
+        const pool = ctx.createRadialGradient(0, -14, 6, 0, 0, 96);
+        pool.addColorStop(0, 'rgba(255, 214, 128, 0.34)');
+        pool.addColorStop(0.45, 'rgba(255, 174, 66, 0.19)');
+        pool.addColorStop(0.8, 'rgba(242, 138, 38, 0.06)');
+        pool.addColorStop(1, 'rgba(242, 138, 38, 0)');
+        ctx.fillStyle = pool;
+        ctx.fillRect(-100, -100, 200, 200);
+        ctx.restore();
+      }
+      ctx.restore();
     } else {
       // Subtle groomed dirt harrow tracks & sandy sheen on dry track
       for (let i = 0; i < 6; i++) {
@@ -755,7 +1209,7 @@ export class RaceTrackRenderer {
       }
     }
 
-    // 4. Stenciled white lane numbers near the starting gate
+    // 4. Stenciled lane numbers near the starting gate
     for (let i = 0; i < 6; i++) {
       const nx = START_WORLD_X + 20 - camX;
       if (nx > -10 && nx < CANVAS_W + 10) {
@@ -764,7 +1218,13 @@ export class RaceTrackRenderer {
           i + 1,
           nx,
           TRACK_TOP + i * LANE_H + 9,
-          isMuddy ? 'rgba(250, 246, 236, 0.30)' : 'rgba(250, 246, 236, 0.48)',
+          isSnow
+            ? 'rgba(72, 94, 118, 0.48)'
+            : isNight
+              ? 'rgba(255, 232, 180, 0.42)'
+              : isMuddy
+                ? 'rgba(250, 246, 236, 0.30)'
+                : 'rgba(250, 246, 236, 0.48)',
           1
         );
       }
@@ -855,12 +1315,15 @@ export class RaceTrackRenderer {
     ctx.fillRect(fx + 2, TRACK_TOP + LANE_H * 6 - 4, 5, 3);
   }
 
-  private drawForegroundRail(ctx: CanvasRenderingContext2D, camX: number) {
+  private drawForegroundRail(ctx: CanvasRenderingContext2D, camX: number, track: VisualTrack) {
     const railY = TRACK_TOP + LANE_H * 6; // 226
-    // Lush emerald turf verge
-    ctx.fillStyle = '#365C30';
+    const isSnow = track === 'snow';
+    const isNight = track === 'night';
+
+    // Lush emerald / frosted snow / moonlit turf verge
+    ctx.fillStyle = isSnow ? '#C4D4E2' : isNight ? '#162618' : '#365C30';
     ctx.fillRect(0, railY, CANVAS_W, 8);
-    ctx.fillStyle = '#4B7A42';
+    ctx.fillStyle = isSnow ? '#EDF5FC' : isNight ? '#243D26' : '#4B7A42';
     for (let gx = -(Math.round(camX * 1.04) % 8); gx < CANVAS_W; gx += 8) {
       ctx.fillRect(gx, railY + 2, 3, 1);
       ctx.fillRect(gx + 4, railY + 5, 3, 1);
@@ -872,14 +1335,14 @@ export class RaceTrackRenderer {
     const firstPost = Math.floor(fgCam / postStep) - 1;
     for (let i = 0; i < Math.ceil(CANVAS_W / postStep) + 3; i++) {
       const px = (firstPost + i) * postStep - fgCam;
-      ctx.fillStyle = '#CFC7B4';
+      ctx.fillStyle = isNight ? '#8C816F' : '#CFC7B4';
       ctx.fillRect(px, railY - 1, 2, 6);
     }
 
     // Top white horizontal beam
-    ctx.fillStyle = '#FAF6EC';
+    ctx.fillStyle = isSnow ? '#FFFFFF' : isNight ? '#D9CEB4' : '#FAF6EC';
     ctx.fillRect(0, railY - 2, CANVAS_W, 2);
-    ctx.fillStyle = '#B8AF9B';
+    ctx.fillStyle = isSnow ? '#AEBFD0' : isNight ? '#756A58' : '#B8AF9B';
     ctx.fillRect(0, railY, CANVAS_W, 1);
   }
 
@@ -891,6 +1354,75 @@ export class RaceTrackRenderer {
       ctx.fillRect(rx, ry, 1, 4);
       ctx.fillRect(rx - 1, ry + 4, 1, 3);
     }
+  }
+
+  private drawSnowOverlay(ctx: CanvasRenderingContext2D, tick: number) {
+    // Background small drifting snowflakes
+    ctx.fillStyle = 'rgba(248, 252, 255, 0.72)';
+    for (let i = 0; i < 56; i++) {
+      const sway = Math.round(Math.sin(tick * 0.08 + i) * 3);
+      const sx = ((i * 41 - tick * 1.3 + sway) % CANVAS_W + CANVAS_W) % CANVAS_W;
+      const sy = ((i * 23 + tick * 1.8) % (CANVAS_H - 10));
+      ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+    }
+    // Foreground larger crisp flakes
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    for (let i = 0; i < 24; i++) {
+      const sway = Math.round(Math.cos(tick * 0.06 + i * 1.7) * 5);
+      const sx = ((i * 59 - tick * 2.4 + sway) % CANVAS_W + CANVAS_W) % CANVAS_W;
+      const sy = ((i * 31 + tick * 2.9) % (CANVAS_H - 10));
+      ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2);
+    }
+  }
+
+  /**
+   * Warm night lighting finishing pass: subtle cool-midnight perimeter contrast
+   * combined with gentle warm amber rim-light beams and illuminated floating dust
+   * motes over the horses & track so the stadium lights feel truly alive.
+   */
+  private drawNightWarmOverlay(ctx: CanvasRenderingContext2D, camX: number, tick: number) {
+    // 1. Subtle deep-night edge framing (keeps night feeling genuinely dark & rich)
+    const topVignette = ctx.createLinearGradient(0, 0, 0, 42);
+    topVignette.addColorStop(0, 'rgba(6, 10, 26, 0.34)');
+    topVignette.addColorStop(1, 'rgba(6, 10, 26, 0)');
+    ctx.fillStyle = topVignette;
+    ctx.fillRect(0, 0, CANVAS_W, 42);
+
+    const botVignette = ctx.createLinearGradient(0, 200, 0, 233);
+    botVignette.addColorStop(0, 'rgba(8, 12, 24, 0)');
+    botVignette.addColorStop(1, 'rgba(8, 12, 24, 0.30)');
+    ctx.fillStyle = botVignette;
+    ctx.fillRect(0, 200, CANVAS_W, 33);
+
+    // 2. Soft warm golden spill across horses passing underneath each floodlight cone
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (let idx = 0; idx < FLOODLIGHT_WORLD_XS.length; idx++) {
+      const tx = Math.round(FLOODLIGHT_WORLD_XS[idx] - camX);
+      if (tx < -100 || tx > CANVAS_W + 100) continue;
+
+      const beam = ctx.createLinearGradient(tx, 10, tx, 215);
+      beam.addColorStop(0, 'rgba(255, 218, 134, 0.14)');
+      beam.addColorStop(0.55, 'rgba(255, 180, 74, 0.08)');
+      beam.addColorStop(1, 'rgba(255, 152, 42, 0.0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(tx - 12, 12);
+      ctx.lineTo(tx + 12, 12);
+      ctx.lineTo(tx + 96, 215);
+      ctx.lineTo(tx - 96, 215);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tiny glowing golden dust motes floating inside the warm light cone
+      for (let m = 0; m < 4; m++) {
+        const mx = tx - 30 + ((m * 23 + idx * 17 + Math.round(tick * 0.4)) % 60);
+        const my = 32 + ((m * 39 + idx * 29 + Math.round(tick * 0.25)) % 140);
+        ctx.fillStyle = 'rgba(255, 232, 168, 0.42)';
+        ctx.fillRect(mx, my, 1, 1);
+      }
+    }
+    ctx.restore();
   }
 
   private drawProgressRadar(ctx: CanvasRenderingContext2D, positions: number[]) {
@@ -921,6 +1453,183 @@ export class RaceTrackRenderer {
       ctx.fillRect(dx, dy, 3, 3);
     }
   }
+
+  /**
+   * Captures a dramatic 2.4x telephoto zoomed-in photo-finish print centered on the
+   * winning horse crossing the checkered wire, graded like a classic silver-halide
+   * racecourse press photograph with official red mirror wire and optical ruler.
+   */
+  public renderPhotoFinishZoom(
+    targetCanvas: HTMLCanvasElement,
+    positions: number[],
+    tick: number,
+    winnerId: number,
+    stumbleUntil?: Record<number, number>
+  ) {
+    const outW = 300;
+    const outH = 168;
+    targetCanvas.width = outW;
+    targetCanvas.height = outH;
+    const outCtx = targetCanvas.getContext('2d');
+    if (!outCtx) return;
+
+    // 1. Render full scene cleanly onto offscreen buffer positioned directly at the wire
+    const off = document.createElement('canvas');
+    off.width = CANVAS_W;
+    off.height = CANVAS_H;
+    const ctx = off.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+
+    const camX = Math.round(FINISH_WORLD_X - 286);
+    const fx = FINISH_WORLD_X - camX; // 286
+    const track = this.visualTrack;
+    const isLoud = this.conditions.crowd === 'loud';
+
+    this.drawSky(ctx, camX, tick, track);
+    this.drawCountryside(ctx, camX, track);
+    this.drawGrandstandAndCrowd(ctx, camX, tick, track, isLoud, true, FINISH_WORLD_X);
+    if (track === 'night') {
+      this.drawNightFloodlightTowers(ctx, camX, tick);
+    }
+    this.drawTopRailAndMarkers(ctx, camX, track);
+    this.drawTrackSurface(ctx, camX, track);
+    this.drawFinishLine(ctx, camX);
+
+    // Draw all 6 horses in full gallop stride at their exact finish positions
+    let winnerLaneIdx = 0;
+    for (let i = 0; i < 6; i++) {
+      const horse = this.horses[i];
+      if (!horse) continue;
+      if (horse.id === winnerId) winnerLaneIdx = i;
+
+      const pos = positions[i] || 0;
+      const worldX = START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST;
+      const screenX = Math.round(worldX - camX);
+      const screenY = TRACK_TOP + i * LANE_H - 3;
+
+      const isStumbling = (stumbleUntil?.[horse.id] || 0) > tick;
+      const kind: HorseFrameKind = isStumbling ? 'stumble' : 'gallop';
+      // Ensure winning horse is caught mid-extended stride crossing the wire!
+      const frameIdx = horse.id === winnerId ? 2 : Math.floor((tick + i * 2) / 2) % 6;
+
+      if (screenX > -42 && screenX < CANVAS_W + 42) {
+        drawHorseSprite(ctx, horse.id, kind, frameIdx, screenX, screenY, 1, {
+          showShadow: true,
+          showNumber: true,
+        });
+      }
+    }
+
+    this.drawForegroundRail(ctx, camX, track);
+    if (track === 'muddy') {
+      this.drawRainOverlay(ctx, tick);
+    } else if (track === 'snow') {
+      this.drawSnowOverlay(ctx, tick);
+    } else if (track === 'night') {
+      this.drawNightWarmOverlay(ctx, camX, tick);
+    }
+
+    // 2. Compute tight telephoto crop around the finish wire & winning horse's lane
+    const cropW = 150;
+    const cropH = 84;
+    // Place the finish wire ~68% across the photo so we see the winner + chasing runners clearly
+    const cropX = Math.max(0, Math.min(CANVAS_W - cropW, fx - Math.round(cropW * 0.68)));
+    const winnerCenterY = TRACK_TOP + winnerLaneIdx * LANE_H + 10;
+    const minCropY = TRACK_TOP - 20;
+    const maxCropY = TRACK_TOP + LANE_H * 6 - cropH + 8;
+    const cropY = Math.max(minCropY, Math.min(maxCropY, Math.round(winnerCenterY - cropH / 2)));
+
+    // 3. Draw crisp 2x zoomed pixels into target canvas
+    outCtx.imageSmoothingEnabled = false;
+    outCtx.drawImage(off, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+
+    // 4. Warm archival silver-gelatin press-photo grading (keeps subtle jockey silk tint!)
+    const imgData = outCtx.getImageData(0, 0, outW, outH);
+    const data = imgData.data;
+    const cx = outW * 0.5;
+    const cy = outH * 0.5;
+    const maxDist = Math.hypot(cx, cy);
+
+    for (let y = 0; y < outH; y++) {
+      // Subtle darkroom scanline cadence
+      const scanDim = y % 3 === 0 ? 0.965 : 1.0;
+      for (let x = 0; x < outW; x++) {
+        const idx = (y * outW + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+
+        // Perceived luminance + press film S-curve contrast
+        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        lum = ((lum / 255 - 0.5) * 1.18 + 0.52) * 255;
+        lum = Math.max(0, Math.min(255, lum));
+
+        // Warm archival silver-halide paper tint
+        const warmR = Math.min(255, lum * 1.04 + 6);
+        const warmG = Math.min(255, lum * 0.99 + 3);
+        const warmB = Math.min(255, lum * 0.88);
+
+        // Blend 56% archival monochrome + 44% original color so silks read clearly!
+        let fr = warmR * 0.56 + r * 0.44;
+        let fg = warmG * 0.56 + g * 0.44;
+        let fb = warmB * 0.56 + b * 0.44;
+
+        // Deterministic fine film grain + lens vignette
+        const grain = (((x * 37 + y * 91) ^ (x * 13)) % 11) - 5;
+        const dist = Math.hypot(x - cx, y - cy) / maxDist;
+        const vig = 1 - Math.pow(dist, 2.4) * 0.28;
+
+        data[idx] = Math.max(0, Math.min(255, (fr + grain) * vig * scanDim));
+        data[idx + 1] = Math.max(0, Math.min(255, (fg + grain) * vig * scanDim));
+        data[idx + 2] = Math.max(0, Math.min(255, (fb + grain) * vig * scanDim));
+      }
+    }
+    outCtx.putImageData(imgData, 0, 0);
+
+    // 5. Official Stewards' Slit-Camera Red Mirror Wire aligned directly to the finish line
+    const wireOutX = Math.round((fx - cropX) * (outW / cropW)) + 1;
+    outCtx.fillStyle = 'rgba(214, 40, 40, 0.88)';
+    outCtx.fillRect(wireOutX, 0, 2, outH);
+    outCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    outCtx.fillRect(wireOutX + 2, 0, 1, outH);
+
+    // 6. Top Optical Timing Calibration Ruler Strip
+    outCtx.fillStyle = 'rgba(20, 17, 14, 0.72)';
+    outCtx.fillRect(0, 0, outW, 11);
+    for (let tx = 4; tx < outW; tx += 6) {
+      const major = tx % 30 === 4;
+      outCtx.fillStyle = major ? '#FAF6EC' : 'rgba(250, 246, 236, 0.45)';
+      outCtx.fillRect(tx, major ? 2 : 5, 1, major ? 7 : 4);
+    }
+    // Red wire index marker on ruler
+    outCtx.fillStyle = '#E63946';
+    outCtx.fillRect(wireOutX - 2, 1, 6, 9);
+    outCtx.fillStyle = '#FAF6EC';
+    outCtx.fillRect(wireOutX, 2, 2, 7);
+
+    // 7. Crisp inner camera viewfinder corner brackets
+    outCtx.fillStyle = 'rgba(250, 246, 236, 0.72)';
+    // Top-left (below ruler)
+    outCtx.fillRect(6, 16, 10, 1);
+    outCtx.fillRect(6, 16, 1, 10);
+    // Top-right
+    outCtx.fillRect(outW - 16, 16, 10, 1);
+    outCtx.fillRect(outW - 7, 16, 1, 10);
+    // Bottom-left
+    outCtx.fillRect(6, outH - 7, 10, 1);
+    outCtx.fillRect(6, outH - 16, 1, 10);
+    // Bottom-right
+    outCtx.fillRect(outW - 16, outH - 7, 10, 1);
+    outCtx.fillRect(outW - 7, outH - 16, 1, 10);
+
+    // 8. Emulsion corner timestamp imprint
+    outCtx.fillStyle = 'rgba(20, 17, 14, 0.68)';
+    outCtx.fillRect(8, outH - 19, 86, 11);
+    outCtx.fillStyle = '#DFB04C';
+    outCtx.font = 'bold 8px monospace';
+    outCtx.fillText(`WIRE · CAM-01`, 12, outH - 11);
+  }
 }
 
 // Mini crisp splash-screen gate preview using the same upgraded track & horse sprites
@@ -928,23 +1637,52 @@ export function renderSplashGateScene(
   ctx: CanvasRenderingContext2D,
   horses: Horse[],
   conditions: RaceCard['conditions'],
-  tick = 0
+  tick = 0,
+  visualTrackOverride?: VisualTrack
 ) {
   ctx.imageSmoothingEnabled = false;
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
-  const isMuddy = conditions.track === 'muddy';
+  const track = visualTrackOverride ?? normalizeVisualTrack(conditions.track);
+  const isMuddy = track === 'muddy';
+  const isSnow = track === 'snow';
+  const isNight = track === 'night';
 
   // Top miniature grandstand awning strip (Y = 0..24)
-  ctx.fillStyle = isMuddy ? '#5D6975' : '#9BB8CC';
+  ctx.fillStyle = isNight ? '#101831' : isSnow ? '#A4B6C7' : isMuddy ? '#5D6975' : '#9BB8CC';
   ctx.fillRect(0, 0, w, 10);
+  if (isNight) {
+    // Tiny stars & warm lamp glints on splash sky
+    ctx.fillStyle = '#FFF4CC';
+    ctx.fillRect(28, 2, 1, 1);
+    ctx.fillRect(110, 3, 1, 1);
+    ctx.fillRect(198, 2, 2, 2);
+  }
   for (let x = 0; x < w; x += 8) {
-    ctx.fillStyle = (x / 8) % 2 === 0 ? '#F4EEE0' : '#2D5939';
+    ctx.fillStyle = isNight
+      ? (x / 8) % 2 === 0 ? '#8C8170' : '#1D3624'
+      : (x / 8) % 2 === 0 ? '#F4EEE0' : '#2D5939';
     ctx.fillRect(x, 8, 8, 6);
   }
-  ctx.fillStyle = '#2D5429';
+  if (isSnow) {
+    ctx.fillStyle = '#F5FAFE';
+    ctx.fillRect(0, 7, w, 2);
+  }
+  ctx.fillStyle = isNight ? '#15281A' : isSnow ? '#C9D8E5' : '#2D5429';
   ctx.fillRect(0, 14, w, 6);
-  ctx.fillStyle = '#FAF6EC';
+  if (isNight) {
+    // Warm glowing awning lanterns on splash card
+    for (let lx = 12; lx < w; lx += 24) {
+      const lg = ctx.createRadialGradient(lx, 15, 1, lx, 15, 10);
+      lg.addColorStop(0, 'rgba(255, 224, 138, 0.65)');
+      lg.addColorStop(1, 'rgba(255, 168, 54, 0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(lx - 10, 5, 20, 20);
+      ctx.fillStyle = '#FFF6D6';
+      ctx.fillRect(lx, 14, 2, 2);
+    }
+  }
+  ctx.fillStyle = isNight ? '#DED3BA' : '#FAF6EC';
   ctx.fillRect(0, 20, w, 2);
 
   // 6 lanes starting at Y = 22
@@ -953,12 +1691,30 @@ export function renderSplashGateScene(
     const ly = 22 + i * laneH;
     ctx.fillStyle = isMuddy
       ? i % 2 === 0 ? '#694E35' : '#5F462F'
-      : i % 2 === 0 ? '#BC9261' : '#B38858';
+      : isSnow
+        ? i % 2 === 0 ? '#DDE7F0' : '#D2DEE9'
+        : isNight
+          ? i % 2 === 0 ? '#554130' : '#4D3B2B'
+          : i % 2 === 0 ? '#BC9261' : '#B38858';
     ctx.fillRect(0, ly, w, laneH);
     if (i > 0) {
-      ctx.fillStyle = isMuddy ? '#4D3825' : '#9B7346';
+      ctx.fillStyle = isMuddy ? '#4D3825' : isSnow ? '#AEBFD0' : isNight ? '#392B1E' : '#9B7346';
       ctx.fillRect(0, ly, w, 1);
     }
+  }
+
+  // Warm floodlight pool on splash track for night races
+  if (isNight) {
+    const pool = ctx.createRadialGradient(w * 0.45, h * 0.52, 8, w * 0.45, h * 0.52, w * 0.55);
+    pool.addColorStop(0, 'rgba(255, 206, 112, 0.28)');
+    pool.addColorStop(0.6, 'rgba(255, 166, 58, 0.10)');
+    pool.addColorStop(1, 'rgba(12, 16, 32, 0.18)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(0, 22, w, h - 22);
+  }
+
+  for (let i = 0; i < 6; i++) {
+    const ly = 22 + i * laneH;
 
     // Starting gate box
     ctx.fillStyle = '#8F887A';
@@ -981,9 +1737,19 @@ export function renderSplashGateScene(
       ctx.fillRect(66, ly + 9, 7, 7);
       drawTinyDigit(ctx, horse.id, 68, ly + 10, '#FFFFFF', 1);
 
-      ctx.fillStyle = '#FDFBF7';
+      ctx.fillStyle = isSnow ? '#1C2A38' : '#FDFBF7';
       ctx.font = 'bold 10px Georgia, serif';
       ctx.fillText(horse.name, 78, ly + 16);
+    }
+  }
+
+  // Light snow flurry on splash preview
+  if (isSnow) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (let i = 0; i < 18; i++) {
+      const sx = ((i * 29 - tick * 2) % w + w) % w;
+      const sy = ((i * 19 + tick * 2) % h);
+      ctx.fillRect(sx, sy, 2, 2);
     }
   }
 }
