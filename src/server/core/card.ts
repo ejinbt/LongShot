@@ -29,7 +29,8 @@ export async function resolveDay(now: number): Promise<number> {
 /** A race day's date and private seed. Pure: works for days whose card doesn't exist yet (forecasts). */
 export async function seedForDay(day: number, now: number): Promise<{ date: string; seed: number }> {
   const date = dateForDay(await getLaunchDate(now), day);
-  return { date, seed: hashString(`${date}|${context.subredditId}`) };
+  // The day number is part of the seed, so two race days can never share a race (even on one test date).
+  return { date, seed: hashString(`${date}|${context.subredditId}|${day}`) };
 }
 
 /** Returns the day's card, creating it exactly once (concurrent callers converge on one card). */

@@ -11,7 +11,9 @@ import { describeTuning, getTuning, isPreset, setTuning } from '../core/tuning.t
 import { TUNING_PRESETS } from '../../shared/engine.ts';
 import { getDayStats, getErrors } from '../core/stats.ts';
 import { getLaunchDate } from '../core/card.ts';
-import { dateForDay } from '../../shared/day.ts';
+import { dateForDay, startOfUtcDate, utcDate } from '../../shared/day.ts';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const menu = new Hono();
 
@@ -187,6 +189,9 @@ menu.post('/next-day', async (c) => {
   try {
     const now = Date.now();
     const day = Math.max(await getLatestDay(), await resolveDay(now)) + 1;
+    // Time skip: move the derby's start date back so that TODAY is race day `day` for the whole app
+    // (countdown, daily job, forecast, "Create Daily Derby Post", pinning). Its tips close at the next 00:00 UTC.
+    await redis.set(keys.launchDate, utcDate(startOfUtcDate(utcDate(now)) - (day - 1) * DAY_MS));
     const post = await ensureRacePost(day, now);
     if (!post) return c.json<UiResponse>({ showToast: { text: 'That post is being created. Try again in a moment.' } });
     console.log(`[next-day] day ${day}: post ${post.postId} (${post.created ? 'created' : 'existing'})`);

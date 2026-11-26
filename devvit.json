@@ -75,7 +75,7 @@
       },
       {
         "label": "Start next race day (test)",
-        "description": "Create the next race day's post now instead of waiting for 00:00 UTC",
+        "description": "Skip time: today becomes the next race day (new post, closes at 00:00 UTC)",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/next-day"
