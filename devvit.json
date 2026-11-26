@@ -82,6 +82,14 @@
       }
     ]
   },
+  "scheduler": {
+    "tasks": {
+      "daily-tick": {
+        "endpoint": "/internal/scheduler/daily-tick",
+        "cron": "*/5 * * * *"
+      }
+    }
+  },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
   },
