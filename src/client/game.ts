@@ -2,6 +2,7 @@ import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../share
 import { IS_MOCK_MODE, fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
 import {
   renderHorsePortraitToCanvas,
+  renderJockeyPortraitToCanvas,
   HORSE_PALETTES,
   HORSE_TRACK_FIT,
   HORSE_BIOS,
@@ -697,7 +698,9 @@ class DerbyApp {
 
     const pedestal = document.getElementById('portrait-pedestal');
     const heroCanvas = document.getElementById('hero-portrait') as HTMLCanvasElement | null;
+    const jockeyCanvas = document.getElementById('hero-jockey-portrait') as HTMLCanvasElement | null;
     if (heroCanvas) renderHorsePortraitToCanvas(heroCanvas, horse.id, 3);
+    if (jockeyCanvas) renderJockeyPortraitToCanvas(jockeyCanvas, horse.id, 3);
     if (pedestal && animate) this.retriggerClass(pedestal, 'anim-pop');
 
     const laneEl = document.getElementById('hero-lane');

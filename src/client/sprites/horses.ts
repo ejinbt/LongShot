@@ -20,6 +20,8 @@ export interface HorsePalette {
   silkAccent: string;
   silkPattern: SilkPattern;
   skin: string;
+  skinDark: string;
+  hair: string;
   breeches: string;
   boot: string;
   leather: string;
@@ -45,15 +47,14 @@ export interface HorseTrackFit {
   night: TrackFitLevel;
 }
 
-// Client fallback track-fit profiles for Snow and Night (overridden automatically
-// when backend/shared Horse objects include native `snow` and `night` fields).
+// Client fallback track-fit profiles for Snow and Night (synced with src/shared/roster.ts)
 export const HORSE_TRACK_FIT: Record<number, HorseTrackFit> = {
   1: { mud: 'hates', snow: 'hates', night: 'loves' },
   2: { mud: 'loves', snow: 'loves', night: 'neutral' },
-  3: { mud: 'loves', snow: 'neutral', night: 'hates' },
+  3: { mud: 'loves', snow: 'loves', night: 'hates' },
   4: { mud: 'neutral', snow: 'neutral', night: 'loves' },
-  5: { mud: 'neutral', snow: 'loves', night: 'loves' },
-  6: { mud: 'hates', snow: 'loves', night: 'neutral' },
+  5: { mud: 'neutral', snow: 'neutral', night: 'loves' },
+  6: { mud: 'hates', snow: 'neutral', night: 'neutral' },
 };
 
 export const HORSE_PRONOUNS: Record<number, string> = {
@@ -99,7 +100,9 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
     silkDark: '#8C1D1D',
     silkAccent: '#FBF7EE',
     silkPattern: 'sash',
-    skin: '#EFC097',
+    skin: '#B87648',
+    skinDark: '#8A512A',
+    hair: '#1A1310',
     breeches: '#F4EFE4',
     boot: '#261912',
     leather: '#3E2414',
@@ -129,7 +132,9 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
     silkDark: '#234966',
     silkAccent: '#E9C46A',
     silkPattern: 'hoops',
-    skin: '#EFC097',
+    skin: '#8B5434',
+    skinDark: '#61361C',
+    hair: '#17110E',
     breeches: '#F4EFE4',
     boot: '#221E1C',
     leather: '#382518',
@@ -159,7 +164,9 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
     silkDark: '#9E731C',
     silkAccent: '#2D5E38',
     silkPattern: 'chevron',
-    skin: '#EFC097',
+    skin: '#E4B48C',
+    skinDark: '#B88961',
+    hair: '#1A1718',
     breeches: '#F4EFE4',
     boot: '#382416',
     leather: '#4A2C16',
@@ -189,7 +196,9 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
     silkDark: '#A85016',
     silkAccent: '#1F1D1B',
     silkPattern: 'diamond',
-    skin: '#EFC097',
+    skin: '#C98C62',
+    skinDark: '#9A623E',
+    hair: '#2B1B12',
     breeches: '#F4EFE4',
     boot: '#1C1612',
     leather: '#472816',
@@ -219,7 +228,9 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
     silkDark: '#15544B',
     silkAccent: '#F2E8D5',
     silkPattern: 'stripes',
-    skin: '#EFC097',
+    skin: '#F3C8A8',
+    skinDark: '#CCA07E',
+    hair: '#5A3A22',
     breeches: '#F4EFE4',
     boot: '#141214',
     leather: '#241816',
@@ -250,7 +261,9 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
     silkDark: '#732499',
     silkAccent: '#FFE478',
     silkPattern: 'star',
-    skin: '#EFC097',
+    skin: '#5C3522',
+    skinDark: '#3B2013',
+    hair: '#140E0C',
     breeches: '#FFF7FC',
     boot: '#4B2163',
     leather: '#8C43A8',
@@ -790,6 +803,8 @@ export function drawHorseSprite(
 
   let eyeRow = -1;
   let eyeCol = -1;
+  let jockeyFaceRow = -1;
+  let jockeyFaceCol = -1;
 
   for (let row = 0; row < grid.length; row++) {
     const line = grid[row];
@@ -799,6 +814,10 @@ export function drawHorseSprite(
       if (ch === 'E') {
         eyeRow = row;
         eyeCol = col;
+      }
+      if (ch === 'P' && jockeyFaceRow < 0) {
+        jockeyFaceRow = row;
+        jockeyFaceCol = col;
       }
 
       const color = resolvePixelColor(ch, pal, row, col, false);
@@ -812,6 +831,28 @@ export function drawHorseSprite(
         Math.ceil(scale)
       );
     }
+  }
+
+  // Sharpen racecourse jockey readability: peaked helmet visor, racing goggles glint, and shaded face
+  if (jockeyFaceRow >= 0 && jockeyFaceCol >= 0) {
+    const px = (dc: number) => Math.round(x + (jockeyFaceCol + dc) * scale);
+    const py = (dr: number) => Math.round(y + (jockeyFaceRow + dr) * scale);
+    const sz = Math.ceil(scale);
+
+    // Helmet visor brim jutting 1px forward above the brow
+    ctx.fillStyle = pal.outline;
+    ctx.fillRect(px(2), py(-1), sz * 2, sz);
+    // Crisp white-tinted racing goggles glint on the helmet front
+    ctx.fillStyle = '#E8F6FF';
+    ctx.fillRect(px(1), py(-1), sz, sz);
+    // Clear shaded rider face + neck profile
+    ctx.fillStyle = pal.skin;
+    ctx.fillRect(px(0), py(0), sz * 3, sz);
+    ctx.fillStyle = pal.skinDark;
+    ctx.fillRect(px(0), py(0), sz, sz);
+    // Tiny dark eye on the rider's face
+    ctx.fillStyle = '#181412';
+    ctx.fillRect(px(2), py(0), sz, sz);
   }
 
   // Pure Black stallion: piercing glowing crimson eye accent
@@ -999,4 +1040,102 @@ export function renderHorsePortraitToCanvas(
   ctx.fillStyle = 'rgba(22, 18, 14, 0.80)';
   ctx.fillRect(bx + 3 * scale, by + 2 * scale, 5 * scale, 7 * scale);
   drawTinyDigit(ctx, horseId, bx + 4 * scale, by + 3 * scale, '#FFFFFF', scale);
+}
+
+// 16x16 Handcrafted Pixel-Art Jockey Portrait (helmet with visor, white-rimmed goggles,
+// natural shaded face & hair, white turtleneck collar, and matching patterned jockey silks)
+const JOCKEY_PORTRAIT_GRID: string[] = [
+  '................',
+  '.....OOOOOO.....',
+  '....OJJXXJJO....',
+  '...OJJJJXXJKO...',
+  '...OOVVOVVOKO...',
+  '...OOKKKKKOOOO..',
+  '...OHPPPPPPPO...',
+  '...OHPPPEPPPO...',
+  '....OAPPPPPO....',
+  '.....OAPPPO.....',
+  '....OOQOOQOO....',
+  '...OJJQQQQJJO...',
+  '..OJJXJJJJXJJO..',
+  '..OJJXXJJXXJJO..',
+  '..OKJXXJJXXJKO..',
+  '................',
+];
+
+export function renderJockeyPortraitToCanvas(
+  canvas: HTMLCanvasElement,
+  horseId: number,
+  scale = 3
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const pal = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  canvas.width = 16 * scale;
+  canvas.height = 16 * scale;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Soft warm vintage backdrop
+  ctx.fillStyle = pal.isUnicorn ? '#F7EAF4' : '#EDE5D3';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = pal.isUnicorn ? '#E9D2EB' : '#DFD5BF';
+  ctx.fillRect(0, 11 * scale, canvas.width, 5 * scale);
+
+  for (let row = 0; row < JOCKEY_PORTRAIT_GRID.length; row++) {
+    const line = JOCKEY_PORTRAIT_GRID[row];
+    for (let col = 0; col < line.length; col++) {
+      const ch = line[col];
+      if (ch === '.') continue;
+
+      let color: string | null = null;
+      switch (ch) {
+        case 'O':
+          color = '#1B1613';
+          break;
+        case 'J':
+          color = pal.silk;
+          break;
+        case 'K':
+          color = pal.silkDark;
+          break;
+        case 'X':
+          color = pal.silkAccent;
+          break;
+        case 'V':
+          color = '#E8F6FF'; // Racing goggles lens
+          break;
+        case 'P':
+          color = pal.skin;
+          break;
+        case 'A':
+          color = pal.skinDark;
+          break;
+        case 'H':
+          color = pal.hair;
+          break;
+        case 'E':
+          color = '#16110E';
+          break;
+        case 'Q':
+          color = '#FAF6EC'; // White racing turtleneck collar
+          break;
+      }
+
+      if (color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(col * scale, row * scale, scale, scale);
+      }
+    }
+  }
+
+  // Subtle rainbow silk stripe on Starlight Prism's rider jacket
+  if (pal.isUnicorn) {
+    const prism = ['#E40303', '#FF8C00', '#FFED00', '#008026', '#24408E', '#732982'];
+    for (let i = 0; i < prism.length; i++) {
+      ctx.fillStyle = prism[i];
+      ctx.fillRect((5 + i) * scale, 13 * scale, scale, scale);
+    }
+  }
 }

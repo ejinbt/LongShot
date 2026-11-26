@@ -1610,6 +1610,37 @@ body {
   image-rendering: crisp-edges;
 }
 
+.jockey-pedestal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: var(--card-soft);
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  padding: 3px 3px 2px;
+  flex-shrink: 0;
+  box-shadow: 0 2px 0 var(--card-lip);
+}
+
+.jockey-portrait {
+  width: 44px;
+  height: 44px;
+  display: block;
+  border-radius: 4px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.jockey-pedestal-tag {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  line-height: 1;
+}
+
 .spotlight-title-col {
   flex: 1;
   min-width: 0;
@@ -3473,6 +3504,11 @@ body {
   .spotlight-portrait {
     width: 56px;
     height: 56px;
+  }
+
+  .jockey-portrait {
+    width: 36px;
+    height: 36px;
   }
 
   .spot-traits-grid {
