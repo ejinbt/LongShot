@@ -15,7 +15,7 @@ export const ROSTER: readonly RosterHorse[] = [
   { id: 3, name: 'Sir Biscuit', speed: 3, stamina: 3, mud: 'loves', snow: 'loves', night: 'hates', nerves: 'nervous', silk: '#E9C46A', startForm: [2, 5, 2] },
   { id: 4, name: 'Lady Zoom', speed: 4, stamina: 3, mud: 'neutral', snow: 'neutral', night: 'loves', nerves: 'calm', silk: '#F4A261', startForm: [1, 2, 3] },
   { id: 5, name: 'King Midnight', speed: 2, stamina: 5, mud: 'neutral', snow: 'neutral', night: 'loves', nerves: 'calm', silk: '#2A9D8F', startForm: [4, 3, 4] },
-  { id: 6, name: 'Princess Aurora', speed: 4, stamina: 4, mud: 'hates', snow: 'neutral', night: 'neutral', nerves: 'nervous', silk: '#9B5DE5', startForm: [5, 1, 6] },
+  { id: 6, name: 'Starlight Prism', speed: 4, stamina: 4, mud: 'hates', snow: 'neutral', night: 'neutral', nerves: 'nervous', silk: '#9B5DE5', startForm: [5, 1, 6] },
 ];
 
 export const HORSE_IDS: readonly number[] = ROSTER.map((h) => h.id);
