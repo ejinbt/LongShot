@@ -2,7 +2,7 @@
 // Same inputs + same seed => identical race on every device. No Math.random(), no Date, no I/O.
 // Tuning comes from the balanced prototype (5,000-race check): see src/shared/engine.test.ts.
 
-import type { Fit, Horse, RaceCard, RaceEvent, RaceResult, Track } from './types.ts';
+import type { CrowdImpact, Fit, Horse, RaceCard, RaceEvent, RaceResult, Track } from './types.ts';
 
 /** Bump whenever a change could alter the outcome of an existing seed. Stored with every result. */
 export const ENGINE_VERSION = '1.1.0'; // 1.1: snow/night tracks, share-based carrots & bells
@@ -82,6 +82,10 @@ export const TUNING_LIMITS: Record<keyof Tuning, [number, number]> = {
 const STUMBLE_TICKS = 12;
 const STUMBLE_SPEED = 0.35;
 const MIN_SPEED = 0.8;
+/** Race units in one horse length (margins: ~4 ticks a length at ~4 units a tick). */
+const LENGTH_UNITS = 16;
+/** Commentary calls a carrot "second wind" once it has saved this much ground. */
+const CARROT_CALL_LENGTHS = 1;
 
 // ---- Seeded randomness ----
 
@@ -147,11 +151,17 @@ export function simulateRace(
   const finishTime = new Array<number>(n).fill(Infinity);
   const dayForm = horses.map(() => (rand() - 0.5) * tuning.luck);
   const speedBonus = horses.map((h) => surface.speed[fitOf(h)]);
-  const stamina = horses.map((h, i) => h.stamina + tuning.carrot * shareOf(effects.carrots[i]) * confidence);
-  const stumbleChance = horses.map((h, i) => {
+  const carrotBonus = horses.map((_, i) => tuning.carrot * shareOf(effects.carrots[i]) * confidence);
+  const stamina = horses.map((h, i) => h.stamina + carrotBonus[i]);
+  const baseStumble = horses.map((h) => {
     const base = h.nerves === 'nervous' && conditions.crowd === 'loud' ? STUMBLE_BASE.nervousLoud : STUMBLE_BASE.normal;
-    return base * surface.stumble[fitOf(h)] + tuning.bell * shareOf(effects.bells[i]) * confidence;
+    return base * surface.stumble[fitOf(h)];
   });
+  const stumbleChance = horses.map((_, i) => baseStumble[i] + tuning.bell * shareOf(effects.bells[i]) * confidence);
+  // Crowd impact tracking: observation only, never changes the race (no extra random draws).
+  const carrotSaved = new Array<number>(n).fill(0);
+  const carrotCalled = new Array<boolean>(n).fill(false);
+  const bellStumbles = new Array<number>(n).fill(0);
 
   // frames[0] is the start line; frames[t] is the field after tick t. Event `t` indexes frames.
   const frames: number[][] = [pos.slice()];
@@ -169,16 +179,34 @@ export function simulateRace(
       const progress = pos[i] / RACE_LENGTH;
 
       let v = BASE_SPEED + SPEED_PER_POINT * surface.speedScale * (h.speed - 3) + SPEED_PER_POINT * 3 + dayForm[i] + speedBonus[i];
-      if (progress > fatigue.start) v -= (progress - fatigue.start) * (STAMINA_CEILING - stamina[i]) * fatigueRate;
+      if (progress > fatigue.start) {
+        v -= (progress - fatigue.start) * (STAMINA_CEILING - stamina[i]) * fatigueRate;
+        if (carrotBonus[i] > 0) {
+          carrotSaved[i] += (progress - fatigue.start) * carrotBonus[i] * fatigueRate;
+          if (!carrotCalled[i] && carrotSaved[i] >= CARROT_CALL_LENGTHS * LENGTH_UNITS) {
+            carrotCalled[i] = true;
+            events.push({ t, text: `🥕 Carrot power! ${h.name} finds a second wind!`, highlight: true, kind: 'carrot', horseId: h.id });
+          }
+        }
+      }
       v += (rand() - 0.5) * TICK_NOISE;
 
       if (stumbleLeft[i] > 0) {
         v *= STUMBLE_SPEED;
         stumbleLeft[i]--;
-      } else if (progress > 0.05 && progress < 0.95 && rand() < stumbleChance[i]) {
-        stumbleLeft[i] = STUMBLE_TICKS;
-        v *= STUMBLE_SPEED;
-        events.push({ t, text: `${h.name} takes a bad step and stumbles!` });
+      } else if (progress > 0.05 && progress < 0.95) {
+        const roll = rand();
+        if (roll < stumbleChance[i]) {
+          stumbleLeft[i] = STUMBLE_TICKS;
+          v *= STUMBLE_SPEED;
+          // Same single roll as always: below the horse's normal chance it's its own stumble; above it, the bell did it.
+          if (roll >= baseStumble[i]) {
+            bellStumbles[i]++;
+            events.push({ t, text: `🔔 The bell rings out! ${h.name} spooks and stumbles!`, highlight: true, kind: 'bell', horseId: h.id });
+          } else {
+            events.push({ t, text: `${h.name} takes a bad step and stumbles!` });
+          }
+        }
       }
 
       v = Math.max(MIN_SPEED, v);
@@ -222,7 +250,17 @@ export function simulateRace(
   const commentary = events.filter((e) => e.t <= winTick).sort((a, b) => a.t - b.t);
   commentary.push({ t: winTick, text: `${horses[indices[0]].name} wins ${margin}!`, highlight: true });
 
-  return { day: 0, engineVersion: ENGINE_VERSION, seed, order, margin, events: commentary, frames };
+  const crowdImpact: CrowdImpact[] = horses
+    .map((h, i) => ({
+      horseId: h.id,
+      carrotLengths: Math.round((10 * carrotSaved[i]) / LENGTH_UNITS) / 10,
+      bellStumbles: bellStumbles[i],
+      acted: (effects.carrots[i] ?? 0) > 0 || (effects.bells[i] ?? 0) > 0,
+    }))
+    .filter((x) => x.acted)
+    .map(({ acted: _acted, ...x }) => x);
+
+  return { day: 0, engineVersion: ENGINE_VERSION, seed, order, margin, events: commentary, frames, crowdImpact };
 }
 
 function marginText(gapTicks: number): string {

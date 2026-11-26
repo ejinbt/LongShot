@@ -154,3 +154,33 @@ test('crowd shares', () => {
   assert.deepEqual(crowdShares([1, 1, 2, 0, 0, 0]), [0.25, 0.25, 0.5, 0, 0, 0]);
   assert.deepEqual(crowdShares([0, 0, 0, 0, 0, 0]), [0, 0, 0, 0, 0, 0]);
 });
+
+test('crowd moments: no carrots or bells means no 🥕/🔔 calls and no impact', () => {
+  for (const c of ALL_CONDITIONS) {
+    const r = simulateRace(HORSES, c, NO_EFFECTS, hashString(`quiet-crowd:${c.track}${c.dist}${c.crowd}`));
+    assert.equal(r.events.filter((e) => e.kind).length, 0);
+    assert.deepEqual(r.crowdImpact, []);
+  }
+});
+
+test('crowd moments: bell and carrot calls name only the horse the crowd targeted', () => {
+  const c: Conditions = { track: 'dry', dist: 'marathon', crowd: 'loud' };
+  // 80 players: 40 carrot Bella Rose (#2), 40 bell Duke Thunder (#1).
+  const effects: Effects = { carrots: [0, 40, 0, 0, 0, 0], bells: [40, 0, 0, 0, 0, 0], players: 80 };
+  let bellCalls = 0;
+  let carrotCalls = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const r = simulateRace(HORSES, c, effects, hashString(`moments:${seed}`));
+    for (const e of r.events) {
+      if (e.kind === 'bell') { bellCalls++; assert.equal(e.horseId, 1); }
+      if (e.kind === 'carrot') { carrotCalls++; assert.equal(e.horseId, 2); }
+    }
+    const duke = r.crowdImpact!.find((x) => x.horseId === 1)!;
+    const bella = r.crowdImpact!.find((x) => x.horseId === 2)!;
+    assert.equal(r.crowdImpact!.length, 2, 'impact lists only targeted horses');
+    assert.ok(duke.bellStumbles >= r.events.filter((e) => e.kind === 'bell').length, 'impact counts every bell stumble');
+    assert.ok(bella.carrotLengths > 0, 'carrots save ground in a marathon');
+  }
+  assert.ok(bellCalls > 0, 'bells cause some stumbles');
+  assert.ok(carrotCalls > 0, 'carrots produce second-wind calls');
+});

@@ -55,6 +55,18 @@ export interface RaceEvent {
   t: number;
   text: string;
   highlight?: boolean;
+  /** Set when the crowd caused this moment: show a 🔔 / 🥕 on that horse at tick `t`. */
+  kind?: 'bell' | 'carrot';
+  horseId?: number;
+}
+
+/** What the crowd's carrots and bells actually did to one horse (only horses that got any). */
+export interface CrowdImpact {
+  horseId: number;
+  /** Ground the carrots saved, in lengths (0 if none or the race was too short for them to matter). */
+  carrotLengths: number;
+  /** Stumbles caused by the bell (on top of the horse's normal stumbles). */
+  bellStumbles: number;
 }
 
 export interface RaceResult {
@@ -66,6 +78,7 @@ export interface RaceResult {
   events: RaceEvent[];
   frames: number[][]; // per tick, position per horse (~280 × 6)
   tuning?: string; // which game-feel preset the race ran with (testing only)
+  crowdImpact?: CrowdImpact[];
   myPoints?: number;
   myPlace?: number;
 }
