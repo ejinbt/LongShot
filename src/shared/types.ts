@@ -57,6 +57,7 @@ export interface RaceEvent {
   highlight?: boolean;
   /** Set when the crowd caused this moment: show a 🔔 / 🥕 on that horse at tick `t`. */
   kind?: 'bell' | 'carrot';
+  /** The horse this line is about, on every stumble (bell or not) and every 🥕/🔔 moment. */
   horseId?: number;
 }
 

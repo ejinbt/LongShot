@@ -204,7 +204,7 @@ export function simulateRace(
             bellStumbles[i]++;
             events.push({ t, text: `🔔 The bell rings out! ${h.name} spooks and stumbles!`, highlight: true, kind: 'bell', horseId: h.id });
           } else {
-            events.push({ t, text: `${h.name} takes a bad step and stumbles!` });
+            events.push({ t, text: `${h.name} takes a bad step and stumbles!`, horseId: h.id });
           }
         }
       }
