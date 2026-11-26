@@ -31,6 +31,20 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Run this race now (test)",
+        "description": "Close tips and run this post's race immediately",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/run-race"
+      },
+      {
+        "label": "Start next race day (test)",
+        "description": "Create the next race day's post now instead of waiting for 00:00 UTC",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/next-day"
       }
     ]
   },

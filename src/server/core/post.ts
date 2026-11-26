@@ -43,10 +43,29 @@ export async function ensureRacePost(day: number, now: number): Promise<RacePost
 
     await redis.set(keys.postId(day), post.id);
     await redis.expire(keys.postId(day), DAY_DATA_TTL_SECONDS);
+    await redis.set(keys.postDay(post.id), String(day));
+    await redis.expire(keys.postDay(post.id), DAY_DATA_TTL_SECONDS);
+    await bumpLatestDay(day);
     return { postId: post.id, created: true };
   } finally {
     await redis.hDel(keys.postClaims, [String(day)]);
   }
+}
+
+/** Highest race day that has a post (0 if none yet). */
+export async function getLatestDay(): Promise<number> {
+  return Number(await redis.get(keys.latestDay)) || 0;
+}
+
+/** Race day of a post we created, or null if it isn't one of ours. */
+export async function dayOfPost(postId: string): Promise<number | null> {
+  const day = Number(await redis.get(keys.postDay(postId)));
+  return Number.isInteger(day) && day >= 1 ? day : null;
+}
+
+async function bumpLatestDay(day: number): Promise<void> {
+  // Only the creator of a day's post reaches here (claim held), so a plain compare-then-set is fine.
+  if (day > (await getLatestDay())) await redis.set(keys.latestDay, String(day));
 }
 
 const TRACK = { dry: 'Dry', muddy: 'Muddy', snow: 'Snow', night: 'Night' } as const;

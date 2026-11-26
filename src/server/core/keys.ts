@@ -17,6 +17,20 @@ export const keys = {
   form: (horseId: number) => `horse:${horseId}:form`,
   /** Reddit post id (t3_…) of a day's race post. */
   postId: (day: number) => `day:${day}:postId`,
+  /** Reverse lookup: which race day a post belongs to (for menu actions on a post). */
+  postDay: (postId: string) => `post:${postId}:day`,
+  /** Highest race day that has a post. */
+  latestDay: 'derby:latestDay',
+  /** day -> timestamp: claim held while a request is running that day's race. */
+  raceClaims: 'derby:raceClaims',
+  /** userId -> points earned on that day's race. */
+  dayPoints: (day: number) => `day:${day}:points`,
+  /** Per-user totals: points, races, winners. */
+  userStats: (userId: string) => `user:${userId}:stats`,
+  /** Season leaderboard: sorted set userId -> points. */
+  season: 'lb:season',
+  /** userId -> latest known username (display only). */
+  userNames: 'users:names',
   /** day -> timestamp: claim held while a request is creating that day's post (prevents duplicate posts). */
   postClaims: 'derby:postClaims',
 } as const;

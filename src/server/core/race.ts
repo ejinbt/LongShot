@@ -1,0 +1,127 @@
+// src/server/core/race.ts — Runs a day's race exactly once: recount tips, simulate, store, award points.
+// Used by the 00:00 UTC scheduler job (step 3) and the moderator "Run this race now (test)" menu item.
+
+import { redis } from '@devvit/web/server';
+import type { RaceResult, Tip } from '../../shared/types.ts';
+import { crowdShares, pointsFor, simulateRace } from '../../shared/engine.ts';
+import { parseTip } from '../../shared/tip.ts';
+import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
+import { ensureCard } from './card.ts';
+
+const CLAIM_TIMEOUT_MS = 2 * 60 * 1000;
+const FORM_HISTORY = 30; // real results kept per horse (only the last FORM_LENGTH are shown)
+
+export type RaceRun = { result: RaceResult; ran: boolean };
+
+/**
+ * Runs `day`'s race if it hasn't run yet and returns the stored result.
+ * Safe to call any number of times, concurrently: only one call ever simulates and awards points.
+ * Returns null if another request is running it right now.
+ */
+export async function runRace(day: number, now: number): Promise<RaceRun | null> {
+  const stored = await redis.get(keys.result(day));
+  if (stored) return { result: JSON.parse(stored) as RaceResult, ran: false };
+
+  const claimed = await redis.hSetNX(keys.raceClaims, String(day), String(now));
+  if (!claimed) {
+    const since = Number(await redis.hGet(keys.raceClaims, String(day)));
+    if (!(now - since > CLAIM_TIMEOUT_MS)) return null;
+    await redis.hSet(keys.raceClaims, { [String(day)]: String(now) });
+  }
+
+  try {
+    const raced = await redis.get(keys.result(day));
+    if (raced) return { result: JSON.parse(raced) as RaceResult, ran: false };
+
+    const card = await ensureCard(day, now);
+
+    // Recount from the tips themselves (the live counters are display-only and could drift).
+    const tips = parseTips(await redis.hGetAll(keys.tips(day)));
+    const index = new Map(card.horses.map((h, i) => [h.id, i] as const));
+    const counts = card.horses.map(() => 0);
+    const carrots = card.horses.map(() => 0);
+    const bells = card.horses.map(() => 0);
+    for (const { tip } of tips) {
+      counts[index.get(tip.horseId)!]++;
+      if (tip.action) (tip.action.kind === 'carrot' ? carrots : bells)[index.get(tip.action.horseId)!]++;
+    }
+
+    const sim = simulateRace(card.horses, card.conditions, { carrots, bells, players: tips.length }, card.seed);
+    const result: RaceResult = { ...sim, day };
+
+    // Store the result FIRST: once it exists the card reads "finished" and new tips are refused.
+    await redis.set(keys.result(day), JSON.stringify(result));
+    await redis.expire(keys.result(day), DAY_DATA_TTL_SECONDS);
+
+    await awardPoints(day, tips, result.order, crowdShares(counts), card.horses.map((h) => h.id));
+    await recordForm(result.order);
+
+    return { result, ran: true };
+  } finally {
+    await redis.hDel(keys.raceClaims, [String(day)]);
+  }
+}
+
+type StoredTip = { userId: string; tip: Tip; name?: string };
+
+function parseTips(hash: Record<string, string>): StoredTip[] {
+  const out: StoredTip[] = [];
+  for (const [userId, raw] of Object.entries(hash)) {
+    try {
+      const value = JSON.parse(raw) as { name?: unknown };
+      const tip = parseTip(value);
+      if (tip) out.push({ userId, tip, name: typeof value.name === 'string' ? value.name : undefined });
+    } catch {
+      // A corrupt record can't break the race; it just earns nothing.
+    }
+  }
+  return out;
+}
+
+async function awardPoints(
+  day: number,
+  tips: StoredTip[],
+  order: number[],
+  shares: number[],
+  horseIds: number[]
+): Promise<void> {
+  const shareOf = new Map(horseIds.map((id, i) => [id, shares[i]] as const));
+  const points: Record<string, string> = {};
+
+  for (const { userId, tip, name } of tips) {
+    const place = order.indexOf(tip.horseId);
+    const pts = pointsFor(place, shareOf.get(tip.horseId) ?? 0);
+    points[userId] = String(pts);
+
+    // Single-command atomic increments: no read-modify-write, safe without a transaction.
+    await redis.hIncrBy(keys.userStats(userId), 'races', 1);
+    if (place === 0) await redis.hIncrBy(keys.userStats(userId), 'winners', 1);
+    if (pts > 0) await redis.hIncrBy(keys.userStats(userId), 'points', pts);
+    await redis.zIncrBy(keys.season, userId, pts);
+    if (name) await redis.hSet(keys.userNames, { [userId]: name });
+  }
+
+  if (tips.length > 0) {
+    await redis.hSet(keys.dayPoints(day), points);
+    await redis.expire(keys.dayPoints(day), DAY_DATA_TTL_SECONDS);
+  }
+}
+
+async function recordForm(order: number[]): Promise<void> {
+  for (let place = 0; place < order.length; place++) {
+    const key = keys.form(order[place]);
+    const history = parseNumbers(await redis.get(key));
+    history.push(place + 1);
+    await redis.set(key, JSON.stringify(history.slice(-FORM_HISTORY)));
+  }
+}
+
+function parseNumbers(value: string | null | undefined): number[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((n): n is number => Number.isInteger(n)) : [];
+  } catch {
+    return [];
+  }
+}

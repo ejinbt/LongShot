@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
-import type { UiResponse } from '@devvit/web/shared';
-import { context } from '@devvit/web/server';
+import type { MenuItemRequest, UiResponse } from '@devvit/web/shared';
+import { context, redis } from '@devvit/web/server';
 import { resolveDay } from '../core/card.ts';
-import { ensureRacePost } from '../core/post.ts';
+import { keys } from '../core/keys.ts';
+import { dayOfPost, ensureRacePost, getLatestDay } from '../core/post.ts';
+import { runRace } from '../core/race.ts';
 
 export const menu = new Hono();
 
@@ -25,3 +27,52 @@ menu.post('/post-create', async (c) => {
     return c.json<UiResponse>({ showToast: { text: 'Failed to create the race post.', appearance: 'neutral' } }, 400);
   }
 });
+
+// ---- Moderator test tools: let us test a whole race day without waiting for 00:00 UTC ----
+
+// On a race post: "Run this race now (test)". Closes tips early and runs the real race.
+menu.post('/run-race', async (c) => {
+  try {
+    const { targetId } = await c.req.json<MenuItemRequest>();
+    const day = await findDayOfPost(targetId);
+    if (!day) return c.json<UiResponse>({ showToast: { text: 'This is not a Daily Derby race post.' } });
+
+    const run = await runRace(day, Date.now());
+    if (!run) return c.json<UiResponse>({ showToast: { text: 'This race is already running. Try again in a moment.' } });
+    const winner = run.result.events.at(-1)?.text ?? 'Race finished.';
+    return c.json<UiResponse>({
+      showToast: { text: run.ran ? `Race Day ${day} run: ${winner} Reload the post to watch.` : `Race Day ${day} already ran.`, appearance: 'success' },
+    });
+  } catch (error) {
+    console.error('Error running race:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Failed to run the race.', appearance: 'neutral' } }, 400);
+  }
+});
+
+// In the subreddit menu: "Start next race day (test)". Creates the next day's post immediately.
+menu.post('/next-day', async (c) => {
+  try {
+    const now = Date.now();
+    const day = Math.max(await getLatestDay(), await resolveDay(now)) + 1;
+    const post = await ensureRacePost(day, now);
+    if (!post) return c.json<UiResponse>({ showToast: { text: 'That post is being created. Try again in a moment.' } });
+    return c.json<UiResponse>({
+      showToast: { text: `Race Day ${day} is open.`, appearance: 'success' },
+      navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.postId}`,
+    });
+  } catch (error) {
+    console.error('Error starting next race day:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Failed to start the next race day.', appearance: 'neutral' } }, 400);
+  }
+});
+
+/** Day of one of our race posts. Posts created before the reverse lookup existed are found by scanning. */
+async function findDayOfPost(postId: string): Promise<number | null> {
+  const direct = await dayOfPost(postId);
+  if (direct) return direct;
+  const upTo = Math.max(await getLatestDay(), await resolveDay(Date.now())) + 1;
+  for (let d = 1; d <= upTo; d++) {
+    if ((await redis.get(keys.postId(d))) === postId) return d;
+  }
+  return null;
+}

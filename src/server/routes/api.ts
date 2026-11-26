@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { context, redis } from '@devvit/web/server';
-import type { CrowdView, Tip } from '../../shared/types.ts';
+import type { CrowdView, RaceResult, Tip } from '../../shared/types.ts';
 import { crowdShares } from '../../shared/engine.ts';
 import { parseTip } from '../../shared/tip.ts';
 import { cardStatus, ensureCard, publicCard, resolveDay, type StoredCard } from '../core/card.ts';
@@ -38,7 +38,8 @@ api.post('/tip', async (c) => {
   }
 
   // hSetNX checks and writes in one step, so a double tap can never record two tips.
-  const added = await redis.hSetNX(keys.tips(day), userId, JSON.stringify({ ...tip, at: now }));
+  const record = { ...tip, at: now, ...(context.username ? { name: context.username } : {}) };
+  const added = await redis.hSetNX(keys.tips(day), userId, JSON.stringify(record));
   if (!added) return c.json({ error: 'You have already locked in a tip for this race.' }, 409);
 
   // Live counters for the crowd view. The daily job recounts from `tips`, so a failure here can't corrupt results.
@@ -77,7 +78,20 @@ api.get('/result/:day', async (c) => {
   if (!day) return c.json({ error: 'Invalid race day.' }, 400);
   const resultJson = await redis.get(keys.result(day));
   if (!resultJson) return c.json({ error: 'Race not yet run.' }, 404);
-  return c.json(JSON.parse(resultJson));
+  const result = JSON.parse(resultJson) as RaceResult;
+
+  // Personal part: how the caller's tip did. Absent if they didn't tip that day.
+  if (context.userId) {
+    const [tipRaw, pointsRaw] = await Promise.all([
+      redis.hGet(keys.tips(day), context.userId),
+      redis.hGet(keys.dayPoints(day), context.userId),
+    ]);
+    const tip = parseStoredTip(tipRaw);
+    if (tip) {
+      return c.json({ ...result, myPlace: result.order.indexOf(tip.horseId) + 1, myPoints: Number(pointsRaw) || 0 });
+    }
+  }
+  return c.json(result);
 });
 
 // GET /api/leaderboard — implemented in step 4 (season sorted set).
