@@ -3568,23 +3568,122 @@ body {
 }
 
 .splash-track-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 360 / 164;
   background: #1C1915;
   border: 2px solid var(--ink);
   border-radius: 10px;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 #splashCanvas {
   width: 100%;
-  height: auto;
-  max-height: 184px;
+  height: 100%;
   display: block;
-  object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+.splash-lane-labels {
+  position: absolute;
+  top: 15.85%;
+  bottom: 0;
+  left: 18.2%;
+  right: 0;
+  display: grid;
+  grid-template-rows: repeat(6, 1fr);
+  padding: 0 10px 0 2px;
+  pointer-events: none;
+}
+
+.splash-lane-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.splash-lane-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.splash-lane-num {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  color: #FFFFFF;
+  border: 1px solid rgba(28, 25, 21, 0.45);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.splash-lane-name {
+  font-family: var(--font-display);
+  font-size: clamp(11px, 3.1vw, 13.5px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: #FDFBF7;
+  text-shadow: 0 1px 2px rgba(15, 11, 8, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.splash-lane-meta {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: rgba(253, 251, 247, 0.85);
+  background: rgba(18, 14, 10, 0.34);
+  border: 1px solid rgba(253, 251, 247, 0.16);
+  padding: 2px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.splash-lane-meta.is-fit-good {
+  background: rgba(217, 166, 56, 0.24);
+  border-color: rgba(244, 206, 106, 0.55);
+  color: #FFE9A8;
+}
+
+.splash-lane-labels.is-snow .splash-lane-name {
+  color: #1A2634;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.splash-lane-labels.is-snow .splash-lane-meta {
+  color: #243647;
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(26, 38, 52, 0.18);
+}
+
+.splash-lane-labels.is-snow .splash-lane-meta.is-fit-good {
+  background: rgba(27, 89, 57, 0.14);
+  border-color: rgba(27, 89, 57, 0.45);
+  color: #16482E;
+}
+
+@media (max-width: 340px) {
+  .splash-lane-meta {
+    display: none;
+  }
 }
 
 .splash-foot {

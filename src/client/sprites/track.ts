@@ -1656,47 +1656,75 @@ export function renderSplashGateScene(
   const isSnow = track === 'snow';
   const isNight = track === 'night';
 
-  // Top miniature grandstand awning strip (Y = 0..24)
-  ctx.fillStyle = isNight ? '#101831' : isSnow ? '#A4B6C7' : isMuddy ? '#5D6975' : '#9BB8CC';
+  // Top miniature grandstand awning & rail strip (Y = 0..26)
+  ctx.fillStyle = isNight ? '#0E152B' : isSnow ? '#A4B6C7' : isMuddy ? '#5D6975' : '#8EB1CA';
   ctx.fillRect(0, 0, w, 10);
   if (isNight) {
-    // Tiny stars & warm lamp glints on splash sky
+    // Crisp stars in the night sky
     ctx.fillStyle = '#FFF4CC';
-    ctx.fillRect(28, 2, 1, 1);
-    ctx.fillRect(110, 3, 1, 1);
-    ctx.fillRect(198, 2, 2, 2);
+    const stars = [
+      [24, 3, 1],
+      [76, 2, 1],
+      [134, 4, 1],
+      [198, 2, 2],
+      [264, 3, 1],
+      [322, 2, 1],
+    ];
+    for (const [sx, sy, sz] of stars) {
+      if (sx < w) ctx.fillRect(sx, sy, sz, sz);
+    }
+  } else if (!isMuddy && !isSnow) {
+    // Soft pixel clouds on dry day
+    ctx.fillStyle = '#D9E8F2';
+    ctx.fillRect(42, 3, 18, 3);
+    ctx.fillRect(46, 2, 10, 2);
+    ctx.fillRect(220, 4, 22, 3);
+    ctx.fillRect(225, 2, 12, 2);
   }
+
+  // Striped grandstand awning (Y = 10..17)
   for (let x = 0; x < w; x += 8) {
     ctx.fillStyle = isNight
       ? (x / 8) % 2 === 0 ? '#8C8170' : '#1D3624'
       : (x / 8) % 2 === 0 ? '#F4EEE0' : '#2D5939';
-    ctx.fillRect(x, 8, 8, 6);
+    ctx.fillRect(x, 10, 8, 7);
   }
   if (isSnow) {
     ctx.fillStyle = '#F5FAFE';
-    ctx.fillRect(0, 7, w, 2);
+    ctx.fillRect(0, 9, w, 2);
   }
+
+  // Infield turf strip (Y = 17..23)
   ctx.fillStyle = isNight ? '#15281A' : isSnow ? '#C9D8E5' : '#2D5429';
-  ctx.fillRect(0, 14, w, 6);
+  ctx.fillRect(0, 17, w, 6);
   if (isNight) {
-    // Warm glowing awning lanterns on splash card
-    for (let lx = 12; lx < w; lx += 24) {
-      const lg = ctx.createRadialGradient(lx, 15, 1, lx, 15, 10);
-      lg.addColorStop(0, 'rgba(255, 224, 138, 0.65)');
+    // Warm glowing awning lanterns across full width
+    for (let lx = 16; lx < w; lx += 28) {
+      const lg = ctx.createRadialGradient(lx, 17, 1, lx, 17, 11);
+      lg.addColorStop(0, 'rgba(255, 224, 138, 0.7)');
       lg.addColorStop(1, 'rgba(255, 168, 54, 0)');
       ctx.fillStyle = lg;
-      ctx.fillRect(lx - 10, 5, 20, 20);
+      ctx.fillRect(lx - 11, 6, 22, 22);
       ctx.fillStyle = '#FFF6D6';
-      ctx.fillRect(lx, 14, 2, 2);
+      ctx.fillRect(lx, 16, 2, 2);
     }
   }
-  ctx.fillStyle = isNight ? '#DED3BA' : '#FAF6EC';
-  ctx.fillRect(0, 20, w, 2);
 
-  // 6 lanes starting at Y = 22
-  const laneH = Math.floor((h - 24) / 6);
+  // Top track rail with evenly spaced posts (Y = 23..26)
+  ctx.fillStyle = isNight ? '#D9CEB4' : '#FAF6EC';
+  ctx.fillRect(0, 23, w, 2);
+  ctx.fillStyle = isNight ? '#8D8472' : '#B5AA96';
+  ctx.fillRect(0, 25, w, 1);
+  for (let px = 12; px < w; px += 28) {
+    ctx.fillStyle = isNight ? '#CFC4AA' : '#EDE6D6';
+    ctx.fillRect(px, 21, 2, 5);
+  }
+
+  // 6 lanes starting at Y = 26 (23px each -> 26 + 138 = 164px exact)
+  const laneTop = 26;
+  const laneH = Math.floor((h - laneTop) / 6);
   for (let i = 0; i < 6; i++) {
-    const ly = 22 + i * laneH;
+    const ly = laneTop + i * laneH;
     ctx.fillStyle = isMuddy
       ? i % 2 === 0 ? '#694E35' : '#5F462F'
       : isSnow
@@ -1709,54 +1737,61 @@ export function renderSplashGateScene(
       ctx.fillStyle = isMuddy ? '#4D3825' : isSnow ? '#AEBFD0' : isNight ? '#392B1E' : '#9B7346';
       ctx.fillRect(0, ly, w, 1);
     }
+
+    // Subtle track grain flecks for organic texture across the full width
+    ctx.fillStyle = isMuddy
+      ? 'rgba(42, 28, 16, 0.35)'
+      : isSnow
+        ? 'rgba(255, 255, 255, 0.5)'
+        : isNight
+          ? 'rgba(255, 206, 128, 0.08)'
+          : 'rgba(128, 90, 48, 0.25)';
+    for (let gx = 74 + (i * 19) % 23; gx < w - 8; gx += 34) {
+      ctx.fillRect(gx, ly + 5 + ((i * 7 + gx) % 12), 2, 1);
+    }
   }
 
   // Warm floodlight pool on splash track for night races
   if (isNight) {
-    const pool = ctx.createRadialGradient(w * 0.45, h * 0.52, 8, w * 0.45, h * 0.52, w * 0.55);
+    const pool = ctx.createRadialGradient(w * 0.48, h * 0.52, 12, w * 0.48, h * 0.52, w * 0.56);
     pool.addColorStop(0, 'rgba(255, 206, 112, 0.28)');
     pool.addColorStop(0.6, 'rgba(255, 166, 58, 0.10)');
-    pool.addColorStop(1, 'rgba(12, 16, 32, 0.18)');
+    pool.addColorStop(1, 'rgba(12, 16, 32, 0.20)');
     ctx.fillStyle = pool;
-    ctx.fillRect(0, 22, w, h - 22);
+    ctx.fillRect(0, laneTop, w, h - laneTop);
   }
 
+  // Subtle chalk starting line running cleanly down all 6 lanes
+  ctx.fillStyle = isSnow ? 'rgba(92, 114, 136, 0.35)' : 'rgba(250, 246, 236, 0.32)';
+  ctx.fillRect(60, laneTop, 1, h - laneTop);
+
   for (let i = 0; i < 6; i++) {
-    const ly = 22 + i * laneH;
+    const ly = laneTop + i * laneH;
 
     // Starting gate box
     ctx.fillStyle = '#8F887A';
     ctx.fillRect(10, ly, 2, laneH);
     ctx.fillStyle = '#FAF6EC';
-    ctx.fillRect(54, ly, 2, laneH);
+    ctx.fillRect(55, ly, 2, laneH);
     ctx.fillStyle = '#C83232';
-    ctx.fillRect(56, ly + 3, 2, laneH - 6);
+    ctx.fillRect(57, ly + 3, 2, laneH - 6);
 
     const horse = horses[i];
     if (horse) {
       const frame = Math.floor((tick + i * 5) / 20) % 2;
-      drawHorseSprite(ctx, horse.id, 'idle', frame, 12, ly + 1, 1, {
+      drawHorseSprite(ctx, horse.id, 'idle', frame, 13, ly - 1, 1, {
         showShadow: true,
         showNumber: true,
       });
-
-      const pal = HORSE_PALETTES[horse.id];
-      ctx.fillStyle = pal.silk;
-      ctx.fillRect(66, ly + 9, 7, 7);
-      drawTinyDigit(ctx, horse.id, 68, ly + 10, '#FFFFFF', 1);
-
-      ctx.fillStyle = isSnow ? '#1C2A38' : '#FDFBF7';
-      ctx.font = 'bold 10px Georgia, serif';
-      ctx.fillText(horse.name, 78, ly + 16);
     }
   }
 
   // Light snow flurry on splash preview
   if (isSnow) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    for (let i = 0; i < 18; i++) {
-      const sx = ((i * 29 - tick * 2) % w + w) % w;
-      const sy = ((i * 19 + tick * 2) % h);
+    for (let i = 0; i < 24; i++) {
+      const sx = ((i * 31 - tick * 2) % w + w) % w;
+      const sy = (i * 19 + tick * 2) % h;
       ctx.fillRect(sx, sy, 2, 2);
     }
   }

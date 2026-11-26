@@ -1,8 +1,61 @@
 import './style.css';
 import { fetchToday } from './api.js';
 import { renderSplashGateScene, normalizeVisualTrack, type VisualTrack } from './sprites/track.js';
+import { HORSE_PALETTES, HORSE_TRACK_FIT } from './sprites/horses.js';
 import { IS_MOCK_MODE } from './api.js';
 import { getSignatureRibbonCss, getBackgroundPatternCss } from './sprites/patterns.js';
+import type { Horse } from '../shared/types.js';
+
+function renderSplashLaneLabels(horses: Horse[], track: VisualTrack) {
+  const container = document.getElementById('splash-lane-labels');
+  if (!container) return;
+
+  container.classList.toggle('is-snow', track === 'snow');
+  container.innerHTML = '';
+
+  for (const horse of horses.slice(0, 6)) {
+    const pal = HORSE_PALETTES[horse.id];
+    const row = document.createElement('div');
+    row.className = 'splash-lane-row';
+
+    const left = document.createElement('div');
+    left.className = 'splash-lane-left';
+
+    const num = document.createElement('span');
+    num.className = 'splash-lane-num';
+    num.style.backgroundColor = pal?.silk ?? horse.silk;
+    num.textContent = String(horse.id);
+
+    const name = document.createElement('span');
+    name.className = 'splash-lane-name';
+    name.textContent = horse.name;
+
+    left.append(num, name);
+
+    const meta = document.createElement('span');
+    meta.className = 'splash-lane-meta';
+    const fitFallback = HORSE_TRACK_FIT[horse.id];
+    const trackFit =
+      track === 'muddy'
+        ? horse.mud ?? fitFallback?.mud
+        : track === 'snow'
+          ? horse.snow ?? fitFallback?.snow
+          : track === 'night'
+            ? horse.night ?? fitFallback?.night
+            : 'neutral';
+
+    if (trackFit === 'loves') {
+      meta.classList.add('is-fit-good');
+      meta.textContent =
+        track === 'muddy' ? 'MUD FIT' : track === 'snow' ? 'SNOW FIT' : 'NIGHT FIT';
+    } else {
+      meta.textContent = `SPD ${horse.speed} · STM ${horse.stamina}`;
+    }
+
+    row.append(left, meta);
+    container.appendChild(row);
+  }
+}
 
 async function initSplash() {
   const bg = document.getElementById('splash-bg-pattern');
@@ -60,6 +113,8 @@ async function initSplash() {
           : `${trackLabel} ${today.conditions.dist} today.`;
       condEl.textContent = `${lead} ${crowdSentence}`;
     }
+
+    renderSplashLaneLabels(today.horses, visualTrack);
 
     const canvas = document.getElementById('splashCanvas') as HTMLCanvasElement | null;
     if (canvas) {
