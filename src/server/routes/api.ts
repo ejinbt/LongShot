@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { context, redis } from '@devvit/web/server';
-import type { CrowdView, RaceResult, Tip } from '../../shared/types.ts';
+import type { CrowdView, Leaderboard, RaceResult, Tip } from '../../shared/types.ts';
 import { crowdShares } from '../../shared/engine.ts';
 import { parseTip } from '../../shared/tip.ts';
 import { cardStatus, ensureCard, publicCard, resolveDay, type StoredCard } from '../core/card.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from '../core/keys.ts';
+import { getLeaderboard } from '../core/leaderboard.ts';
 
 export const api = new Hono();
 
@@ -94,8 +95,8 @@ api.get('/result/:day', async (c) => {
   return c.json(result);
 });
 
-// GET /api/leaderboard — implemented in step 4 (season sorted set).
-api.get('/leaderboard', (c) => c.json({ season: [], horses: [] }));
+// GET /api/leaderboard — season top 10, the caller's rank, and each horse's record.
+api.get('/leaderboard', async (c) => c.json<Leaderboard>(await getLeaderboard(context.userId)));
 
 // ---- helpers ----
 

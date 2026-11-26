@@ -76,10 +76,12 @@ export async function resetRace(day: number): Promise<{ hadResult: boolean; tips
     const points = await redis.hGetAll(keys.dayPoints(day));
     for (const { userId, tip } of tips) {
       const pts = Number(points[userId]) || 0;
-      await redis.hIncrBy(keys.userStats(userId), 'races', -1);
+      const races = await redis.hIncrBy(keys.userStats(userId), 'races', -1);
       if (result.order[0] === tip.horseId) await redis.hIncrBy(keys.userStats(userId), 'winners', -1);
       if (pts > 0) await redis.hIncrBy(keys.userStats(userId), 'points', -pts);
       await redis.zIncrBy(keys.season, userId, -pts);
+      // Nobody stays on the standings with zero races after a reset.
+      if (races <= 0) await redis.zRem(keys.season, [userId]);
     }
     // Remove this race's finish from each horse's form (it was the last entry appended).
     for (let place = 0; place < result.order.length; place++) {
