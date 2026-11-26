@@ -49,7 +49,7 @@ export async function ensureRacePost(day: number, now: number): Promise<RacePost
   }
 }
 
-const TRACK = { dry: 'Dry', muddy: 'Muddy' } as const;
+const TRACK = { dry: 'Dry', muddy: 'Muddy', snow: 'Snow', night: 'Night' } as const;
 const DIST = { sprint: 'Sprint', mile: 'Mile', marathon: 'Marathon' } as const;
 
 export function postTitle(card: Pick<RaceCard, 'day' | 'conditions'>): string {

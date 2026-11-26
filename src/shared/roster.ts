@@ -9,12 +9,13 @@ export type RosterHorse = Omit<Horse, 'form'> & {
 };
 
 export const ROSTER: readonly RosterHorse[] = [
-  { id: 1, name: 'Thunderhoof', speed: 5, stamina: 2, mud: 'hates', nerves: 'calm', silk: '#E63946', startForm: [1, 4, 2] },
-  { id: 2, name: 'Mudlark', speed: 2, stamina: 4, mud: 'loves', nerves: 'calm', silk: '#457B9D', startForm: [3, 1, 1] },
-  { id: 3, name: 'Biscuit', speed: 3, stamina: 3, mud: 'loves', nerves: 'nervous', silk: '#E9C46A', startForm: [2, 5, 2] },
-  { id: 4, name: 'Lady Zoom', speed: 4, stamina: 3, mud: 'neutral', nerves: 'calm', silk: '#F4A261', startForm: [1, 2, 3] },
-  { id: 5, name: 'Old Rusty', speed: 2, stamina: 5, mud: 'neutral', nerves: 'calm', silk: '#2A9D8F', startForm: [4, 3, 4] },
-  { id: 6, name: 'Comet Kid', speed: 4, stamina: 4, mud: 'hates', nerves: 'nervous', silk: '#9B5DE5', startForm: [5, 1, 6] },
+  // Names and mud/snow/night fits match the UI in src/client/sprites/horses.ts. Keep them in sync.
+  { id: 1, name: 'Duke Thunder', speed: 5, stamina: 2, mud: 'hates', snow: 'hates', night: 'loves', nerves: 'calm', silk: '#E63946', startForm: [1, 4, 2] },
+  { id: 2, name: 'Bella Rose', speed: 2, stamina: 4, mud: 'loves', snow: 'loves', night: 'neutral', nerves: 'calm', silk: '#457B9D', startForm: [3, 1, 1] },
+  { id: 3, name: 'Sir Biscuit', speed: 3, stamina: 3, mud: 'loves', snow: 'loves', night: 'hates', nerves: 'nervous', silk: '#E9C46A', startForm: [2, 5, 2] },
+  { id: 4, name: 'Lady Zoom', speed: 4, stamina: 3, mud: 'neutral', snow: 'neutral', night: 'loves', nerves: 'calm', silk: '#F4A261', startForm: [1, 2, 3] },
+  { id: 5, name: 'King Midnight', speed: 2, stamina: 5, mud: 'neutral', snow: 'neutral', night: 'loves', nerves: 'calm', silk: '#2A9D8F', startForm: [4, 3, 4] },
+  { id: 6, name: 'Princess Aurora', speed: 4, stamina: 4, mud: 'hates', snow: 'neutral', night: 'neutral', nerves: 'nervous', silk: '#9B5DE5', startForm: [5, 1, 6] },
 ];
 
 export const HORSE_IDS: readonly number[] = ROSTER.map((h) => h.id);

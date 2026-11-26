@@ -1,16 +1,20 @@
 // src/shared/types.ts — Shared contract between UI and Backend
 // Defined in daily-derby-plan.html Section 08
 
-export type Track = "dry" | "muddy";
+export type Track = "dry" | "muddy" | "snow" | "night";
 export type Distance = "sprint" | "mile" | "marathon";
 export type Crowd = "quiet" | "loud";
+/** How a horse copes with a track condition. */
+export type Fit = "loves" | "hates" | "neutral";
 
 export interface Horse {
   id: number;
   name: string;
   speed: 1 | 2 | 3 | 4 | 5;
   stamina: 1 | 2 | 3 | 4 | 5;
-  mud: "loves" | "hates" | "neutral";
+  mud: Fit;
+  snow: Fit;
+  night: Fit;
   nerves: "calm" | "nervous";
   silk: string; // jockey colour, hex
   form: number[]; // last finishing positions, newest last
