@@ -10,6 +10,7 @@ import {
   fetchFlairPreference,
   updateFlairPreference,
   postShareResult,
+  markRaceWatched,
 } from './api.js';
 import {
   renderHorsePortraitToCanvas,
@@ -98,8 +99,17 @@ class DerbyApp {
 
     const skipIntro = localStorage.getItem(STORAGE_SKIP_INTRO_KEY) === 'true';
     if (this.todayData.status === 'finished') {
-      this.hasWatchedOfficialFinish = true;
-      this.showScreen('results');
+      if (this.todayData.watched === true) {
+        this.hasWatchedOfficialFinish = true;
+        this.showScreen('results');
+      } else {
+        this.hasWatchedOfficialFinish = false;
+        if (this.lockedTip) {
+          this.selectedHorseId = this.lockedTip.horseId;
+          this.refreshLockedBannerAndRail();
+        }
+        this.showScreen('race', { autoStartRace: false });
+      }
     } else if (this.lockedTip) {
       this.selectedHorseId = this.lockedTip.horseId;
       this.refreshLockedBannerAndRail();
@@ -523,6 +533,19 @@ class DerbyApp {
     }
   }
 
+  private get hasRevealedResults(): boolean {
+    return this.hasWatchedOfficialFinish && this.resultData !== null;
+  }
+
+  private markWatchedAndShowResults() {
+    if (!this.hasWatchedOfficialFinish) {
+      this.hasWatchedOfficialFinish = true;
+      this.todayData.watched = true;
+      void markRaceWatched(this.todayData.day);
+    }
+    this.showScreen('results');
+  }
+
   private setupNavigation() {
     const chkSkip = document.getElementById('chk-skip-intro') as HTMLInputElement | null;
     document.getElementById('btn-enter-paddock')?.addEventListener('click', () => {
@@ -545,7 +568,7 @@ class DerbyApp {
 
     document.getElementById('btn-paddock-to-track')?.addEventListener('click', () => {
       sound.playButtonTap();
-      if (this.hasWatchedOfficialFinish || this.todayData.status === 'finished') {
+      if (this.hasRevealedResults) {
         this.showScreen('results');
       } else {
         this.showScreen('race', { autoStartRace: false });
@@ -577,11 +600,20 @@ class DerbyApp {
       this.startLiveRace();
     });
 
+    document.getElementById('btn-watch-race')?.addEventListener('click', () => {
+      this.startLiveRace();
+    });
+
+    document.getElementById('btn-skip-race-overlay')?.addEventListener('click', () => {
+      sound.playButtonTap();
+      this.markWatchedAndShowResults();
+    });
+
     document.getElementById('btn-skip-to-finish')?.addEventListener('click', () => {
       sound.stopGallop();
       sound.stopAllAmbience();
       sound.playPhotoShutter();
-      this.showScreen('results');
+      this.markWatchedAndShowResults();
     });
 
     document.getElementById('btn-replay-race')?.addEventListener('click', () => {
@@ -955,7 +987,11 @@ class DerbyApp {
 
       if (isRaceOver && this.lockedTip !== null) {
         const backed = this.todayData.horses.find((h) => h.id === this.lockedTip?.horseId);
-        btnLock.textContent = `Daily Ticket Locked (#${backed?.id ?? ''}) · View Results`;
+        btnLock.textContent = this.hasRevealedResults
+          ? `Daily Ticket Locked (#${backed?.id ?? ''}) · View Results`
+          : `Daily Ticket Locked (#${backed?.id ?? ''}) · Watch Race`;
+      } else if (isRaceOver) {
+        btnLock.textContent = this.hasRevealedResults ? 'Race Finished · View Results' : 'Race Ready · Watch the Race';
       } else if (isServerLocked) {
         const backed = this.todayData.horses.find((h) => h.id === this.lockedTip?.horseId);
         btnLock.textContent = `Daily Ticket Locked (#${backed?.id ?? ''}) · Return to Track`;
@@ -982,8 +1018,11 @@ class DerbyApp {
         bannerText.textContent = `LOCKED IN: #${backed.id} ${backed.name}`;
       }
       if (toTrackBtn) {
-        toTrackBtn.textContent =
-          this.hasWatchedOfficialFinish || this.todayData.status === 'finished' ? 'Results' : 'To Track';
+        toTrackBtn.textContent = this.hasRevealedResults
+          ? 'Results'
+          : this.todayData.status === 'finished'
+            ? 'Watch Race'
+            : 'To Track';
       }
     } else {
       banner?.classList.add('hidden');
@@ -1009,9 +1048,9 @@ class DerbyApp {
     const isRaceOver =
       this.todayData.status === 'finished' || this.todayData.status === 'closed' || this.hasWatchedOfficialFinish;
 
-    if (isRaceOver && this.lockedTip !== null) {
+    if (isRaceOver) {
       sound.playButtonTap();
-      if (this.resultData) {
+      if (this.hasRevealedResults) {
         this.showScreen('results');
       } else {
         this.showScreen('race', { autoStartRace: false });
@@ -1127,14 +1166,28 @@ class DerbyApp {
     const orderTicker = document.getElementById('hud-order-ticker');
     const postBadge = document.getElementById('hud-post-badge');
 
-    ticketStrip?.classList.remove('hidden');
-    preraceBar?.classList.remove('hidden');
+    const isUnwatchedFinished =
+      this.todayData.status === 'finished' && !this.hasWatchedOfficialFinish && this.resultData !== null;
+    const readyOverlay = document.getElementById('race-ready-overlay');
+    const readyEyebrow = document.getElementById('race-ready-eyebrow');
+
+    ticketStrip?.classList.toggle('hidden', isUnwatchedFinished && this.lockedTip === null);
+    preraceBar?.classList.toggle('hidden', isUnwatchedFinished);
     liveBar?.classList.add('hidden');
     orderTicker?.classList.add('hidden');
-    postBadge?.classList.remove('hidden');
+    postBadge?.classList.toggle('hidden', isUnwatchedFinished);
+    readyOverlay?.classList.toggle('hidden', !isUnwatchedFinished);
+    if (readyEyebrow) {
+      const dayStr = String(this.todayData.day).padStart(2, '0');
+      readyEyebrow.textContent = `DAY ${dayStr} · OFFICIAL RACE READY`;
+    }
 
     if (hudDot) hudDot.className = 'hud-dot locked';
-    if (hudPhase) hudPhase.textContent = 'AT THE GATES · POST TIME';
+    if (hudPhase) {
+      hudPhase.textContent = isUnwatchedFinished
+        ? 'OFFICIAL RACE READY · WATCH REPLAY'
+        : 'AT THE GATES · POST TIME';
+    }
 
     // Populate ticket details
     const portrait = document.getElementById('ticket-portrait') as HTMLCanvasElement | null;
@@ -1185,14 +1238,16 @@ class DerbyApp {
 
     // Start live idle animation of the 6 horses waiting in the starting gates!
     this.trackRenderer.resetCamera();
-    this.trackRenderer.setTipHorse(horse.id);
+    this.trackRenderer.setTipHorse(this.lockedTip ? this.lockedTip.horseId : isUnwatchedFinished ? -1 : horse.id);
     this.startIdleLoop();
 
     // Start track weather and crowd murmur ambience
     sound.startTrackAmbience(this.activeVisualTrack, this.todayData.conditions.crowd);
 
-    // Start live ticking countdown right on the track
-    this.startCountdownLoop();
+    // Start live ticking countdown right on the track (skipped when race is already finished and awaiting replay)
+    if (!isUnwatchedFinished) {
+      this.startCountdownLoop();
+    }
   }
 
   private startIdleLoop() {
@@ -1307,8 +1362,11 @@ class DerbyApp {
     this.stumbleUntil = {};
     this.photoFinishPositions = null;
     this.trackRenderer.resetCamera();
-    this.trackRenderer.setTipHorse(this.lockedTip?.horseId ?? this.selectedHorseId);
+    this.trackRenderer.setTipHorse(
+      this.lockedTip?.horseId ?? (this.todayData.status === 'finished' ? -1 : this.selectedHorseId)
+    );
     document.getElementById('canvas-stage')?.classList.remove('photo-freeze');
+    document.getElementById('race-ready-overlay')?.classList.add('hidden');
 
     // Hide ticket & pre-race timer so the racecourse expands to full height
     document.getElementById('track-ticket-strip')?.classList.add('hidden');
@@ -1361,7 +1419,7 @@ class DerbyApp {
         if (hudPhase) hudPhase.textContent = 'PHOTO FINISH';
         if (commentary) commentary.textContent = 'Official finish confirmed at the wire!';
         window.setTimeout(() => {
-          this.showScreen('results');
+          this.markWatchedAndShowResults();
         }, 900);
         return;
       }
@@ -1446,7 +1504,8 @@ class DerbyApp {
           const leaderChanged = this.lastLeaderId !== null && newLeaderId !== this.lastLeaderId;
           this.lastLeaderId = newLeaderId;
 
-          const tipId = this.lockedTip?.horseId ?? this.selectedHorseId;
+          const tipId =
+            this.lockedTip?.horseId ?? (this.todayData.status === 'finished' ? -1 : this.selectedHorseId);
           orderTicker.innerHTML = ranked
             .map((item, idx) => {
               const pal = HORSE_PALETTES[item.id];
@@ -2077,16 +2136,15 @@ class DerbyApp {
     if (shareEl) shareEl.textContent = share !== undefined ? `${Math.round(share * 100)}%` : 'TBD';
     if (payoffEl) payoffEl.textContent = estPts !== null ? `+${estPts} PTS` : 'UPDATING';
 
-    const finished =
-      (this.hasWatchedOfficialFinish || this.todayData.status === 'finished') && this.resultData !== null;
-    const winnerId = this.resultData?.order[0] ?? -1;
-    const userRank = this.resultData ? this.resultData.order.indexOf(horse.id) + 1 : 0;
+    const finished = this.hasRevealedResults;
+    const winnerId = finished ? (this.resultData?.order[0] ?? -1) : -1;
+    const userRank = finished && this.resultData ? this.resultData.order.indexOf(horse.id) + 1 : 0;
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
 
     if (stampEl && statusEl) {
       stampEl.classList.remove('winner');
       if (finished && winnerId === horse.id) {
-        stampEl.textContent = 'PAID WINNER';
+        stampEl.textContent = 'WINNER';
         stampEl.classList.add('winner');
         statusEl.textContent = estPts !== null ? `1ST (+${estPts})` : '1ST PLACE';
       } else if (finished) {
@@ -2110,8 +2168,7 @@ class DerbyApp {
     const condLabel = `${this.getTrackLabel(this.activeVisualTrack).toUpperCase()} ${dist.toUpperCase()}`;
     const share = this.crowdData?.share[horse.id - 1];
     const estPts = share !== undefined ? pointsFor(0, share) : null;
-    const finished =
-      (this.hasWatchedOfficialFinish || this.todayData.status === 'finished') && this.resultData !== null;
+    const finished = this.hasRevealedResults;
     const won = finished && this.resultData?.order[0] === horse.id;
 
     const exp = document.createElement('canvas');
@@ -2184,7 +2241,7 @@ class DerbyApp {
     ctx.fillStyle = stampColor;
     ctx.font = 'bold 14px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(won ? 'PAID WINNER' : finished ? 'SETTLED' : 'LOCKED', 0, 5);
+    ctx.fillText(won ? 'WINNER' : finished ? 'SETTLED' : 'LOCKED', 0, 5);
     ctx.restore();
 
     // Dashed perforation divider

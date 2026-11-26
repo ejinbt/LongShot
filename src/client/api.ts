@@ -11,6 +11,8 @@ import leaderboardMock from '../../mock/leaderboard.json' with { type: 'json' };
 const USE_MOCK = import.meta.env.DEV;
 export const IS_MOCK_MODE = USE_MOCK;
 
+const STORAGE_MOCK_WATCHED_PREFIX = 'daily_derby_mock_watched_v1_day_';
+
 export async function fetchToday(): Promise<RaceCard> {
   if (USE_MOCK) {
     const card = structuredClone(todayMock) as unknown as RaceCard;
@@ -19,11 +21,50 @@ export async function fetchToday(): Promise<RaceCard> {
       ...h,
       name: HORSE_PALETTES[h.id]?.name ?? h.name,
     }));
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('status') === 'finished') {
+      card.status = 'finished';
+    }
+    const watchedKey = `${STORAGE_MOCK_WATCHED_PREFIX}${card.day}`;
+    if (params.get('watched') === 'false') {
+      try {
+        window.localStorage.removeItem(watchedKey);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    if (card.status === 'finished') {
+      try {
+        card.watched = window.localStorage.getItem(watchedKey) === 'true';
+      } catch {
+        card.watched = false;
+      }
+    }
     return card;
   }
   const res = await fetch('/api/today');
   if (!res.ok) throw new Error('Failed to load today race card');
   return res.json();
+}
+
+export async function markRaceWatched(day: number): Promise<void> {
+  if (USE_MOCK) {
+    try {
+      window.localStorage.setItem(`${STORAGE_MOCK_WATCHED_PREFIX}${day}`, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+    return;
+  }
+  try {
+    await fetch('/api/watched', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ day }),
+    });
+  } catch {
+    // Non-blocking: UI still shows results cleanly
+  }
 }
 
 export async function submitTip(tip: Tip): Promise<{ status: string; message: string }> {

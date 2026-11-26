@@ -356,6 +356,18 @@
               </div>
               <!-- Photo Finish White Camera Flash Overlay -->
               <div class="photo-flash" id="photo-flash" aria-hidden="true"></div>
+              <!-- Spoiler-Free Watch Overlay (Shown when race finished & not yet watched) -->
+              <div class="race-ready-overlay hidden" id="race-ready-overlay" role="region" aria-label="Race replay ready">
+                <div class="race-ready-panel">
+                  <span class="race-ready-eyebrow" id="race-ready-eyebrow">OFFICIAL RACE READY</span>
+                  <button id="btn-watch-race" class="btn-crimson btn-sheen race-ready-cta" type="button">
+                    Watch the race
+                  </button>
+                  <button id="btn-skip-race-overlay" class="race-ready-skip" type="button">
+                    Skip to results
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- Pre-Race Footer: Live Countdown Right On The Track Page -->
@@ -437,7 +449,7 @@
 
             <div class="results-actions">
               <button id="btn-replay-race" class="btn-crimson btn-sheen" type="button">
-                Replay Race
+                Watch again
               </button>
               <button id="btn-open-ticket-results" class="btn-outline" type="button">
                 <span class="icon-slot" id="icon-results-ticket"></span>
