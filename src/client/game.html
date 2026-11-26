@@ -613,7 +613,10 @@
           </div>
 
           <div class="standings-me-bar hidden" id="standings-me-bar">
-            <span id="standings-me-rank">YOUR RANK: #2</span>
+            <div class="standings-me-left">
+              <span id="standings-me-rank">YOUR RANK: #2</span>
+              <span class="standings-streak-pill hidden" id="standings-me-streak">3d streak</span>
+            </div>
             <strong id="standings-me-pts">290 PTS</strong>
           </div>
 
@@ -705,16 +708,14 @@
             <div class="stable-acc-grid" id="stable-acc-grid"></div>
             <div class="stable-name-panel hidden" id="stable-name-panel">
               <div class="stable-name-plaque">
-                <span class="brass-eyebrow">SADDLE NAME CLAIM</span>
-                <h4 class="stable-name-headline" id="stable-name-headline">Ride as u/Tipster</h4>
-                <p class="stable-name-desc" id="stable-name-desc">
-                  Rename this runner to your verified Reddit username for the entire subreddit on today's race card, live commentary, and photo finish.
-                </p>
-                <div class="stable-name-rules">
-                  <span>Locked all day once claimed</span>
-                  <span>·</span>
-                  <span>1 name per player (3-day cooldown)</span>
+                <div class="stable-name-swap" id="stable-name-swap">
+                  <span class="stable-name-old" id="stable-name-old">#1 Duke Thunder</span>
+                  <span class="stable-name-arrow" aria-hidden="true">→</span>
+                  <strong class="stable-name-new" id="stable-name-headline">u/Tipster</strong>
                 </div>
+                <p class="stable-name-desc" id="stable-name-desc">
+                  Shown to everyone today · Locked all day · 3-day cooldown
+                </p>
               </div>
             </div>
           </div>

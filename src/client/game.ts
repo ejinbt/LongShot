@@ -1226,6 +1226,24 @@ class DerbyApp {
         });
       }
     });
+
+    // Interactive Tap-to-Cheer during live race (purely visual/audio delight)
+    let lastCheerAt = 0;
+    const triggerLiveCheer = () => {
+      if (!this.isRacing || this.currentScreen !== 'race') return;
+      const now = Date.now();
+      if (now - lastCheerAt < 180) return;
+      lastCheerAt = now;
+      this.trackRenderer.triggerCheerBurst(this.lockedTip?.horseId ?? this.lastLeaderId ?? 1);
+      sound.playCrowdCheerBurst();
+    };
+    canvas.addEventListener('click', triggerLiveCheer);
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && this.isRacing && this.currentScreen === 'race') {
+        e.preventDefault();
+        triggerLiveCheer();
+      }
+    });
   }
 
   private enterPreRaceGatesState() {
@@ -1951,8 +1969,13 @@ class DerbyApp {
     const rank = this.resultData.order.indexOf(tippedId) + 1;
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
 
+    const streakNote =
+      typeof this.stableState.streak === 'number' && this.stableState.streak >= 2
+        ? ` · ${this.stableState.streak}-day streak`
+        : '';
+
     return [
-      `Daily Derby - Day ${String(this.todayData.day).padStart(2, '0')}`,
+      `Daily Derby - Day ${String(this.todayData.day).padStart(2, '0')}${streakNote}`,
       `My Pick: #${picked?.id} ${picked?.name} (Finished ${rank}${suffix[rank - 1] || 'th'})`,
       `Winner: #${winnerId} ${winner?.name ?? ''} (${this.resultData.margin})`,
     ].join('\n');
@@ -2621,6 +2644,16 @@ class DerbyApp {
         meBar.classList.remove('hidden');
         if (meRank) meRank.textContent = `YOUR RANK: #${this.leaderboardData.me.rank}`;
         if (mePts) mePts.textContent = `${this.leaderboardData.me.points} PTS`;
+        const streakEl = document.getElementById('standings-me-streak');
+        if (streakEl) {
+          const streak = this.stableState.streak ?? 0;
+          if (streak >= 1) {
+            streakEl.textContent = `${streak}d streak`;
+            streakEl.classList.remove('hidden');
+          } else {
+            streakEl.classList.add('hidden');
+          }
+        }
       } else {
         meBar?.classList.add('hidden');
       }
@@ -2901,50 +2934,59 @@ class DerbyApp {
     const footerNote = document.getElementById('stable-footer-note');
     const claimBtn = document.getElementById('btn-stable-claim') as HTMLButtonElement | null;
 
+    const hayBtnPrice = (label: string, cost: number) =>
+      `<span>${label}</span><span class="btn-hay-price"><span class="icon-slot icon-xs">${ICONS.hay}</span><span>${cost}</span></span>`;
+
     if (this.stableTab === 'name') {
       accGrid?.classList.add('hidden');
       namePanel?.classList.remove('hidden');
 
+      const nameOld = document.getElementById('stable-name-old');
       const nameHead = document.getElementById('stable-name-headline');
       const nameDesc = document.getElementById('stable-name-desc');
       const displayHandle = this.userHandle.startsWith('u/') ? this.userHandle : `u/${this.userHandle}`;
+      const origName = this.baseHorseNames[horse.id] ?? HORSE_PALETTES[horse.id]?.name ?? horse.name;
       const cooldownActive =
         typeof this.stableState.myClaimedNameDay === 'number' &&
         this.todayData.day - this.stableState.myClaimedNameDay < 3;
 
+      if (nameOld) nameOld.textContent = `#${horse.id} ${origName}`;
+
       if (cust.customName) {
-        if (nameHead) nameHead.textContent = `Claimed by ${cust.customName.by}`;
+        if (nameHead) nameHead.textContent = cust.customName.by;
         if (nameDesc) {
-          nameDesc.textContent = `Horse #${horse.id} is locked as "${cust.customName.name}" for the entire Day ${dayStr} race. All 6 name slots reset fresh tomorrow.`;
+          nameDesc.textContent = `Claimed for Day ${dayStr} · Resets fresh tomorrow`;
         }
-        if (footerNote) footerNote.textContent = `Locked for Day ${dayStr} by ${cust.customName.by}`;
+        if (footerNote) footerNote.textContent = `Locked by ${cust.customName.by}`;
         if (claimBtn) {
           claimBtn.disabled = true;
           claimBtn.textContent = 'Claimed Today';
         }
       } else {
-        if (nameHead) nameHead.textContent = `Rename #${horse.id} to ${displayHandle}`;
+        if (nameHead) nameHead.textContent = displayHandle;
         if (nameDesc) {
-          nameDesc.textContent = `Only your verified Reddit username can be used. Once claimed, nobody can overwrite #${horse.id} for all of Day ${dayStr}.`;
+          nameDesc.textContent = `Shown to everyone on Day ${dayStr} · Locked all day · 3-day cooldown`;
         }
         if (cooldownActive) {
           const readyDay = (this.stableState.myClaimedNameDay ?? 0) + 3;
-          if (footerNote) footerNote.textContent = `Naming cooldown active (ready Day ${String(readyDay).padStart(2, '0')})`;
+          if (footerNote) footerNote.textContent = `Cooldown until Day ${String(readyDay).padStart(2, '0')}`;
           if (claimBtn) {
             claimBtn.disabled = true;
-            claimBtn.textContent = `${NAME_CLAIM_COST_HAY} Hay`;
+            claimBtn.innerHTML = hayBtnPrice('Claim', NAME_CLAIM_COST_HAY);
           }
         } else if (this.stableState.hay < NAME_CLAIM_COST_HAY) {
-          if (footerNote) footerNote.textContent = `Need ${NAME_CLAIM_COST_HAY - this.stableState.hay} more Hay`;
+          if (footerNote) {
+            footerNote.innerHTML = `Need <span class="inline-hay-need"><span class="icon-slot icon-xs">${ICONS.hay}</span>${NAME_CLAIM_COST_HAY - this.stableState.hay}</span> more`;
+          }
           if (claimBtn) {
             claimBtn.disabled = true;
-            claimBtn.textContent = `Claim Name · ${NAME_CLAIM_COST_HAY} Hay`;
+            claimBtn.innerHTML = hayBtnPrice('Claim', NAME_CLAIM_COST_HAY);
           }
         } else {
-          if (footerNote) footerNote.textContent = `Locks #${horse.id} as ${displayHandle} all of Day ${dayStr}`;
+          if (footerNote) footerNote.textContent = 'Verified Reddit username only';
           if (claimBtn) {
             claimBtn.disabled = false;
-            claimBtn.textContent = `Claim Name · ${NAME_CLAIM_COST_HAY} Hay`;
+            claimBtn.innerHTML = hayBtnPrice('Claim', NAME_CLAIM_COST_HAY);
           }
         }
       }
@@ -3002,27 +3044,29 @@ class DerbyApp {
 
       if (lockedEntry) {
         const eqName = ACCESSORY_BY_ID[lockedEntry.id]?.name ?? 'Accessory';
-        if (footerNote) footerNote.textContent = `Locked for Day ${dayStr}: ${eqName} by ${lockedEntry.by}`;
+        if (footerNote) footerNote.textContent = `${eqName} · by ${lockedEntry.by}`;
         if (claimBtn) {
           claimBtn.disabled = true;
           claimBtn.textContent = 'Slot Locked Today';
         }
       } else if (styledOthers.length > 0) {
-        if (footerNote) footerNote.textContent = `1 horse per player per day (already styled #${styledOthers[0]})`;
+        if (footerNote) footerNote.textContent = `1 horse/day limit (styled #${styledOthers[0]})`;
         if (claimBtn) {
           claimBtn.disabled = true;
-          claimBtn.textContent = selectedItem ? `Equip · ${selectedItem.costHay} Hay` : 'Select Item';
+          claimBtn.innerHTML = selectedItem ? hayBtnPrice('Equip', selectedItem.costHay) : 'Select Item';
         }
       } else if (selectedItem) {
         const canAfford = this.stableState.hay >= selectedItem.costHay;
         if (footerNote) {
-          footerNote.textContent = canAfford
-            ? `${selectedItem.tagline} · Day ${dayStr} lock`
-            : `Need ${selectedItem.costHay - this.stableState.hay} more Hay`;
+          if (canAfford) {
+            footerNote.textContent = `${selectedItem.tagline} · Day ${dayStr}`;
+          } else {
+            footerNote.innerHTML = `Need <span class="inline-hay-need"><span class="icon-slot icon-xs">${ICONS.hay}</span>${selectedItem.costHay - this.stableState.hay}</span> more`;
+          }
         }
         if (claimBtn) {
           claimBtn.disabled = !canAfford;
-          claimBtn.textContent = `Equip ${selectedItem.name} · ${selectedItem.costHay} Hay`;
+          claimBtn.innerHTML = hayBtnPrice('Equip', selectedItem.costHay);
         }
       }
     }

@@ -938,6 +938,15 @@ class DerbySoundEngine {
      4. STABLE SHOP: HAY CURRENCY & 15 TAILORED ACCESSORY FOLEY SOUNDS
      ------------------------------------------------------------------------ */
 
+  /** Interactive live-race tap-to-cheer crowd burst + bright upbeat pop */
+  public playCrowdCheerBurst() {
+    if (!this.unlock() || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.playFilteredNoise(t, 0.16, 'bandpass', 1700, 1.2, 0.22);
+    this.playWarmTone(t, 0.08, 493.88, 659.25, 'triangle', 0.14, 2400);
+    this.playWarmTone(t + 0.055, 0.12, 659.25, 880, 'sine', 0.13, 3000);
+  }
+
   /** Dry golden hay straw rustle + cheerful harvest double-chime */
   public playHayEarn() {
     if (!this.unlock() || !this.ctx) return;

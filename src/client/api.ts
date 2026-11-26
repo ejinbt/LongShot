@@ -241,6 +241,7 @@ export interface StableState {
   horses: Record<number, HorseCustomization>;
   myClaimedNameDay?: number;
   myStyledHorseIds?: number[];
+  streak?: number;
   available: boolean;
 }
 
@@ -254,6 +255,7 @@ interface MockStableStore {
   horses: Record<number, HorseCustomization>;
   myClaimedNameDay?: number;
   myStyledHorseIds: number[];
+  streak?: number;
   awardedTipDay?: number;
   awardedResultDay?: number;
 }
@@ -353,7 +355,10 @@ export function awardMockHay(
     return { awarded: 0, hay: store.hay };
   }
   store.hay += amount;
-  if (reason === 'tip') store.awardedTipDay = day;
+  if (reason === 'tip') {
+    store.awardedTipDay = day;
+    store.streak = Math.max(1, (store.streak ?? 0) + 1);
+  }
   if (reason === 'result') store.awardedResultDay = day;
   saveMockStable(store);
   return { awarded: amount, hay: store.hay };
@@ -368,6 +373,7 @@ export async function fetchStableState(day: number): Promise<StableState> {
       horses: store.horses,
       myClaimedNameDay: store.myClaimedNameDay,
       myStyledHorseIds: store.myStyledHorseIds,
+      streak: store.streak ?? 0,
       available: true,
     };
   }
@@ -386,6 +392,7 @@ export async function fetchStableState(day: number): Promise<StableState> {
       horses: data.horses ?? {},
       myClaimedNameDay: data.myClaimedNameDay,
       myStyledHorseIds: data.myStyledHorseIds ?? [],
+      streak: typeof data.streak === 'number' ? data.streak : undefined,
       available: true,
     };
   } catch {

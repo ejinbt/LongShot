@@ -145,6 +145,27 @@ export class RaceTrackRenderer {
     this.outfits = outfits;
   }
 
+  /** Interactive tap-to-cheer burst during live race (purely visual, never alters race outcome) */
+  public triggerCheerBurst(horseId?: number) {
+    const pal = (horseId ? HORSE_PALETTES[horseId] : undefined) || HORSE_PALETTES[1];
+    const colors = [pal.silk, pal.silkAccent, '#FFE27A', '#FAF6EC'];
+    const baseX = this.cameraX + 18;
+    const spanW = Math.max(80, this.viewW - 36);
+    for (let i = 0; i < 16; i++) {
+      this.particles.push({
+        x: baseX + Math.random() * spanW,
+        y: 56 + Math.random() * 20,
+        vx: -1.1 + Math.random() * 2.2,
+        vy: -1.6 - Math.random() * 1.8,
+        life: 0,
+        maxLife: 20 + Math.floor(Math.random() * 14),
+        color: colors[i % colors.length],
+        size: i % 3 === 0 ? 2 : 1,
+        gravity: 0.085,
+      });
+    }
+  }
+
   public resetCamera() {
     this.cameraX = 0;
     this.particles = [];
