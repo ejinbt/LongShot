@@ -3436,7 +3436,9 @@ body {
    ========================================================= */
 @media (max-width: 540px) {
   .app-stage {
-    padding: 7px 8px 8px;
+    max-height: none;
+    height: calc(100dvh - 9px);
+    padding: 7px 8px 9px;
   }
 
   .club-header {
@@ -3445,24 +3447,43 @@ body {
   }
 
   .club-brand {
-    gap: 5px;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    gap: 4px;
+  }
+
+  .club-logo {
+    font-size: clamp(15px, 4.3vw, 19px);
   }
 
   .day-stamp {
-    padding: 2px 5px;
-    font-size: 9px;
+    padding: 2px 4px;
+    font-size: 8.5px;
+    letter-spacing: 0.04em;
   }
 
   .weather-stamp {
     padding: 2px 5px;
-    font-size: 9.5px;
+    font-size: 9px;
+    gap: 3px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .mini-q {
+    display: none;
+  }
+
+  .header-actions {
     gap: 4px;
   }
 
   .club-user {
-    padding: 0 7px;
-    gap: 5px;
-    height: 30px;
+    padding: 0 6px;
+    gap: 4px;
+    height: 28px;
+    font-size: 10px;
   }
 
   .user-handle {
@@ -3470,8 +3491,8 @@ body {
   }
 
   .theme-btn {
-    height: 30px;
-    padding: 0 7px;
+    height: 28px;
+    padding: 0 6px;
   }
 
   .theme-label {
@@ -3479,7 +3500,69 @@ body {
   }
 
   .sound-btn {
-    width: 30px;
+    width: 28px;
+  }
+
+  /* Portrait mobile race theater: hug zoomed 260x240 canvas tightly (zero dead black bars) */
+  .screen-race-full {
+    justify-content: center;
+  }
+
+  .track-theater-full {
+    flex: 0 1 auto;
+    max-height: 100%;
+  }
+
+  .canvas-stage {
+    flex: 0 1 auto;
+    aspect-ratio: 260 / 240;
+    width: 100%;
+    max-height: calc(100dvh - 190px);
+  }
+
+  .spotlight-meta-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .theater-hud {
+    padding: 6px 9px;
+  }
+
+  .hud-title {
+    font-size: 10px;
+  }
+
+  .theater-controls-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  #live-controls-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+
+  #live-controls-bar .call-line {
+    align-items: flex-start;
+    font-size: 12px;
+    line-height: 1.32;
+  }
+
+  #live-controls-bar .call-line span:last-child {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  #live-controls-bar .btn-hud {
+    align-self: flex-end;
+    padding: 6px 12px;
+  }
+
+  .toast-message {
+    bottom: 64px;
   }
 
   .intro-body {
@@ -3615,17 +3698,146 @@ body {
   }
 }
 
-@media (max-width: 410px) {
+@media (max-width: 440px) {
   .user-handle {
     display: none;
   }
 
+  .weather-dist {
+    display: none;
+  }
+
   .club-logo {
-    font-size: 17px;
+    font-size: 15.5px;
   }
 
   .mini-q {
     display: none;
+  }
+}
+
+/* Full-Screen & Large Desktop Scaling (Expands gracefully when opened full-screen) */
+@media (min-width: 860px) and (min-height: 660px) {
+  .app-stage {
+    max-width: min(1080px, 94vw);
+    max-height: min(840px, calc(100dvh - 9px));
+    padding: 14px 20px 18px;
+  }
+
+  .club-header {
+    margin-bottom: 14px;
+  }
+
+  .club-logo {
+    font-size: 28px;
+  }
+
+  .day-stamp {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+
+  .weather-stamp {
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+
+  .club-user,
+  .theme-btn {
+    height: 36px;
+    font-size: 12px;
+    padding: 0 11px;
+  }
+
+  .sound-btn {
+    width: 36px;
+    padding: 0;
+  }
+
+  .selector-rail {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .tile-canvas {
+    max-width: 66px;
+  }
+
+  .tile-name {
+    font-size: 11.5px;
+  }
+
+  .spotlight-body {
+    padding: 18px 22px;
+    gap: 14px;
+  }
+
+  .spotlight-portrait {
+    width: 88px;
+    height: 88px;
+  }
+
+  .jockey-portrait {
+    width: 56px;
+    height: 56px;
+  }
+
+  .spot-name {
+    font-size: 30px;
+  }
+
+  .spot-weather-note {
+    font-size: 13.5px;
+  }
+
+  .spot-bio {
+    font-size: 13px;
+    padding: 8px 12px;
+  }
+
+  .spot-traits-grid {
+    gap: 10px;
+  }
+
+  .spot-trait-box {
+    padding: 10px 14px;
+  }
+
+  .btn-crimson,
+  .btn-turf,
+  .btn-outline {
+    min-height: 46px;
+    font-size: 15px;
+  }
+
+  .theater-hud {
+    padding: 9px 16px;
+  }
+
+  .hud-title {
+    font-size: 12.5px;
+  }
+
+  .theater-controls-bar {
+    padding: 11px 16px;
+  }
+
+  .call-line {
+    font-size: 14px;
+  }
+
+  .track-countdown-clock {
+    font-size: 24px;
+  }
+
+  .winner-portrait {
+    width: 62px;
+    height: 62px;
+  }
+
+  .podium-row {
+    padding: 8px 11px;
+    font-size: 13px;
   }
 }
 

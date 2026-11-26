@@ -104,6 +104,7 @@ export class RaceTrackRenderer {
   private stars: NightStar[] = [];
   private particles: Particle[] = [];
   private cameraX = 0;
+  private viewW = CANVAS_W;
   private finishBurstFired = false;
 
   constructor(
@@ -288,8 +289,9 @@ export class RaceTrackRenderer {
     }
   ) {
     ctx.imageSmoothingEnabled = false;
+    this.viewW = ctx.canvas.width || CANVAS_W;
 
-    // 1. Compute smooth pack-following camera X
+    // 1. Compute smooth pack-following camera X (adapts seamlessly to 260px portrait mobile & 440px desktop)
     let maxPos = 0;
     let sumPos = 0;
     for (let i = 0; i < 6; i++) {
@@ -300,8 +302,10 @@ export class RaceTrackRenderer {
     const avgPos = sumPos / 6;
     const focusProgress = (maxPos * 0.72 + avgPos * 0.28) / 1000;
     const focusWorldX = START_WORLD_X + focusProgress * RUN_WORLD_DIST;
-    const maxCamX = FINISH_WORLD_X - CANVAS_W + 96;
-    const targetCamX = Math.max(0, Math.min(maxCamX, focusWorldX - 245));
+    const finishPad = Math.round(this.viewW * 0.22);
+    const leadAnchor = Math.round(this.viewW * 0.56);
+    const maxCamX = FINISH_WORLD_X - this.viewW + finishPad;
+    const targetCamX = Math.max(0, Math.min(maxCamX, focusWorldX - leadAnchor));
 
     if (tick === 0 && !opts.isRacing && !opts.finished) {
       this.cameraX = 0;
@@ -354,7 +358,7 @@ export class RaceTrackRenderer {
     // Draw particles behind/around hooves
     for (const p of this.particles) {
       const sx = Math.round(p.x - camX);
-      if (sx < -4 || sx > CANVAS_W + 4) continue;
+      if (sx < -4 || sx > this.viewW + 4) continue;
       ctx.fillStyle = p.color;
       ctx.fillRect(sx, Math.round(p.y), p.size, p.size);
     }
@@ -514,7 +518,7 @@ export class RaceTrackRenderer {
       }
 
       // Warm pale crescent moon in the upper-right sky
-      const mx = 368 - Math.round(camX * 0.015);
+      const mx = Math.round(this.viewW * 0.84) - Math.round(camX * 0.015);
       const my = 6;
       const moonHalo = ctx.createRadialGradient(mx + 4, my + 4, 2, mx + 4, my + 4, 18);
       moonHalo.addColorStop(0, 'rgba(255, 240, 194, 0.22)');
@@ -1426,20 +1430,21 @@ export class RaceTrackRenderer {
   }
 
   private drawProgressRadar(ctx: CanvasRenderingContext2D, positions: number[]) {
+    const w = this.viewW;
     const barY = 233;
     ctx.fillStyle = '#1B1814';
-    ctx.fillRect(0, barY, CANVAS_W, 7);
+    ctx.fillRect(0, barY, w, 7);
 
     // Inner track groove
-    const padL = 14;
-    const padR = 14;
-    const span = CANVAS_W - padL - padR;
+    const padL = 12;
+    const padR = 12;
+    const span = w - padL - padR;
     ctx.fillStyle = '#332D26';
     ctx.fillRect(padL, barY + 3, span, 1);
 
     // Finish marker tick on right end
     ctx.fillStyle = '#FAF6EC';
-    ctx.fillRect(CANVAS_W - padR, barY + 1, 2, 5);
+    ctx.fillRect(w - padR, barY + 1, 2, 5);
 
     // Horse silk dots
     for (let i = 0; i < 6; i++) {
@@ -1480,6 +1485,8 @@ export class RaceTrackRenderer {
     const ctx = off.getContext('2d');
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
+    const prevViewW = this.viewW;
+    this.viewW = CANVAS_W;
 
     const camX = Math.round(FINISH_WORLD_X - 286);
     const fx = FINISH_WORLD_X - camX; // 286
@@ -1529,6 +1536,7 @@ export class RaceTrackRenderer {
     } else if (track === 'night') {
       this.drawNightWarmOverlay(ctx, camX, tick);
     }
+    this.viewW = prevViewW;
 
     // 2. Compute tight telephoto crop around the finish wire & winning horse's lane
     const cropW = 150;

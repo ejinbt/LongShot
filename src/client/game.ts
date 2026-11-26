@@ -336,7 +336,9 @@ class DerbyApp {
 
     if (weatherBtn) weatherBtn.setAttribute('data-track', track);
     if (weatherIcon) weatherIcon.innerHTML = this.getTrackIcon(track);
-    if (weatherText) weatherText.textContent = `${trackLabel} ${distLabel}`;
+    if (weatherText) {
+      weatherText.innerHTML = `${trackLabel}<span class="weather-dist"> ${distLabel}</span>`;
+    }
 
     if (introLead) {
       const crowdText = crowd === 'loud' ? 'Loud crowd packing the stands.' : 'Quiet crowd in the stands.';
@@ -485,6 +487,7 @@ class DerbyApp {
       this.refreshLockedBannerAndRail();
       this.renderSpotlightHero(true);
     } else if (screenId === 'race') {
+      this.syncRaceCanvasResolution();
       if (opts.autoStartRace) {
         this.startLiveRace();
       } else {
@@ -947,9 +950,21 @@ class DerbyApp {
   /* ------------------------------------------------------------------------
      SCREEN 3A: ON-TRACK PRE-RACE WAITING STATE (HORSES IDLING AT GATES)
      ------------------------------------------------------------------------ */
+  private syncRaceCanvasResolution() {
+    const canvas = document.getElementById('raceCanvas') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const isPortraitMobile = window.innerWidth <= 540 && window.innerHeight > window.innerWidth;
+    const targetW = isPortraitMobile ? 260 : 440;
+    if (canvas.width !== targetW) {
+      canvas.width = targetW;
+      canvas.height = 240;
+    }
+  }
+
   private setupCanvasRenderer() {
     const canvas = document.getElementById('raceCanvas') as HTMLCanvasElement;
     if (!canvas) return;
+    this.syncRaceCanvasResolution();
     this.canvasCtx = canvas.getContext('2d')!;
     this.trackRenderer = new RaceTrackRenderer(
       this.todayData.horses,
@@ -957,6 +972,16 @@ class DerbyApp {
       this.todayData.day,
       this.activeVisualTrack
     );
+    window.addEventListener('resize', () => {
+      const prevW = canvas.width;
+      this.syncRaceCanvasResolution();
+      if (canvas.width !== prevW && this.currentScreen === 'race' && !this.isRacing) {
+        this.trackRenderer.render(this.canvasCtx, [0, 0, 0, 0, 0, 0], this.idleTick, {
+          isRacing: false,
+          finished: false,
+        });
+      }
+    });
   }
 
   private enterPreRaceGatesState() {
