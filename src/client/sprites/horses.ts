@@ -56,13 +56,22 @@ export const HORSE_TRACK_FIT: Record<number, HorseTrackFit> = {
   6: { mud: 'hates', snow: 'loves', night: 'neutral' },
 };
 
+export const HORSE_PRONOUNS: Record<number, string> = {
+  1: 'he/him',
+  2: 'she/her',
+  3: 'he/him',
+  4: 'she/her',
+  5: 'he/him',
+  6: 'they/them',
+};
+
 export const HORSE_BIOS: Record<number, string> = {
   1: 'Explodes out of the gate like a cannonball, then dares the field to catch him before his lungs give out.',
   2: 'Graceful, fearless, and unbothered by rain or snow. She glides right past rivals when the track turns heavy.',
   3: 'A golden-maned sweetheart with serious mud grit, though a loud bell or roaring grandstand can rattle his stride.',
   4: 'Cool as marble under pressure. She reads the pace like a veteran and saves her sharpest kick for the final stretch.',
   5: 'A towering obsidian stallion with piercing crimson eyes. Never tires, never flinches, and owns the track under the lights.',
-  6: 'A radiant rose-and-violet unicorn with a prismatic mane. Electric speed and starlight flair, though loud noise makes her jumpy.',
+  6: 'A radiant rose-and-violet unicorn with a prismatic mane. They bring electric speed and starlight flair, though loud noise makes them jumpy.',
 };
 
 const UNICORN_MANE_BANDS = [
@@ -228,7 +237,7 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
   },
   6: {
     id: 6,
-    name: 'Princess Aurora',
+    name: 'Starlight Prism',
     coat: '#FCD6EC',
     coatDark: '#CF92E0',
     coatLight: '#FFFFFF',

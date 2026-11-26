@@ -5,6 +5,7 @@ import {
   HORSE_PALETTES,
   HORSE_TRACK_FIT,
   HORSE_BIOS,
+  HORSE_PRONOUNS,
   type TrackFitLevel,
 } from './sprites/horses.js';
 import {
@@ -700,6 +701,7 @@ class DerbyApp {
     if (pedestal && animate) this.retriggerClass(pedestal, 'anim-pop');
 
     const laneEl = document.getElementById('hero-lane');
+    const pronounsEl = document.getElementById('hero-pronouns');
     const nameEl = document.getElementById('hero-name');
     const formEl = document.getElementById('hero-form');
     const weatherNote = document.getElementById('hero-weather-note');
@@ -714,6 +716,7 @@ class DerbyApp {
     const nervesVal = document.getElementById('hero-nerves-val');
 
     if (laneEl) laneEl.textContent = `#${horse.id}`;
+    if (pronounsEl) pronounsEl.textContent = HORSE_PRONOUNS[horse.id] ?? '';
     if (nameEl) nameEl.textContent = horse.name;
     if (bioEl) {
       const pal = HORSE_PALETTES[horse.id];
