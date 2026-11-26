@@ -45,7 +45,7 @@ function mixedCrowd(rand: () => number, players: number, chances: number[]): Eff
 }
 
 function measure(tuning: Tuning, players: number) {
-  let upsets = 0, favWins = 0, mixedChanged = 0, carrotUnderdog = 0, bellFav = 0;
+  let upsets = 0, favWins = 0, mixedChanged = 0, carrotUnderdog = 0, bellFav = 0, moments = 0;
   for (let s = 1; s <= races; s++) {
     const seed = Math.imul(s, 2654435761) >>> 0;
     const cond = conditionsFromSeed(seed);
@@ -61,6 +61,7 @@ function measure(tuning: Tuning, players: number) {
 
     const mixed = simulateRace(horses, cond, mixedCrowd(mulberry32(seed ^ 0x9e37), players, chances), seed, tuning);
     if (mixed.order[0] !== base) mixedChanged++;
+    if (mixed.events.some((e) => e.kind)) moments++;
 
     const allCarrot = { ...none, carrots: zeros().map((_, i) => (i === dog ? players : 0)) };
     if (simulateRace(horses, cond, allCarrot, seed, tuning).order[0] === horses[dog].id) carrotUnderdog++;
@@ -69,17 +70,17 @@ function measure(tuning: Tuning, players: number) {
     if (simulateRace(horses, cond, allBell, seed, tuning).order[0] === horses[fav].id) bellFav++;
   }
   const pct = (n: number) => `${Math.round((100 * n) / races)}%`.padStart(4);
-  return { fav: pct(favWins), upsets: pct(upsets), mixed: pct(mixedChanged), carrot: pct(carrotUnderdog), bell: pct(bellFav) };
+  return { fav: pct(favWins), upsets: pct(upsets), mixed: pct(mixedChanged), moments: pct(moments), carrot: pct(carrotUnderdog), bell: pct(bellFav) };
 }
 
 console.log(`${races} races per row. "Upset" = winner had under 12% chance before the race.\n`);
-console.log('preset   players | favourite wins | upsets | mixed crowd flips winner | all carrot underdog -> it wins | all bell favourite -> it still wins');
+console.log('preset   players | favourite wins | upsets | 🥕/🔔 moment | mixed crowd flips winner | all carrot underdog -> it wins | all bell favourite -> it still wins');
 for (const [name, tuning] of Object.entries(TUNING_PRESETS)) {
   if (only && name !== only) continue;
   for (const players of [5, 20, 50]) {
     const m = measure(tuning, players);
     console.log(
-      `${name.padEnd(8)} ${String(players).padStart(7)} | ${m.fav.padStart(14)} | ${m.upsets.padStart(6)} | ${m.mixed.padStart(24)} | ${m.carrot.padStart(30)} | ${m.bell.padStart(34)}`
+      `${name.padEnd(8)} ${String(players).padStart(7)} | ${m.fav.padStart(14)} | ${m.upsets.padStart(6)} | ${m.moments.padStart(11)} | ${m.mixed.padStart(24)} | ${m.carrot.padStart(30)} | ${m.bell.padStart(34)}`
     );
   }
 }

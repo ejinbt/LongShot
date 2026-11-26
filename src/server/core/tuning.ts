@@ -19,7 +19,7 @@ export async function getTuning(): Promise<ActiveTuning> {
       // fall through to the default
     }
   }
-  return { ...DEFAULT_TUNING, preset: 'current' };
+  return { ...DEFAULT_TUNING, preset: 'medium' };
 }
 
 export async function setTuning(preset: TuningPreset | 'custom', custom: Partial<Tuning>): Promise<ActiveTuning> {

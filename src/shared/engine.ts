@@ -5,7 +5,7 @@
 import type { CrowdImpact, Fit, Horse, RaceCard, RaceEvent, RaceResult, Track } from './types.ts';
 
 /** Bump whenever a change could alter the outcome of an existing seed. Stored with every result. */
-export const ENGINE_VERSION = '1.1.0'; // 1.1: snow/night tracks, share-based carrots & bells
+export const ENGINE_VERSION = '1.2.0'; // 1.2: medium crowd strength by default; 1.1: snow/night, share-based carrots & bells
 
 export const RACE_LENGTH = 1000;
 const MAX_TICKS = 2000; // safety cap; real races finish in ~250–350 ticks
@@ -70,7 +70,9 @@ export const TUNING_PRESETS = {
 } as const satisfies Record<string, Tuning>;
 export type TuningPreset = keyof typeof TUNING_PRESETS;
 
-export const DEFAULT_TUNING: Tuning = TUNING_PRESETS.current;
+// Chosen 27 Nov 2026 from `npm run sim`: favourites still win ~40%, ~45% of 20-player races show a crowd
+// moment, and a united crowd carries an underdog ~1 in 4 (20 players) to ~1 in 3 (50 players).
+export const DEFAULT_TUNING: Tuning = TUNING_PRESETS.medium;
 
 /** Safe ranges, so a typo in the moderator form can't break races. */
 export const TUNING_LIMITS: Record<keyof Tuning, [number, number]> = {
@@ -83,6 +85,8 @@ const STUMBLE_TICKS = 12;
 const STUMBLE_SPEED = 0.35;
 const MIN_SPEED = 0.8;
 /** Race units in one horse length (margins: ~4 ticks a length at ~4 units a tick). */
+/** Crowd shares are measured against at least this many players, so a tiny crowd can't act like a unanimous one. */
+const MIN_CROWD = 5;
 const LENGTH_UNITS = 16;
 /** Commentary calls a carrot "second wind" once it has saved this much ground. */
 const CARROT_CALL_LENGTHS = 1;
@@ -144,7 +148,8 @@ export function simulateRace(
   const totalActions = sum(effects.carrots) + sum(effects.bells);
   const players = Math.max(effects.players ?? totalActions, totalActions, 0);
   const confidence = players > 0 ? players / (players + tuning.damping) : 0;
-  const shareOf = (count: number | undefined) => (players > 0 ? clamp01((count ?? 0) / players) : 0);
+  // Shares are taken of at least MIN_CROWD players: one lone player is 1/5 of a crowd, not all of it.
+  const shareOf = (count: number | undefined) => (players > 0 ? clamp01((count ?? 0) / Math.max(players, MIN_CROWD)) : 0);
 
   const pos = new Array<number>(n).fill(0);
   const stumbleLeft = new Array<number>(n).fill(0);

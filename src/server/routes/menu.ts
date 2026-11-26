@@ -161,10 +161,11 @@ menu.post('/tuning', async (c) => {
             ],
             defaultValue: [t.preset],
           },
-          { type: 'number', name: 'luck', label: 'Luck (day-form swing, shipped 0.9)', defaultValue: t.luck },
-          { type: 'number', name: 'damping', label: 'Damping (players for half-strength actions, shipped 20)', defaultValue: t.damping },
-          { type: 'number', name: 'carrot', label: 'Carrot strength (max extra stamina, shipped 1.5)', defaultValue: t.carrot },
-          { type: 'number', name: 'bell', label: 'Bell strength (max extra stumble per tick, shipped 0.004)', defaultValue: t.bell },
+          // Text, not number: Devvit number fields accept whole numbers only (0.9 / 0.004 are rejected).
+          { type: 'string', name: 'luck', label: 'Luck (day-form swing, default 0.9)', defaultValue: String(t.luck) },
+          { type: 'string', name: 'damping', label: 'Damping (players for half-strength actions, default 10)', defaultValue: String(t.damping) },
+          { type: 'string', name: 'carrot', label: 'Carrot strength (max extra stamina, default 3)', defaultValue: String(t.carrot) },
+          { type: 'string', name: 'bell', label: 'Bell strength (max extra stumble per tick, default 0.008)', defaultValue: String(t.bell) },
         ],
       },
     },
@@ -173,10 +174,19 @@ menu.post('/tuning', async (c) => {
 
 menu.post('/tuning-submit', async (c) => {
   try {
-    const values = await c.req.json<{ preset?: string[] | string; luck?: number; damping?: number; carrot?: number; bell?: number }>();
+    type Field = string | number | undefined;
+    const values = await c.req.json<{ preset?: string[] | string; luck?: Field; damping?: Field; carrot?: Field; bell?: Field }>();
     const picked = Array.isArray(values.preset) ? values.preset[0] : values.preset;
     const preset = isPreset(picked) ? picked : 'custom';
-    const active = await setTuning(preset, { luck: values.luck, damping: values.damping, carrot: values.carrot, bell: values.bell });
+    // Blank or non-numeric boxes keep the current value (setTuning also clamps to safe ranges).
+    const num = (v: Field) => {
+      const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? '').replace(',', '.'));
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const custom = Object.fromEntries(
+      (['luck', 'damping', 'carrot', 'bell'] as const).map((k) => [k, num(values[k])]).filter(([, v]) => v !== undefined)
+    );
+    const active = await setTuning(preset, custom);
     console.log(`[tuning] ${describeTuning(active)}`);
     return c.json<UiResponse>({ showToast: { text: `Tuning set: ${describeTuning(active)}`, appearance: 'success' } });
   } catch (error) {
