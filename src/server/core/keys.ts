@@ -39,6 +39,8 @@ export const keys = {
   commentClaims: 'derby:commentClaims',
   /** userId -> comment id of the result they shared that day (one share per player per race). */
   shares: (day: number) => `day:${day}:shares`,
+  /** userId -> timestamp: players who have watched (or skipped) that day's replay. Prevents result spoilers. */
+  watched: (day: number) => `day:${day}:watched`,
   /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */
   flairOptIn: 'derby:flairOptIn',
 } as const;

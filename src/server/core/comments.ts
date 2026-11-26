@@ -59,19 +59,20 @@ async function resultsText(day: number, result: RaceResult): Promise<string> {
   const winner = result.order[0];
   const backed = players > 0 ? Math.round((100 * (Number(counts[String(winner)]) || 0)) / players) : 0;
 
+  // Everything that gives the result away is in Reddit spoiler tags (>!…!<), so the replay isn't spoiled.
   const crowdLine =
     players === 0
       ? 'Nobody tipped this one.'
-      : backed === 0
-        ? `Nobody saw it coming: 0% of ${players} tipsters backed ${horseName(winner)}.`
-        : `${backed}% of ${players} tipsters backed ${horseName(winner)}.`;
+      : `>!${backed === 0 ? 'Nobody saw it coming: ' : ''}${backed}% of ${players} tipsters backed the winner.!<`;
 
   return [
-    `🏆 **Race Day ${day}: ${horseName(winner)} wins ${result.margin}!**`,
+    `🏆 **Race Day ${day} results** (watch the race in the post first, or tap to reveal)`,
+    '',
+    `Winner: >!${horseName(winner)}, ${result.margin}!<`,
     '',
     crowdLine,
     '',
-    result.order.map((id, i) => `${PLACE[i]} ${horseName(id)}`).join(' · '),
+    `Full order: >!${result.order.map((id, i) => `${PLACE[i]} ${horseName(id)}`).join(' · ')}!<`,
     '',
     '*Reply to this comment with your result using the Share button in the game. Free prediction game, points only.*',
   ].join('\n');
@@ -102,7 +103,7 @@ export async function shareResult(day: number, userId: string, now: number): Pro
   const points = Number(await redis.hGet(keys.dayPoints(day), userId)) || pointsFor(place, await shareOf(day, tip.horseId));
 
   // The text is built here from stored data, never taken from the client.
-  const text = `I tipped **${horseName(tip.horseId)}**: finished ${PLACE[place] ?? '?'}, **+${points} points** on Race Day ${day}. 🐎`;
+  const text = `I tipped **${horseName(tip.horseId)}** on Race Day ${day}: >!finished ${PLACE[place] ?? '?'}, +${points} points!< 🐎`;
   const comment = await reddit.submitComment({ id: parent, text, runAs: 'USER' });
 
   await redis.hSet(keys.shares(day), { [userId]: comment.id });

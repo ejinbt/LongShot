@@ -102,7 +102,8 @@ export async function resetRace(day: number): Promise<{ hadResult: boolean; tips
     keys.counts(day),
     keys.carrots(day),
     keys.bells(day),
-    keys.dayPoints(day)
+    keys.dayPoints(day),
+    keys.watched(day)
   );
   await redis.hDel(keys.raceClaims, [String(day)]);
   return { hadResult: Boolean(resultJson), tips: tipCount };

@@ -20,8 +20,15 @@ api.get('/today', async (c) => {
   const card = await ensureCard(day, now);
   const hasResult = (await redis.exists(keys.result(day))) > 0;
 
-  const myTip = context.userId ? parseStoredTip(await redis.hGet(keys.tips(day), context.userId)) : undefined;
-  return c.json({ ...publicCard(card, cardStatus(card, hasResult, now)), ...(myTip ? { myTip } : {}) });
+  const userId = context.userId;
+  const myTip = userId ? parseStoredTip(await redis.hGet(keys.tips(day), userId)) : undefined;
+  // Spoiler guard: for a finished race, tell the UI whether this player has seen the replay yet.
+  const watched = hasResult ? Boolean(userId && (await redis.hGet(keys.watched(day), userId))) : undefined;
+  return c.json({
+    ...publicCard(card, cardStatus(card, hasResult, now)),
+    ...(myTip ? { myTip } : {}),
+    ...(watched !== undefined ? { watched } : {}),
+  });
 });
 
 // POST /api/tip — lock in one tip per user per day. Body: Tip.
@@ -112,6 +119,20 @@ api.post('/share', async (c) => {
   const outcome = await shareResult(day, userId, Date.now());
   if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
   return c.json({ status: 'posted', commentId: outcome.commentId });
+});
+
+// POST /api/watched — body { day }. The player watched (or skipped) the replay; from now on show results directly.
+api.post('/watched', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Log in to save this.' }, 401);
+  const body = await c.req.json().catch(() => null);
+  const day = parseDay(String((body as { day?: unknown } | null)?.day));
+  if (!day) return c.json({ error: 'Invalid race day.' }, 400);
+  if (!(await redis.exists(keys.result(day)))) return c.json({ error: 'This race has not run yet.' }, 404);
+
+  await redis.hSet(keys.watched(day), { [userId]: String(Date.now()) });
+  await redis.expire(keys.watched(day), DAY_DATA_TTL_SECONDS);
+  return c.json({ watched: true });
 });
 
 // GET /api/flair — { enabled } (false unless the player switched it on).

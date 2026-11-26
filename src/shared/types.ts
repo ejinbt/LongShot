@@ -32,6 +32,8 @@ export interface RaceCard {
   status: "open" | "closed" | "finished";
   closesAt: number; // epoch ms, 00:00 UTC
   myTip?: Tip;
+  /** Finished races only: has this player already watched (or skipped) the replay? Show results only if true. */
+  watched?: boolean;
 }
 
 export interface Tip {
