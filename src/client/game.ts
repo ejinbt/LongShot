@@ -1,4 +1,4 @@
-import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
+import type { RaceCard, CrowdView, RaceResult, RaceEvent, Leaderboard, Tip } from '../shared/types.js';
 import { pointsFor } from '../shared/engine.js';
 import {
   IS_MOCK_MODE,
@@ -25,6 +25,7 @@ import {
   RaceTrackRenderer,
   normalizeVisualTrack,
   type VisualTrack,
+  type CrowdPopup,
 } from './sprites/track.js';
 import {
   getSignatureRibbonCss,
@@ -72,6 +73,7 @@ class DerbyApp {
   private hasAwardedLocalDemoPoints = false;
   private lastLeaderId: number | null = null;
   private stumbleUntil: Record<number, number> = {};
+  private crowdPopups: Record<number, CrowdPopup> = {};
   private photoFinishPositions: number[] | null = null;
   private photoFinishTick = 0;
 
@@ -1360,6 +1362,7 @@ class DerbyApp {
     this.isFreezeHold = false;
     this.lastLeaderId = null;
     this.stumbleUntil = {};
+    this.crowdPopups = {};
     this.photoFinishPositions = null;
     this.trackRenderer.resetCamera();
     this.trackRenderer.setTipHorse(
@@ -1397,16 +1400,16 @@ class DerbyApp {
     let frameIdx = 0;
     let flashFired = false;
     const frames = this.resultData.frames;
-    const eventsByTick = new Map<number, string>();
+    const eventsByTick = new Map<number, RaceEvent[]>();
     for (const ev of this.resultData.events) {
-      eventsByTick.set(ev.t, ev.text);
-      if (ev.text.includes('stumbles')) {
-        const stumbled = this.todayData.horses.find((h) => ev.text.startsWith(h.name));
-        if (stumbled) {
-          this.stumbleUntil[stumbled.id] = ev.t + 12;
-        }
-      }
+      const list = eventsByTick.get(ev.t);
+      if (list) list.push(ev);
+      else eventsByTick.set(ev.t, [ev]);
     }
+    const callLineEl = commentary?.closest('.call-line') ?? null;
+    callLineEl?.classList.remove('is-crowd-moment');
+    callBadge?.classList.remove('is-crowd-moment');
+    if (callBadge) callBadge.textContent = 'LIVE CALL';
 
     const winnerId = this.resultData.order[0];
 
@@ -1418,10 +1421,72 @@ class DerbyApp {
         this.stopActiveRace();
         if (hudPhase) hudPhase.textContent = 'PHOTO FINISH';
         if (commentary) commentary.textContent = 'Official finish confirmed at the wire!';
+        callLineEl?.classList.remove('is-crowd-moment');
+        callBadge?.classList.remove('is-crowd-moment');
+        if (callBadge) callBadge.textContent = 'LIVE CALL';
         window.setTimeout(() => {
           this.markWatchedAndShowResults();
         }, 900);
         return;
+      }
+
+      // Process every event scheduled on this tick (handles multiple events on the same tick)
+      const tickEvents = eventsByTick.get(frameIdx);
+      if (tickEvents && tickEvents.length > 0) {
+        let playedBell = false;
+        let playedCarrot = false;
+        let playedStumble = false;
+        let hasCrowdMoment = false;
+        let hasHighlight = false;
+
+        for (const ev of tickEvents) {
+          const isStumble = ev.text.includes('stumbles');
+          const targetHorseId =
+            ev.horseId ??
+            (isStumble ? this.todayData.horses.find((h) => ev.text.startsWith(h.name))?.id : undefined);
+
+          if (isStumble && targetHorseId !== undefined) {
+            this.stumbleUntil[targetHorseId] = Math.max(this.stumbleUntil[targetHorseId] ?? 0, frameIdx + 12);
+          }
+
+          if (ev.kind && targetHorseId !== undefined) {
+            hasCrowdMoment = true;
+            this.crowdPopups[targetHorseId] = {
+              kind: ev.kind,
+              startTick: frameIdx,
+              untilTick: frameIdx + 32,
+            };
+            if (ev.kind === 'bell' && !playedBell) {
+              playedBell = true;
+              sound.playBrassBell();
+              if (isStumble) {
+                window.setTimeout(() => sound.playStumble(), 65);
+              }
+            } else if (ev.kind === 'carrot' && !playedCarrot) {
+              playedCarrot = true;
+              sound.playCarrotSurge();
+            }
+          } else if (isStumble && !playedStumble) {
+            playedStumble = true;
+            sound.playStumble();
+          }
+
+          if (ev.highlight) hasHighlight = true;
+        }
+
+        if (commentary) {
+          // Join multiple simultaneous events cleanly so none are dropped
+          commentary.textContent = tickEvents.map((e) => e.text).join(' · ');
+        }
+
+        callLineEl?.classList.toggle('is-crowd-moment', hasCrowdMoment);
+        callBadge?.classList.toggle('is-crowd-moment', hasCrowdMoment);
+        if (callBadge) {
+          callBadge.textContent = hasCrowdMoment ? 'CROWD CALL' : 'LIVE CALL';
+          if (hasCrowdMoment || hasHighlight || playedStumble) {
+            this.retriggerClass(callBadge, 'flash');
+          }
+        }
       }
 
       const currentPositions = frames[frameIdx];
@@ -1456,6 +1521,7 @@ class DerbyApp {
           isRacing: true,
           finished: true,
           stumbleUntil: this.stumbleUntil,
+          crowdPopups: this.crowdPopups,
           winnerId,
         });
 
@@ -1475,17 +1541,9 @@ class DerbyApp {
         isRacing: true,
         finished: anyFinished,
         stumbleUntil: this.stumbleUntil,
+        crowdPopups: this.crowdPopups,
         winnerId: anyFinished ? winnerId : undefined,
       });
-
-      const call = eventsByTick.get(frameIdx);
-      if (call && commentary) {
-        commentary.textContent = call;
-        if (call.includes('stumbles')) {
-          sound.playStumble();
-          if (callBadge) this.retriggerClass(callBadge, 'flash');
-        }
-      }
 
       if (frameIdx % 6 === 0) {
         const progressPct = Math.min(100, Math.floor((frameIdx / frames.length) * 100));
@@ -1562,6 +1620,72 @@ class DerbyApp {
     }
   }
 
+  private renderCrowdImpactCallout(result: RaceResult) {
+    const strip = document.getElementById('results-crowd-impact');
+    const iconEl = document.getElementById('results-crowd-impact-icon');
+    const textEl = document.getElementById('results-crowd-impact-text');
+    if (!strip || !textEl) return;
+
+    const impacts = (result.crowdImpact ?? []).filter(
+      (c) => c.carrotLengths >= 0.1 || c.bellStumbles > 0
+    );
+    if (impacts.length === 0) {
+      strip.classList.add('hidden');
+      strip.classList.remove('is-user-action');
+      return;
+    }
+
+    const nameOf = (horseId: number) =>
+      this.todayData.horses.find((h) => h.id === horseId)?.name ?? `Horse #${horseId}`;
+    const formatTimes = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+    const formatLengths = (n: number) => {
+      const rounded = Number(n.toFixed(1));
+      return `${rounded.toFixed(1)} ${rounded === 1 ? 'length' : 'lengths'}`;
+    };
+
+    let text = '';
+    let iconKind: 'carrot' | 'bell' = 'carrot';
+    let isUserAction = false;
+
+    const myAct = this.lockedTip?.action;
+    if (myAct) {
+      const myEntry = impacts.find((c) => c.horseId === myAct.horseId);
+      if (myAct.kind === 'bell' && myEntry && myEntry.bellStumbles > 0) {
+        text = `Your bell made ${nameOf(myAct.horseId)} stumble ${formatTimes(myEntry.bellStumbles)}!`;
+        iconKind = 'bell';
+        isUserAction = true;
+      } else if (myAct.kind === 'carrot' && myEntry && myEntry.carrotLengths >= 0.1) {
+        text = `Your carrot helped ${nameOf(myAct.horseId)} gain ${formatLengths(myEntry.carrotLengths)}!`;
+        iconKind = 'carrot';
+        isUserAction = true;
+      }
+    }
+
+    if (!text) {
+      const winnerId = result.order[0];
+      const ranked = [...impacts].sort((a, b) => {
+        const aWin = a.horseId === winnerId ? 1 : 0;
+        const bWin = b.horseId === winnerId ? 1 : 0;
+        if (aWin !== bWin) return bWin - aWin;
+        return b.bellStumbles * 1.5 + b.carrotLengths - (a.bellStumbles * 1.5 + a.carrotLengths);
+      });
+      const top = ranked[0];
+      const topName = nameOf(top.horseId);
+      if (top.bellStumbles > 0 && (top.carrotLengths < 0.1 || top.bellStumbles * 1.5 >= top.carrotLengths)) {
+        text = `The crowd's bells made ${topName} stumble ${formatTimes(top.bellStumbles)}.`;
+        iconKind = 'bell';
+      } else {
+        text = `The crowd's carrots gained ${topName} ${formatLengths(top.carrotLengths)}.`;
+        iconKind = 'carrot';
+      }
+    }
+
+    if (iconEl) iconEl.innerHTML = iconKind === 'bell' ? ICONS.bell : ICONS.carrot;
+    textEl.textContent = text;
+    strip.classList.toggle('is-user-action', isUserAction);
+    strip.classList.remove('hidden');
+  }
+
   private renderOfficialResults() {
     if (!this.resultData) return;
     const result = this.resultData;
@@ -1609,6 +1733,8 @@ class DerbyApp {
 
     if (eyebrow) eyebrow.textContent = userWon ? 'YOU BACKED THE WINNER' : 'OFFICIAL WINNER';
     if (headline) headline.textContent = `${winner.name} wins`;
+
+    this.renderCrowdImpactCallout(result);
 
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
     const share = tippedId !== null ? (this.crowdData?.share[tippedId - 1] ?? 0.16) : 0.16;

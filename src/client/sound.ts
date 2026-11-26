@@ -278,6 +278,37 @@ class DerbySoundEngine {
     this.playWarmTone(t + 0.13, 0.1, 440, 660, 'sine', 0.16, 2200);
   }
 
+  /** Mid-race crowd carrot surge: crisp crunch + rising speed-up whoosh */
+  public playCarrotSurge() {
+    if (!this.unlock() || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // Quick crisp crunch
+    this.playFilteredNoise(t, 0.05, 'bandpass', 2400, 1.7, 0.34);
+    this.playFilteredNoise(t + 0.065, 0.055, 'bandpass', 2800, 1.8, 0.36);
+    // Rising speed-up whoosh
+    if (this.noiseBuffer && this.masterGain) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 1.6;
+      filter.frequency.setValueAtTime(520, t + 0.08);
+      filter.frequency.exponentialRampToValueAtTime(2600, t + 0.34);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t + 0.08);
+      gain.gain.linearRampToValueAtTime(0.26, t + 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      src.start(t + 0.08);
+      src.stop(t + 0.38);
+    }
+    this.playWarmTone(t + 0.09, 0.24, 380, 820, 'triangle', 0.18, 2800);
+  }
+
   /** Metallic brass bell ring using authentic inharmonic bell partials */
   public playBrassBell() {
     if (!this.unlock() || !this.ctx) return;

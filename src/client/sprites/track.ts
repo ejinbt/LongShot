@@ -91,6 +91,12 @@ function seededRand(seed: number): () => number {
   };
 }
 
+export interface CrowdPopup {
+  kind: 'bell' | 'carrot';
+  startTick: number;
+  untilTick: number;
+}
+
 export class RaceTrackRenderer {
   private conditions: RaceCard['conditions'];
   private visualTrack: VisualTrack;
@@ -285,6 +291,7 @@ export class RaceTrackRenderer {
       isRacing: boolean;
       finished: boolean;
       stumbleUntil?: Record<number, number>;
+      crowdPopups?: Record<number, CrowdPopup>;
       winnerId?: number;
     }
   ) {
@@ -455,13 +462,73 @@ export class RaceTrackRenderer {
         ctx.fillRect(px + 2, py + 2, 1, 1);
       }
 
-      // Stumble alert badge above jockey
-      if (isStumbling) {
+      // Stumble alert badge above jockey (suppressed if a bell popup is already showing on this horse)
+      const activePopup = opts.isRacing ? opts.crowdPopups?.[horse.id] : undefined;
+      const showPopup = Boolean(activePopup && activePopup.untilTick > tick);
+
+      if (isStumbling && !showPopup) {
         ctx.fillStyle = '#1B1411';
         ctx.fillRect(screenX + 20, screenY - 7, 5, 7);
         ctx.fillStyle = '#E9C46A';
         ctx.fillRect(screenX + 22, screenY - 6, 1, 3);
         ctx.fillRect(screenX + 22, screenY - 2, 1, 1);
+      }
+
+      // Crowd-moment pixel-art popup (bell ring or carrot surge) floating above the horse for ~1s
+      if (showPopup && activePopup) {
+        const age = Math.max(0, tick - activePopup.startTick);
+        const rise = Math.min(5, Math.floor(age * 0.9));
+        const bob = age > 5 ? Math.round(Math.sin(age * 0.45)) : 0;
+        const shakeX = activePopup.kind === 'bell' && age < 16 ? (age % 2 === 0 ? -1 : 1) : 0;
+        const bx = screenX + 15 + shakeX;
+        const by = Math.max(4, screenY - 12 - rise + bob);
+
+        // Dark-outlined parchment pill backdrop
+        ctx.fillStyle = '#1B1411';
+        ctx.fillRect(bx - 1, by, 13, 11);
+        ctx.fillRect(bx, by - 1, 11, 13);
+        ctx.fillStyle = activePopup.kind === 'bell' ? '#FFF2C6' : '#EAFCE9';
+        ctx.fillRect(bx, by, 11, 11);
+
+        if (activePopup.kind === 'bell') {
+          // Pixel-art brass bell
+          ctx.fillStyle = '#8C5B12';
+          ctx.fillRect(bx + 4, by + 1, 3, 1);
+          ctx.fillStyle = '#E6A82E';
+          ctx.fillRect(bx + 3, by + 2, 5, 2);
+          ctx.fillRect(bx + 2, by + 4, 7, 3);
+          ctx.fillStyle = '#FFE27A';
+          ctx.fillRect(bx + 4, by + 3, 2, 3);
+          ctx.fillStyle = '#8C5B12';
+          ctx.fillRect(bx + 2, by + 7, 7, 1);
+          ctx.fillStyle = '#1B1411';
+          ctx.fillRect(bx + 5, by + 8, 1, 2);
+          // Animated ring wave ticks on sides
+          if (age % 4 < 2) {
+            ctx.fillStyle = '#D9432E';
+            ctx.fillRect(bx - 3, by + 3, 1, 3);
+            ctx.fillRect(bx + 13, by + 3, 1, 3);
+          }
+        } else {
+          // Pixel-art crisp carrot + leafy green top
+          ctx.fillStyle = '#2E8B42';
+          ctx.fillRect(bx + 6, by + 1, 3, 2);
+          ctx.fillRect(bx + 7, by + 3, 2, 1);
+          ctx.fillStyle = '#F27D24';
+          ctx.fillRect(bx + 4, by + 3, 4, 3);
+          ctx.fillRect(bx + 3, by + 5, 4, 3);
+          ctx.fillRect(bx + 2, by + 7, 3, 2);
+          ctx.fillStyle = '#FFB366';
+          ctx.fillRect(bx + 5, by + 4, 2, 1);
+          ctx.fillStyle = '#C85012';
+          ctx.fillRect(bx + 2, by + 9, 2, 1);
+          // Upward speed sparkle above carrot
+          if (age % 4 < 2) {
+            ctx.fillStyle = '#3DDC97';
+            ctx.fillRect(bx + 1, by + 2, 1, 2);
+            ctx.fillRect(bx + 12, by + 1, 1, 2);
+          }
+        }
       }
     }
 

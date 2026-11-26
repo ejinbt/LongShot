@@ -2554,6 +2554,49 @@ body {
   animation: callFlash 0.45s ease-out;
 }
 
+.call-line.is-crowd-moment {
+  color: #FFE9A8;
+  font-weight: 700;
+}
+
+.call-badge.is-crowd-moment {
+  background: #F4CE6A;
+  color: #1C1915;
+  box-shadow: 0 0 8px rgba(244, 206, 106, 0.5);
+}
+
+.crowd-impact-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  margin-bottom: 8px;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
+  border-left: 3px solid var(--brass);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.crowd-impact-strip.is-user-action {
+  background: var(--win-stamp-bg);
+  border-color: var(--brass);
+}
+
+.crowd-impact-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.crowd-impact-text {
+  min-width: 0;
+}
+
 .btn-hud {
   background: var(--theater-btn-bg);
   color: var(--theater-ink);
