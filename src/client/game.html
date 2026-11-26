@@ -206,11 +206,14 @@
               <!-- Editorial Horse Bio -->
               <p class="spot-bio" id="hero-bio"></p>
 
-              <!-- Live Crowd Backing Meter (Real-time daily pick share & favorite/long-shot tag) -->
+              <!-- Live Crowd Backing Meter (Real-time daily pick share, carrots, bells & favorite/long-shot tag) -->
               <div class="spot-crowd-bar" id="hero-crowd-bar" aria-live="polite">
                 <div class="spot-crowd-top">
                   <span class="spot-crowd-text" id="hero-crowd-text">Crowd backing loading...</span>
-                  <span class="spot-crowd-badge" id="hero-crowd-badge">CONTENDER</span>
+                  <div class="spot-crowd-right">
+                    <span class="spot-crowd-actions hidden" id="hero-crowd-actions" aria-label="Community carrots and bells on this horse"></span>
+                    <span class="spot-crowd-badge" id="hero-crowd-badge">CONTENDER</span>
+                  </div>
                 </div>
                 <div class="spot-crowd-track" aria-hidden="true">
                   <span class="spot-crowd-fill" id="hero-crowd-fill" style="width: 0%"></span>
@@ -254,36 +257,30 @@
                   <span class="trait-tag" id="hero-nerves-val">Calm</span>
                 </button>
               </div>
+            </div>
 
-              <!-- Integrated Pixel Carrot & Bell Action Panel -->
-              <div class="spot-action-panel">
-                <div class="action-toggles">
-                  <div class="action-chip-group">
-                    <button id="btn-carrot" class="action-chip" type="button">
-                      <span class="icon-slot" id="icon-carrot"></span>
-                      <span id="label-carrot">Carrot (+stamina)</span>
-                    </button>
-                    <button id="btn-note-carrot" class="action-info-btn" type="button" data-note="carrot" aria-label="How Carrot works" title="How Carrot works">?</button>
-                  </div>
-                  <div class="action-chip-group">
-                    <button id="btn-bell" class="action-chip" type="button">
-                      <span class="icon-slot" id="icon-bell"></span>
-                      <span id="label-bell">Bell (rattle rival)</span>
-                    </button>
-                    <button id="btn-note-bell" class="action-info-btn" type="button" data-note="bell" aria-label="How Bell works" title="How Bell works">?</button>
-                  </div>
-                </div>
-
-                <!-- Rival Chip Picker (Visible when Bell is toggled) -->
-                <div id="bell-target-row" class="bell-target-row hidden">
-                  <span class="bell-target-label">Ring on:</span>
-                  <div id="bell-target-chips" class="bell-target-chips"></div>
-                </div>
-
-                <button id="btn-lock-tip" class="btn-crimson btn-full btn-sheen" type="button">
-                  Back #1 Thunderhoof
+            <!-- Pinned Pixel Carrot & Bell Action Panel (Always visible, never clipped) -->
+            <div class="spot-action-panel">
+              <div class="action-toggles">
+                <button id="btn-carrot" class="action-chip" type="button" title="Give your horse extra stamina in the stretch">
+                  <span class="icon-slot" id="icon-carrot"></span>
+                  <span id="label-carrot">Carrot (+stamina)</span>
+                </button>
+                <button id="btn-bell" class="action-chip" type="button" title="Ring a brass bell to rattle a rival horse">
+                  <span class="icon-slot" id="icon-bell"></span>
+                  <span id="label-bell">Bell (rattle rival)</span>
                 </button>
               </div>
+
+              <!-- Rival Chip Picker (Single-row strip visible when Bell is toggled) -->
+              <div id="bell-target-row" class="bell-target-row hidden">
+                <span class="bell-target-label">Ring on:</span>
+                <div id="bell-target-chips" class="bell-target-chips"></div>
+              </div>
+
+              <button id="btn-lock-tip" class="btn-crimson btn-full btn-sheen" type="button">
+                Back #1 Duke Thunder
+              </button>
             </div>
           </article>
         </section>
@@ -453,6 +450,12 @@
               </div>
             </div>
 
+            <!-- Tomorrow's Forecast Strip (Calibrated track & distance outlook for next race day) -->
+            <div class="forecast-strip hidden" id="results-forecast-card" aria-label="Tomorrow's race forecast">
+              <span class="forecast-eyebrow" id="forecast-eyebrow">TOMORROW'S FORECAST</span>
+              <span class="forecast-summary" id="forecast-summary"></span>
+            </div>
+
             <div class="results-actions">
               <button id="btn-replay-race" class="btn-crimson btn-sheen" type="button">
                 Watch again
@@ -462,7 +465,7 @@
                 <span>Ticket</span>
               </button>
               <button id="btn-share-reddit" class="btn-turf" type="button" title="Post your result as a reply under your Reddit username">
-                Share as Tipster
+                <span class="btn-label-ellipsis" id="share-btn-label">Share as Tipster</span>
               </button>
               <button id="btn-new-pick" class="btn-outline" type="button">
                 Paddock

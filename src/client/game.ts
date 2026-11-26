@@ -476,7 +476,12 @@ class DerbyApp {
   private refreshShareButtonLabel() {
     const shareBtn = document.getElementById('btn-share-reddit');
     if (!shareBtn) return;
-    shareBtn.textContent = `Share as ${this.userHandle}`;
+    const labelEl = document.getElementById('share-btn-label');
+    if (labelEl) {
+      labelEl.textContent = `Share as ${this.userHandle}`;
+    } else {
+      shareBtn.textContent = `Share as ${this.userHandle}`;
+    }
     shareBtn.setAttribute(
       'aria-label',
       `Share my result as ${this.userHandle} (posts a reply to the pinned results comment)`
@@ -539,11 +544,11 @@ class DerbyApp {
     return this.hasWatchedOfficialFinish && this.resultData !== null;
   }
 
-  private markWatchedAndShowResults() {
+  private markWatchedAndShowResults(how: 'replay' | 'skip') {
     if (!this.hasWatchedOfficialFinish) {
       this.hasWatchedOfficialFinish = true;
       this.todayData.watched = true;
-      void markRaceWatched(this.todayData.day);
+      void markRaceWatched(this.todayData.day, how);
     }
     this.showScreen('results');
   }
@@ -608,14 +613,14 @@ class DerbyApp {
 
     document.getElementById('btn-skip-race-overlay')?.addEventListener('click', () => {
       sound.playButtonTap();
-      this.markWatchedAndShowResults();
+      this.markWatchedAndShowResults('skip');
     });
 
     document.getElementById('btn-skip-to-finish')?.addEventListener('click', () => {
       sound.stopGallop();
       sound.stopAllAmbience();
       sound.playPhotoShutter();
-      this.markWatchedAndShowResults();
+      this.markWatchedAndShowResults('skip');
     });
 
     document.getElementById('btn-replay-race')?.addEventListener('click', () => {
@@ -639,19 +644,27 @@ class DerbyApp {
   }
 
   private async openModmailReport() {
-    const url = 'https://www.reddit.com/message/compose?to=/r/daily_derby_dev&subject=Daily%20Derby%20Issue';
+    let subreddit = 'daily_derby_dev';
     try {
       const mod = (await import('@devvit/web/client')) as {
+        context?: { subredditName?: string };
         navigateTo?: (target: string) => void | Promise<void>;
       };
+      if (mod.context?.subredditName && typeof mod.context.subredditName === 'string') {
+        subreddit = mod.context.subredditName;
+      }
+      const url = `https://www.reddit.com/message/compose?to=/r/${encodeURIComponent(subreddit)}&subject=Daily%20Derby%20Issue`;
       if (typeof mod.navigateTo === 'function') {
         await mod.navigateTo(url);
         return;
       }
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
     } catch {
       // Local browser fallback outside Reddit Devvit host
     }
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const fallbackUrl = `https://www.reddit.com/message/compose?to=/r/${encodeURIComponent(subreddit)}&subject=Daily%20Derby%20Issue`;
+    window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
   }
 
   /* ------------------------------------------------------------------------
@@ -704,9 +717,14 @@ class DerbyApp {
       pctBadge.className = 'tile-crowd-pct hidden';
       pctBadge.dataset.crowdHorseId = String(horse.id);
 
+      const actionMeta = document.createElement('span');
+      actionMeta.className = 'tile-crowd-actions hidden';
+      actionMeta.dataset.crowdActionsHorseId = String(horse.id);
+
       tile.appendChild(canvas);
       tile.appendChild(label);
       tile.appendChild(pctBadge);
+      tile.appendChild(actionMeta);
 
       tile.addEventListener('click', () => {
         if (this.selectedHorseId === horse.id) return;
@@ -748,10 +766,25 @@ class DerbyApp {
       el.classList.remove('hidden');
       el.classList.toggle('is-fav', share > 0 && share >= maxShare - 0.001);
     });
+    const carrots = this.crowdData?.carrots;
+    const bells = this.crowdData?.bells;
+
+    document.querySelectorAll<HTMLElement>('[data-crowd-actions-horse-id]').forEach((el) => {
+      const hid = Number(el.dataset.crowdActionsHorseId);
+      if (!hasData || !Number.isFinite(hid) || !carrots || !bells) {
+        el.classList.add('hidden');
+        return;
+      }
+      const c = carrots[hid - 1] ?? 0;
+      const b = bells[hid - 1] ?? 0;
+      el.innerHTML = `<span class="crowd-mini-pair"><span class="icon-slot icon-xs">${ICONS.carrot}</span>${c}</span><span class="crowd-mini-sep">·</span><span class="crowd-mini-pair"><span class="icon-slot icon-xs">${ICONS.bell}</span>${b}</span>`;
+      el.classList.remove('hidden');
+    });
   }
 
   private renderHeroCrowdBacking(horse: RaceCard['horses'][number]) {
     const textEl = document.getElementById('hero-crowd-text');
+    const actionsEl = document.getElementById('hero-crowd-actions');
     const badgeEl = document.getElementById('hero-crowd-badge');
     const fillEl = document.getElementById('hero-crowd-fill');
     if (!textEl || !badgeEl || !fillEl) return;
@@ -761,7 +794,8 @@ class DerbyApp {
     const players = this.crowdData?.players ?? 0;
 
     if (!this.crowdData || !shares) {
-      textEl.textContent = 'Live crowd picks reveal once connected';
+      textEl.textContent = 'Live crowd picks reveal after tipping';
+      actionsEl?.classList.add('hidden');
       badgeEl.textContent = 'LIVE POOL';
       badgeEl.className = 'spot-crowd-badge';
       fillEl.style.width = '0%';
@@ -770,6 +804,7 @@ class DerbyApp {
 
     if (players <= 0) {
       textEl.textContent = '0 tipsters so far · Be the first to pick!';
+      actionsEl?.classList.add('hidden');
       badgeEl.textContent = 'FIRST PICK';
       badgeEl.className = 'spot-crowd-badge good';
       fillEl.style.width = '0%';
@@ -782,8 +817,14 @@ class DerbyApp {
     const maxShare = Math.max(...shares);
     const minShare = Math.min(...shares);
     const estPts = pointsFor(0, share);
+    const cCount = this.crowdData.carrots?.[horse.id - 1] ?? 0;
+    const bCount = this.crowdData.bells?.[horse.id - 1] ?? 0;
 
-    textEl.textContent = `${pct}% backed (${count} of ${players} tipsters)`;
+    textEl.textContent = `${pct}% backed (${count}/${players})`;
+    if (actionsEl) {
+      actionsEl.innerHTML = `<span class="crowd-mini-pair" title="Community carrots on ${horse.name}"><span class="icon-slot icon-xs">${ICONS.carrot}</span>${cCount}</span><span class="crowd-mini-sep">·</span><span class="crowd-mini-pair" title="Community bells on ${horse.name}"><span class="icon-slot icon-xs">${ICONS.bell}</span>${bCount}</span>`;
+      actionsEl.classList.remove('hidden');
+    }
     fillEl.style.width = `${Math.max(4, pct)}%`;
     if (pal) fillEl.style.background = pal.silk;
 
@@ -1425,7 +1466,7 @@ class DerbyApp {
         callBadge?.classList.remove('is-crowd-moment');
         if (callBadge) callBadge.textContent = 'LIVE CALL';
         window.setTimeout(() => {
-          this.markWatchedAndShowResults();
+          this.markWatchedAndShowResults('replay');
         }, 900);
         return;
       }
@@ -1620,6 +1661,34 @@ class DerbyApp {
     }
   }
 
+  private renderForecastCard() {
+    const card = document.getElementById('results-forecast-card');
+    const eyebrow = document.getElementById('forecast-eyebrow');
+    const summary = document.getElementById('forecast-summary');
+    if (!card || !summary) return;
+
+    const forecast = this.todayData.forecast;
+    if (!forecast || forecast.track.length === 0 || forecast.dist.length === 0) {
+      card.classList.add('hidden');
+      return;
+    }
+
+    const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+    const topTrack = forecast.track[0];
+    const nextTrack = forecast.track[1];
+    const topDist = forecast.dist[0];
+    const dayStr = String(forecast.day).padStart(2, '0');
+
+    if (eyebrow) eyebrow.textContent = `DAY ${dayStr} FORECAST`;
+    const trackText =
+      nextTrack && topTrack.chance < 0.8
+        ? `${Math.round(topTrack.chance * 100)}% ${cap(topTrack.track)} (or ${Math.round(nextTrack.chance * 100)}% ${cap(nextTrack.track)})`
+        : `${Math.round(topTrack.chance * 100)}% ${cap(topTrack.track)}`;
+    const distText = `${Math.round(topDist.chance * 100)}% ${cap(topDist.dist)}`;
+    summary.textContent = `${trackText} · ${distText}`;
+    card.classList.remove('hidden');
+  }
+
   private renderCrowdImpactCallout(result: RaceResult) {
     const strip = document.getElementById('results-crowd-impact');
     const iconEl = document.getElementById('results-crowd-impact-icon');
@@ -1735,6 +1804,7 @@ class DerbyApp {
     if (headline) headline.textContent = `${winner.name} wins`;
 
     this.renderCrowdImpactCallout(result);
+    this.renderForecastCard();
 
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
     const share = tippedId !== null ? (this.crowdData?.share[tippedId - 1] ?? 0.16) : 0.16;

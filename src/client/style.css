@@ -1564,6 +1564,45 @@ body {
   border-color: var(--brass);
 }
 
+.tile-crowd-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.crowd-mini-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.crowd-mini-sep {
+  opacity: 0.55;
+}
+
+.icon-slot.icon-xs {
+  width: 10px;
+  height: 10px;
+}
+
+.icon-slot.icon-xs svg {
+  width: 10px;
+  height: 10px;
+}
+
+@media (max-width: 580px) {
+  .tile-crowd-actions {
+    display: none;
+  }
+}
+
 /* Hero Spotlight Card */
 .spotlight-card {
   flex: 1;
@@ -1593,12 +1632,36 @@ body {
 
 .spotlight-body {
   flex: 1;
-  padding: 9px 13px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 6px;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.spot-crowd-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.spot-crowd-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--card-bg);
+  border: 1px solid var(--card-sub-border);
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .spotlight-hero {
@@ -1954,13 +2017,15 @@ body {
   animation-delay: calc(var(--i, 0) * 32ms);
 }
 
-/* Integrated Pixel Carrot & Bell Action Panel */
+/* Pinned Pixel Carrot & Bell Action Panel (Always visible at bottom of Spotlight card) */
 .spot-action-panel {
   border-top: 1.5px dashed var(--card-lip);
-  padding-top: 10px;
+  padding: 8px 12px 10px;
+  background: var(--card-bg);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
+  flex-shrink: 0;
 }
 
 .action-toggles {
@@ -2055,28 +2120,40 @@ body {
 .bell-target-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
+  flex-wrap: nowrap;
+  gap: 6px;
   background: var(--card-soft);
   border: 1px solid var(--card-sub-border);
   border-radius: 8px;
-  padding: 6px 8px;
-  animation: staggerSlideUp 0.24s var(--spring-snappy) both;
+  padding: 5px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  animation: staggerSlideUp 0.2s var(--spring-snappy) both;
+}
+
+.bell-target-row::-webkit-scrollbar {
+  display: none;
 }
 
 .bell-target-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .bell-target-chips {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-width: 0;
 }
 
 .rival-chip {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 28px;
   background: var(--card-bg);
   border: 1px solid var(--card-lip);
   color: var(--ink);
@@ -2935,9 +3012,44 @@ body {
   margin-left: 4px;
 }
 
+.forecast-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
+  border-radius: 7px;
+  font-size: 11px;
+  line-height: 1.25;
+  flex-shrink: 0;
+}
+
+.forecast-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--brass);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.forecast-summary {
+  font-weight: 700;
+  color: var(--ink);
+  text-align: right;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .results-actions {
   display: grid;
-  grid-template-columns: 1.25fr 0.9fr 0.85fr 0.95fr;
+  grid-template-columns: 1.05fr 0.85fr 1.55fr 0.85fr;
   gap: 7px;
   padding-top: 8px;
   border-top: 1.5px dashed var(--card-lip);
@@ -2954,7 +3066,14 @@ body {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.btn-label-ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* =========================================================

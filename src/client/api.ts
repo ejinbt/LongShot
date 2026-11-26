@@ -1,6 +1,7 @@
 // Client data adapter - uses mock JSON until backend integration (Nov 30)
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
 import { simulateRace } from '../shared/engine.js';
+import { forecastFor } from '../shared/forecast.js';
 import { HORSE_PALETTES } from './sprites/horses.js';
 import todayMock from '../../mock/today.json' with { type: 'json' };
 import crowdMock from '../../mock/crowd.json' with { type: 'json' };
@@ -40,6 +41,7 @@ export async function fetchToday(): Promise<RaceCard> {
         card.watched = false;
       }
     }
+    card.forecast = forecastFor(card.day + 1, 20261201 + card.day + 1);
     return card;
   }
   const res = await fetch('/api/today');
@@ -47,7 +49,7 @@ export async function fetchToday(): Promise<RaceCard> {
   return res.json();
 }
 
-export async function markRaceWatched(day: number): Promise<void> {
+export async function markRaceWatched(day: number, how: 'replay' | 'skip' = 'replay'): Promise<void> {
   if (USE_MOCK) {
     try {
       window.localStorage.setItem(`${STORAGE_MOCK_WATCHED_PREFIX}${day}`, 'true');
@@ -60,7 +62,7 @@ export async function markRaceWatched(day: number): Promise<void> {
     await fetch('/api/watched', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ day }),
+      body: JSON.stringify({ day, how }),
     });
   } catch {
     // Non-blocking: UI still shows results cleanly
