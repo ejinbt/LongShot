@@ -26,7 +26,8 @@
     }
   },
   "forms": {
-    "tuningForm": "/internal/menu/tuning-submit"
+    "tuningForm": "/internal/menu/tuning-submit",
+    "statsForm": "/internal/menu/stats-close"
   },
   "menu": {
     "items": [
@@ -57,6 +58,13 @@
         "location": "post",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/reset-race"
+      },
+      {
+        "label": "Daily Derby usage stats",
+        "description": "Players, tips, carrots, bells, replays and shares for the last 7 race days",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/stats"
       },
       {
         "label": "Game tuning (test)",

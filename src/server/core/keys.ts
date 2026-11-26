@@ -41,6 +41,12 @@ export const keys = {
   shares: (day: number) => `day:${day}:shares`,
   /** userId -> timestamp: players who have watched (or skipped) that day's replay. Prevents result spoilers. */
   watched: (day: number) => `day:${day}:watched`,
+  /** Anonymous usage counters for a race day (see core/stats.ts). */
+  stats: (day: number) => `day:${day}:stats`,
+  /** userId -> 1: who opened that day's race, only to count distinct visitors. Expires with the day. */
+  visitors: (day: number) => `day:${day}:visitors`,
+  /** Server errors on a UTC date ("YYYY-MM-DD"). */
+  errors: (date: string) => `stats:errors:${date}`,
   /** TEST TOOL: active game tuning (JSON ActiveTuning). Absent = the engine's DEFAULT_TUNING. */
   tuning: 'derby:tuning',
   /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */

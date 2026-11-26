@@ -9,6 +9,9 @@ import { addTestBots, BOT_POOL } from '../core/bots.ts';
 import { ensureResultsComment } from '../core/comments.ts';
 import { describeTuning, getTuning, isPreset, setTuning } from '../core/tuning.ts';
 import { TUNING_PRESETS } from '../../shared/engine.ts';
+import { getDayStats, getErrors } from '../core/stats.ts';
+import { getLaunchDate } from '../core/card.ts';
+import { dateForDay } from '../../shared/day.ts';
 
 export const menu = new Hono();
 
@@ -93,6 +96,40 @@ menu.post('/add-bots', async (c) => {
     return c.json<UiResponse>({ showToast: { text: 'Failed to add test bots.', appearance: 'neutral' } }, 400);
   }
 });
+
+// In the subreddit menu: "Daily Derby usage stats". Anonymous counts for the last 7 race days (kept after launch).
+menu.post('/stats', async (c) => {
+  const now = Date.now();
+  const latest = Math.max(await getLatestDay(), await resolveDay(now));
+  const launch = await getLaunchDate(now);
+  const lines: string[] = [];
+  for (let day = latest; day >= Math.max(1, latest - 6); day--) {
+    const s = await getDayStats(day);
+    const errors = await getErrors(dateForDay(launch, day));
+    const pct = (n: number, of: number) => (of > 0 ? `${Math.round((100 * n) / of)}%` : '–');
+    const seen = s.replayWatched + s.replaySkipped + s.resultsSeen;
+    lines.push(
+      `Day ${day}: ${s.visitors} players, ${s.opens} opens · ${s.tips} tips (${pct(s.tips, s.visitors)} of players)` +
+        ` · 🥕 ${s.carrots} 🔔 ${s.bells} none ${s.noAction}` +
+        ` · replay ${s.replayWatched} watched, ${s.replaySkipped} skipped (${pct(s.replayWatched, seen)} watched)` +
+        ` · ${s.shares} shares · flair +${s.flairOn}/-${s.flairOff} · ${errors} errors`
+    );
+  }
+  console.log(`[stats] ${lines.join(' | ')}`);
+  return c.json<UiResponse>({
+    showForm: {
+      name: 'statsForm',
+      form: {
+        title: 'Daily Derby usage stats',
+        description: 'Anonymous counts per race day (newest first). Also written to the app logs.',
+        acceptLabel: 'Close',
+        fields: [{ type: 'paragraph', name: 'stats', label: 'Last 7 race days', defaultValue: lines.join('\n\n'), lineHeight: 12 }],
+      },
+    },
+  });
+});
+
+menu.post('/stats-close', (c) => c.json<UiResponse>({}));
 
 // In the subreddit menu: "Game tuning (test)". Pick a preset (or custom numbers) for the NEXT races run.
 menu.post('/tuning', async (c) => {

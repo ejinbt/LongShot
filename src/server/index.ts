@@ -4,6 +4,7 @@ import { createServer, getServerPort } from '@devvit/web/server';
 import { api } from './routes/api.js';
 import { menu } from './routes/menu.js';
 import { triggers } from './routes/triggers.js';
+import { countError } from './core/stats.ts';
 
 const app = new Hono();
 const internal = new Hono();
@@ -16,8 +17,9 @@ app.route('/internal', internal);
 
 // Any unexpected failure (e.g. a Redis write blocked by storage limits) returns a clean JSON error
 // instead of crashing the request. Details go to the logs, not to players.
-app.onError((err, c) => {
+app.onError(async (err, c) => {
   console.error(`[${c.req.method} ${c.req.path}]`, err);
+  await countError(Date.now());
   return c.json({ error: 'Something went wrong. Please try again.' }, 500);
 });
 

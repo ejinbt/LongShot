@@ -8,6 +8,7 @@ import { DAY_DATA_TTL_SECONDS, keys } from '../core/keys.ts';
 import { getLeaderboard } from '../core/leaderboard.ts';
 import { shareResult } from '../core/comments.ts';
 import { getFlairOptIn, setFlairOptIn } from '../core/flair.ts';
+import { count, countVisitor } from '../core/stats.ts';
 
 export const api = new Hono();
 
@@ -21,6 +22,8 @@ api.get('/today', async (c) => {
   const hasResult = (await redis.exists(keys.result(day))) > 0;
 
   const userId = context.userId;
+  await count(day, 'opens');
+  if (userId) await countVisitor(day, userId);
   const myTip = userId ? parseStoredTip(await redis.hGet(keys.tips(day), userId)) : undefined;
   // Spoiler guard: for a finished race, tell the UI whether this player has seen the replay yet.
   const watched = hasResult ? Boolean(userId && (await redis.hGet(keys.watched(day), userId))) : undefined;
@@ -59,6 +62,8 @@ api.post('/tip', async (c) => {
     await redis.hIncrBy(key, String(tip.action.horseId), 1);
   }
   await expireDayKeys(day);
+  await count(day, 'tips');
+  await count(day, tip.action ? (tip.action.kind === 'carrot' ? 'carrots' : 'bells') : 'noAction');
 
   return c.json({ status: 'ok', message: 'Tip locked in!' });
 });
@@ -118,6 +123,7 @@ api.post('/share', async (c) => {
 
   const outcome = await shareResult(day, userId, Date.now());
   if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
+  await count(day, 'shares');
   return c.json({ status: 'posted', commentId: outcome.commentId });
 });
 
@@ -130,8 +136,13 @@ api.post('/watched', async (c) => {
   if (!day) return c.json({ error: 'Invalid race day.' }, 400);
   if (!(await redis.exists(keys.result(day)))) return c.json({ error: 'This race has not run yet.' }, 404);
 
-  await redis.hSet(keys.watched(day), { [userId]: String(Date.now()) });
+  // Count once per player per race. Optional body.how: 'replay' | 'skip' (older clients send only the day).
+  const first = await redis.hSetNX(keys.watched(day), userId, String(Date.now()));
   await redis.expire(keys.watched(day), DAY_DATA_TTL_SECONDS);
+  if (first) {
+    const how = (body as { how?: unknown } | null)?.how;
+    await count(day, how === 'replay' ? 'replayWatched' : how === 'skip' ? 'replaySkipped' : 'resultsSeen');
+  }
   return c.json({ watched: true });
 });
 
@@ -148,6 +159,7 @@ api.post('/flair', async (c) => {
   const enabled = ((await c.req.json().catch(() => null)) as { enabled?: unknown } | null)?.enabled;
   if (typeof enabled !== 'boolean') return c.json({ error: 'enabled must be true or false.' }, 400);
   await setFlairOptIn(userId, username, enabled);
+  await count(await resolveDay(Date.now()), enabled ? 'flairOn' : 'flairOff');
   return c.json({ enabled });
 });
 
