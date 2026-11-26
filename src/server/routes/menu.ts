@@ -5,6 +5,7 @@ import { resolveDay } from '../core/card.ts';
 import { keys } from '../core/keys.ts';
 import { dayOfPost, ensureRacePost, getLatestDay } from '../core/post.ts';
 import { resetRace, runRace } from '../core/race.ts';
+import { addTestBots, BOT_POOL } from '../core/bots.ts';
 
 export const menu = new Hono();
 
@@ -64,6 +65,25 @@ menu.post('/reset-race', async (c) => {
   } catch (error) {
     console.error('Error resetting race:', error);
     return c.json<UiResponse>({ showToast: { text: 'Failed to reset the race.', appearance: 'neutral' } }, 400);
+  }
+});
+
+// On a race post: "Add 20 test bots (test)". Fake tipsters so we can see a busy crowd.
+menu.post('/add-bots', async (c) => {
+  try {
+    const { targetId } = await c.req.json<MenuItemRequest>();
+    const day = await findDayOfPost(targetId);
+    if (!day) return c.json<UiResponse>({ showToast: { text: 'This is not a Daily Derby race post.' } });
+    const bots = await addTestBots(day, Date.now());
+    if (bots === 'closed') return c.json<UiResponse>({ showToast: { text: 'Tips are closed for this race. Reset it first.' } });
+    console.log(`[add-bots] day ${day} post ${targetId}: +${bots.added} bots, ${bots.total} tips`);
+    const text = bots.added > 0
+      ? `Added ${bots.added} test bots: ${bots.total} players now. Reload the post.`
+      : `All ${BOT_POOL} test bots have already tipped this race.`;
+    return c.json<UiResponse>({ showToast: { text, appearance: 'success' } });
+  } catch (error) {
+    console.error('Error adding test bots:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Failed to add test bots.', appearance: 'neutral' } }, 400);
   }
 });
 
