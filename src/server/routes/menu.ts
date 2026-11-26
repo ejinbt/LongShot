@@ -40,6 +40,7 @@ menu.post('/run-race', async (c) => {
     const run = await runRace(day, Date.now());
     if (!run) return c.json<UiResponse>({ showToast: { text: 'This race is already running. Try again in a moment.' } });
     const winner = run.result.events.at(-1)?.text ?? 'Race finished.';
+    console.log(`[run-race] day ${day} post ${targetId}: ${run.ran ? 'ran' : 'already ran'}, order ${run.result.order.join(',')}`);
     return c.json<UiResponse>({
       showToast: { text: run.ran ? `Race Day ${day} run: ${winner} Reload the post to watch.` : `Race Day ${day} already ran.`, appearance: 'success' },
     });
@@ -56,6 +57,7 @@ menu.post('/next-day', async (c) => {
     const day = Math.max(await getLatestDay(), await resolveDay(now)) + 1;
     const post = await ensureRacePost(day, now);
     if (!post) return c.json<UiResponse>({ showToast: { text: 'That post is being created. Try again in a moment.' } });
+    console.log(`[next-day] day ${day}: post ${post.postId} (${post.created ? 'created' : 'existing'})`);
     return c.json<UiResponse>({
       showToast: { text: `Race Day ${day} is open.`, appearance: 'success' },
       navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.postId}`,
