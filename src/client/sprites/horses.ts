@@ -56,13 +56,22 @@ export const HORSE_TRACK_FIT: Record<number, HorseTrackFit> = {
   6: { mud: 'hates', snow: 'loves', night: 'neutral' },
 };
 
+export const HORSE_BIOS: Record<number, string> = {
+  1: 'Explodes out of the gate like a cannonball, then dares the field to catch him before his lungs give out.',
+  2: 'Graceful, fearless, and unbothered by rain or snow. She glides right past rivals when the track turns heavy.',
+  3: 'A golden-maned sweetheart with serious mud grit, though a loud bell or roaring grandstand can rattle his stride.',
+  4: 'Cool as marble under pressure. She reads the pace like a veteran and saves her sharpest kick for the final stretch.',
+  5: 'A towering obsidian stallion with piercing crimson eyes. Never tires, never flinches, and owns the track under the lights.',
+  6: 'A radiant rose-and-violet unicorn with a prismatic mane. Electric speed and starlight flair, though loud noise makes her jumpy.',
+};
+
 const UNICORN_MANE_BANDS = [
-  ['#FF7AB8', '#D14B8C'], // Rose pink
-  ['#FFAC6B', '#D47A3B'], // Warm peach
-  ['#FFE169', '#C9A732'], // Sunbeam gold
-  ['#6CE6C2', '#3AB08D'], // Mint aqua
-  ['#72BAFF', '#4486CC'], // Sky blue
-  ['#BA85FF', '#8450CC'], // Soft violet
+  ['#FF5CA8', '#C93078'], // Vivid rose pink
+  ['#FF9248', '#D1621F'], // Warm coral orange
+  ['#FFD93D', '#C9A016'], // Sunbeam gold
+  ['#3DDC97', '#1FA66E'], // Emerald mint
+  ['#4DA8FF', '#2474CC'], // Sky azure
+  ['#A46BFF', '#7238CC'], // Rich royal violet
 ];
 
 export const HORSE_PALETTES: Record<number, HorsePalette> = {
@@ -220,29 +229,29 @@ export const HORSE_PALETTES: Record<number, HorsePalette> = {
   6: {
     id: 6,
     name: 'Princess Aurora',
-    coat: '#FAF6FD',
-    coatDark: '#DDD0EA',
+    coat: '#FCD6EC',
+    coatDark: '#CF92E0',
     coatLight: '#FFFFFF',
-    mane: '#FF7AB8',
-    maneDark: '#B884FF',
+    mane: '#FF5CA8',
+    maneDark: '#A46BFF',
     marking: '#FFFFFF',
-    hoof: '#D9B668',
-    saddle: '#FFFDF7',
-    silk: '#8A4FD4',
-    silkDark: '#5A2BA0',
-    silkAccent: '#FFE485',
+    hoof: '#E8BC4E',
+    saddle: '#FFF7FC',
+    silk: '#B048D6',
+    silkDark: '#732499',
+    silkAccent: '#FFE478',
     silkPattern: 'star',
     skin: '#EFC097',
-    breeches: '#FFFDF7',
-    boot: '#3B234A',
-    leather: '#6B4882',
+    breeches: '#FFF7FC',
+    boot: '#4B2163',
+    leather: '#8C43A8',
     brass: '#F5CA4C',
-    outline: '#382647',
-    eye: '#4D2B7A',
+    outline: '#432054',
+    eye: '#7C29A8',
     eyeGlint: '#FFFFFF',
-    dust: '#EEDDFC',
+    dust: '#F7C2E6',
     hasBlaze: true,
-    hasSocks: false,
+    hasSocks: true,
     hasDapples: false,
     hasRoanMuzzle: false,
     isNervous: true,
@@ -850,13 +859,13 @@ export function renderHorsePortraitToCanvas(
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Vintage racing program backdrop (luminous soft pearl-lavender tint for Unicorn)
+  // Vintage racing program backdrop (dreamy soft rose-lavender tint for Unicorn)
   if (pal.isUnicorn) {
-    ctx.fillStyle = '#F3ECF9';
+    ctx.fillStyle = '#F9EAF5';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#E5D9F2';
+    ctx.fillStyle = '#EED6EE';
     ctx.fillRect(0, 22 * scale, canvas.width, 10 * scale);
-    ctx.fillStyle = '#D7C4EB';
+    ctx.fillStyle = '#DFBAE6';
     ctx.fillRect(0, 22 * scale, canvas.width, scale);
   } else {
     ctx.fillStyle = '#EDE5D3';
@@ -896,26 +905,32 @@ export function renderHorsePortraitToCanvas(
     ctx.fillRect(21 * scale, 11 * scale, scale, scale);
   }
 
-  // Unicorn: sculpted golden-iridescent spiral horn + luminous eye + delicate starlight sparkles
+  // Unicorn: sculpted rose-gold & violet spiral horn + luminous eyelash eye + blush + starlight sparkles
   if (pal.isUnicorn) {
-    // Radiant violet-blue eye with bright shimmer
-    ctx.fillStyle = '#5F3899';
+    // Expressive violet-magenta eye with graceful eyelash accent & bright catchlight
+    ctx.fillStyle = '#432054';
+    ctx.fillRect(19 * scale, 9 * scale, 3 * scale, scale);
+    ctx.fillRect(18 * scale, 9 * scale, scale, scale);
+    ctx.fillStyle = '#8C2FC2';
     ctx.fillRect(20 * scale, 10 * scale, 2 * scale, 2 * scale);
-    ctx.fillStyle = '#B894FF';
+    ctx.fillStyle = '#E09BFF';
     ctx.fillRect(21 * scale, 11 * scale, scale, scale);
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(19 * scale, 10 * scale, scale, scale);
 
-    // Sculpted spiral golden horn rising from forehead
+    // Delicate rose-pink cheek blush
+    ctx.fillStyle = '#FF9CD0';
+    ctx.fillRect(22 * scale, 13 * scale, 2 * scale, scale);
+
+    // Sculpted spiral rose-gold & violet-tipped horn rising from forehead
     const portraitHorn: Array<[number, number, string]> = [
-      // Base collar on forehead
-      [21, 7, '#B08227'], [22, 7, '#F5CA4C'], [23, 7, '#FFF7CC'],
-      [22, 6, '#B08227'], [23, 6, '#FFE07D'], [24, 6, '#FFFCE8'],
-      [23, 5, '#D49E32'], [24, 5, '#FFF5C2'], [25, 5, '#FFB8E6'],
-      [24, 4, '#B08227'], [25, 4, '#F5CA4C'], [26, 4, '#FFFCE8'],
-      [25, 3, '#D49E32'], [26, 3, '#FFE585'], [27, 3, '#FFB8E6'],
-      [26, 2, '#F5CA4C'], [27, 2, '#FFFCE8'],
-      [27, 1, '#FFFCE8'], [28, 1, '#FFD1EE'],
+      [21, 7, '#B8629E'], [22, 7, '#FF9AD5'], [23, 7, '#FFF7CC'],
+      [22, 6, '#C97B2E'], [23, 6, '#FFE07D'], [24, 6, '#FFFFFF'],
+      [23, 5, '#D466B8'], [24, 5, '#FFB3E4'], [25, 5, '#FFFCE8'],
+      [24, 4, '#C98A2E'], [25, 4, '#FFE169'], [26, 4, '#FFFFFF'],
+      [25, 3, '#B566E6'], [26, 3, '#FF9AD5'], [27, 3, '#FFFCE8'],
+      [26, 2, '#FFE169'], [27, 2, '#FFFFFF'],
+      [27, 1, '#FFFFFF'], [28, 1, '#FF8AD4'],
     ];
     for (const [cx, cy, colHex] of portraitHorn) {
       ctx.fillStyle = colHex;
@@ -925,8 +940,8 @@ export function renderHorsePortraitToCanvas(
     // Soft pastel 4-point starlight sparkles framing the portrait
     const sparkles: Array<[number, number, string]> = [
       [5, 4, '#FFE169'],
-      [29, 7, '#FF94CC'],
-      [3, 18, '#7AC2FF'],
+      [29, 7, '#FF6EC7'],
+      [3, 18, '#72BAFF'],
     ];
     for (const [sx, sy, colHex] of sparkles) {
       ctx.fillStyle = colHex;

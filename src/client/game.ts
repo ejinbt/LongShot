@@ -4,6 +4,7 @@ import {
   renderHorsePortraitToCanvas,
   HORSE_PALETTES,
   HORSE_TRACK_FIT,
+  HORSE_BIOS,
   type TrackFitLevel,
 } from './sprites/horses.js';
 import {
@@ -702,6 +703,7 @@ class DerbyApp {
     const nameEl = document.getElementById('hero-name');
     const formEl = document.getElementById('hero-form');
     const weatherNote = document.getElementById('hero-weather-note');
+    const bioEl = document.getElementById('hero-bio');
     const speedPips = document.getElementById('hero-speed-pips');
     const speedNum = document.getElementById('hero-speed-num');
     const staminaPips = document.getElementById('hero-stamina-pips');
@@ -713,6 +715,11 @@ class DerbyApp {
 
     if (laneEl) laneEl.textContent = `#${horse.id}`;
     if (nameEl) nameEl.textContent = horse.name;
+    if (bioEl) {
+      const pal = HORSE_PALETTES[horse.id];
+      bioEl.textContent = HORSE_BIOS[horse.id] ?? '';
+      if (pal) bioEl.style.borderLeftColor = pal.silk;
+    }
     if (formEl) {
       formEl.innerHTML = horse.form
         .map((pos, idx) => `<span class="form-stamp ${pos === 1 ? 'win' : ''}" style="--i:${idx}">${pos}</span>`)

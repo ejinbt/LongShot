@@ -80,13 +80,27 @@ export function getHorseSilkStripCss(horseId: number): string {
       </svg>`;
       break;
     case 'star':
-      // Plum-violet & ivory geometric starbursts
-      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="8" viewBox="0 0 24 8">
-        <rect width="24" height="8" fill="${pal.silk}"/>
-        <polygon points="12,0.5 13.5,3 16,4 13.5,5 12,7.5 10.5,5 8,4 10.5,3" fill="${pal.silkAccent}"/>
-        <circle cx="2" cy="4" r="1.5" fill="${pal.silkDark}"/>
-        <circle cx="22" cy="4" r="1.5" fill="${pal.silkDark}"/>
-      </svg>`;
+      if (pal.isUnicorn) {
+        // Handcrafted 6-band rainbow prism silk ribbon with subtle starlight diamond accents
+        svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="12" viewBox="0 0 48 12">
+          <rect x="0" y="0" width="48" height="2" fill="#E40303"/>
+          <rect x="0" y="2" width="48" height="2" fill="#FF8C00"/>
+          <rect x="0" y="4" width="48" height="2" fill="#FFED00"/>
+          <rect x="0" y="6" width="48" height="2" fill="#008026"/>
+          <rect x="0" y="8" width="48" height="2" fill="#24408E"/>
+          <rect x="0" y="10" width="48" height="2" fill="#732982"/>
+          <polygon points="12,1 13.5,4.5 17,6 13.5,7.5 12,11 10.5,7.5 7,6 10.5,4.5" fill="rgba(255,255,255,0.62)"/>
+          <polygon points="36,2 37,5 40,6 37,7 36,10 35,7 32,6 35,5" fill="rgba(255,255,255,0.48)"/>
+        </svg>`;
+      } else {
+        // Plum-violet & ivory geometric starbursts
+        svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="8" viewBox="0 0 24 8">
+          <rect width="24" height="8" fill="${pal.silk}"/>
+          <polygon points="12,0.5 13.5,3 16,4 13.5,5 12,7.5 10.5,5 8,4 10.5,3" fill="${pal.silkAccent}"/>
+          <circle cx="2" cy="4" r="1.5" fill="${pal.silkDark}"/>
+          <circle cx="22" cy="4" r="1.5" fill="${pal.silkDark}"/>
+        </svg>`;
+      }
       break;
   }
 

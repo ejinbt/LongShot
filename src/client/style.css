@@ -1560,9 +1560,10 @@ body {
 }
 
 .spotlight-silk-bar {
-  height: 10px;
+  height: 12px;
   width: 100%;
   background-repeat: repeat-x;
+  background-size: auto 100%;
   border-bottom: 1px solid rgba(28, 25, 21, 0.2);
   flex-shrink: 0;
 }
@@ -1687,6 +1688,17 @@ body {
 
 .spot-weather-note.warn {
   color: var(--warn-ink);
+}
+
+.spot-bio {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  background: var(--card-soft);
+  border-left: 3px solid var(--brass);
+  border-radius: 0 7px 7px 0;
+  padding: 5px 9px;
+  font-style: italic;
 }
 
 /* 2x2 Trait Grid */
