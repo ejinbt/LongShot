@@ -1,70 +1,16 @@
 // 15 Handcrafted 16-bit Pixel-Art Horse Accessories across 3 slots (Head, Face/Neck, Legs/Hooves)
 // Designed to anchor cleanly on all 6 horses across 32x32 portraits and 40x28 animated sprites.
 
-export type AccessorySlot = 'head' | 'neck' | 'hooves';
-
-export type AccessoryId =
-  // Headgear (6)
-  | 'gold_crown'
-  | 'cowboy_hat'
-  | 'top_hat'
-  | 'wizard_hat'
-  | 'flower_crown'
-  | 'halo'
-  // Face & Neck (5)
-  | 'pixel_shades'
-  | 'monocle'
-  | 'red_scarf'
-  | 'royal_cape'
-  | 'garland'
-  // Legs & Hooves (4)
-  | 'gold_shoes'
-  | 'racing_boots'
-  | 'leg_wraps'
-  | 'flame_hooves';
+// The catalogue (ids, names, prices) lives in src/shared/stable.ts so the server enforces the same prices.
+import type { AccessoryId } from '../../shared/stable.js';
+export { ACCESSORIES, ACCESSORY_BY_ID, NAME_CLAIM_COST_HAY } from '../../shared/stable.js';
+export type { AccessoryDef, AccessoryId, AccessorySlot } from '../../shared/stable.js';
 
 export interface HorseOutfit {
   head?: AccessoryId;
   neck?: AccessoryId;
   hooves?: AccessoryId;
 }
-
-export interface AccessoryDef {
-  id: AccessoryId;
-  name: string;
-  slot: AccessorySlot;
-  costHay: number;
-  tagline: string;
-}
-
-export const ACCESSORIES: readonly AccessoryDef[] = [
-  // Headgear (6)
-  { id: 'flower_crown', name: 'Rose Crown', slot: 'head', costHay: 120, tagline: 'Woven blossoms & turf leaves' },
-  { id: 'cowboy_hat', name: 'Cowboy Hat', slot: 'head', costHay: 140, tagline: 'Wide-brim saddle Stetson' },
-  { id: 'top_hat', name: 'Derby Top Hat', slot: 'head', costHay: 160, tagline: 'Classic silk Ascot hat' },
-  { id: 'wizard_hat', name: 'Star Wizard Hat', slot: 'head', costHay: 200, tagline: 'Midnight spire with gold stars' },
-  { id: 'gold_crown', name: 'Gold Crown', slot: 'head', costHay: 220, tagline: 'Jeweled royal turf crown' },
-  { id: 'halo', name: 'Golden Halo', slot: 'head', costHay: 240, tagline: 'Floating luminous ring' },
-
-  // Face & Neck (5)
-  { id: 'red_scarf', name: 'Crimson Scarf', slot: 'neck', costHay: 90, tagline: 'Fluttering striped knit scarf' },
-  { id: 'pixel_shades', name: 'Turf Shades', slot: 'neck', costHay: 100, tagline: 'Cool retro track sunglasses' },
-  { id: 'monocle', name: 'Brass Monocle', slot: 'neck', costHay: 110, tagline: 'Polished lens & gold chain' },
-  { id: 'garland', name: "Winner's Roses", slot: 'neck', costHay: 180, tagline: 'Champion rose neck wreath' },
-  { id: 'royal_cape', name: 'Velvet Cape', slot: 'neck', costHay: 250, tagline: 'Royal violet ermine cloak' },
-
-  // Legs & Hooves (4)
-  { id: 'leg_wraps', name: 'Turf Leg Wraps', slot: 'hooves', costHay: 80, tagline: 'Striped emerald & gold wraps' },
-  { id: 'racing_boots', name: 'Racing Boots', slot: 'hooves', costHay: 110, tagline: 'Pro crimson track boots' },
-  { id: 'gold_shoes', name: 'Gold Horseshoes', slot: 'hooves', costHay: 150, tagline: 'Gleaming 24k lucky hooves' },
-  { id: 'flame_hooves', name: 'Flame Hooves', slot: 'hooves', costHay: 260, tagline: 'Blazing embers every stride' },
-] as const;
-
-export const ACCESSORY_BY_ID: Record<AccessoryId, AccessoryDef> = Object.fromEntries(
-  ACCESSORIES.map((a) => [a.id, a])
-) as Record<AccessoryId, AccessoryDef>;
-
-export const NAME_CLAIM_COST_HAY = 500;
 
 type PixelRect = [dx: number, dy: number, w: number, h: number, color: string];
 

@@ -57,6 +57,20 @@ export const keys = {
   tuning: 'derby:tuning',
   /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */
   flairOptIn: 'derby:flairOptIn',
+  /** userId -> Hay balance. Separate from season points: spending Hay never changes the leaderboard. */
+  hay: 'derby:hay',
+  /** userId -> "lastTippedDay:length": the player's daily tipping streak. */
+  streak: 'derby:streak',
+  /** userId -> race day of the player's last horse-name claim (3-day cooldown). */
+  nameDay: 'derby:nameDay',
+  /** "horseId:slot" -> JSON { id | name, by, userId }: that day's cosmetics, one per slot, first come first served. */
+  stable: (day: number) => `day:${day}:stable`,
+  /** userId -> horseId: the one horse each player styled that day. */
+  stylers: (day: number) => `day:${day}:stylers`,
+  /** userId -> horseId: who claimed a horse name that day (stops two claims at once). */
+  namers: (day: number) => `day:${day}:namers`,
+  /** userId -> Hay earned that day (tip + podium), so a test reset can take it back. */
+  hayLog: (day: number) => `day:${day}:hayLog`,
 } as const;
 
 /** Per-day data (tips, counts, cards, results) expires after 30 days, per the Devvit data rules. */

@@ -10,6 +10,7 @@ import { getLeaderboard } from '../core/leaderboard.ts';
 import { shareResult } from '../core/comments.ts';
 import { getFlairOptIn, setFlairOptIn } from '../core/flair.ts';
 import { count, countVisitor } from '../core/stats.ts';
+import { claimStable, getStable, isSlot, onTipped } from '../core/stable.ts';
 
 export const api = new Hono();
 
@@ -73,6 +74,7 @@ api.post('/tip', async (c) => {
   await expireDayKeys(day);
   await count(day, 'tips');
   await count(day, tip.action ? (tip.action.kind === 'carrot' ? 'carrots' : 'bells') : 'noAction');
+  await onTipped(day, userId); // +Hay and the daily streak; never fails the tip
 
   return c.json({ status: 'ok', message: 'Tip locked in!' });
 });
@@ -170,6 +172,45 @@ api.post('/flair', async (c) => {
   await setFlairOptIn(userId, username, enabled);
   await count(await resolveDay(Date.now()), enabled ? 'flairOn' : 'flairOff');
   return c.json({ enabled });
+});
+
+// GET /api/stable?day=N — today's horse cosmetics (everyone sees them), plus the caller's Hay, streak and limits.
+api.get('/stable', async (c) => {
+  const day = parseDay(c.req.query('day')) ?? (await resolveDay(Date.now()));
+  return c.json(await getStable(day, context.userId));
+});
+
+// POST /api/stable/claim — body { day, horseId, slot: 'head'|'neck'|'hooves'|'name', accessoryId? }.
+// Only for the race that is still open: the day comes from the post, the client's day must match it.
+api.post('/stable/claim', async (c) => {
+  const { userId, username } = context;
+  if (!userId || !username) return c.json({ error: 'Log in to use the Stable Shop.' }, 401);
+  const body = (await c.req.json().catch(() => null)) as
+    | { day?: unknown; horseId?: unknown; slot?: unknown; accessoryId?: unknown }
+    | null;
+  if (!body || !isSlot(body.slot)) return c.json({ error: 'Invalid request.' }, 400);
+
+  const now = Date.now();
+  const day = await resolveDay(now);
+  if (Number(body.day) !== day) return c.json({ error: 'That race day is over. Style the next one!' }, 409);
+  const card = await ensureCard(day, now);
+  const hasResult = (await redis.exists(keys.result(day))) > 0;
+  if (cardStatus(card, hasResult, now) !== 'open') {
+    return c.json({ error: "The race is closed. Style tomorrow's runners!" }, 409);
+  }
+  const horseId = Number(body.horseId);
+  if (!card.horses.some((h) => h.id === horseId)) return c.json({ error: 'Unknown horse.' }, 400);
+
+  const outcome = await claimStable({
+    userId,
+    username,
+    day,
+    horseId,
+    slot: body.slot,
+    accessoryId: typeof body.accessoryId === 'string' ? body.accessoryId : undefined,
+  });
+  if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
+  return c.json(outcome.state);
 });
 
 // ---- helpers ----

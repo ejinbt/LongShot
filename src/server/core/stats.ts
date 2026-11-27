@@ -18,11 +18,15 @@ export type StatField =
   | 'resultsSeen' // marked watched without saying how (older clients)
   | 'shares'
   | 'flairOn'
-  | 'flairOff';
+  | 'flairOff'
+  | 'styled' // accessories bought in the Stable Shop
+  | 'named' // horse-name claims
+  | 'haySpent';
 
 export const STAT_FIELDS: StatField[] = [
   'opens', 'visitors', 'tips', 'carrots', 'bells', 'noAction',
   'replayWatched', 'replaySkipped', 'resultsSeen', 'shares', 'flairOn', 'flairOff',
+  'styled', 'named', 'haySpent',
 ];
 
 /** Adds to one of `day`'s counters. Never throws. */

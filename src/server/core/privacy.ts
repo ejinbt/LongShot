@@ -9,6 +9,7 @@ import { redis, reddit } from '@devvit/web/server';
 import type { T2 } from '@devvit/web/shared';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 import { dayOfPost, getLatestDay } from './post.ts';
+import { forgetStableUser } from './stable.ts';
 
 /** Players checked per daily tick (every 5 minutes): ~14,000 a day. */
 const SWEEP_BATCH = 50;
@@ -28,6 +29,10 @@ export async function onRacePostDeleted(postId: string): Promise<number | null> 
     keys.shares(day),
     keys.visitors(day),
     keys.stats(day),
+    keys.stable(day),
+    keys.stylers(day),
+    keys.namers(day),
+    keys.hayLog(day),
     keys.postId(day)
   );
   // A moderator removed it: the daily job won't post it again by itself ("Create Daily Derby Post" can).
@@ -53,11 +58,14 @@ export async function forgetUser(userId: string): Promise<void> {
   await redis.hDel(keys.userNames, [userId]);
   await redis.hDel(keys.flairOptIn, [userId]);
   const latest = await getLatestDay();
+  const days: number[] = [];
   for (let day = Math.max(1, latest - 31); day <= latest; day++) {
+    days.push(day);
     for (const key of [keys.tips(day), keys.dayPoints(day), keys.watched(day), keys.shares(day), keys.visitors(day)]) {
       await redis.hDel(key, [userId]);
     }
   }
+  await forgetStableUser(userId, days); // Hay, streak, and "styled by" / horse-name credits
 }
 
 /**

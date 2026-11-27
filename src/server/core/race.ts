@@ -4,6 +4,8 @@
 import { redis } from '@devvit/web/server';
 import type { RaceResult, Tip } from '../../shared/types.ts';
 import { crowdShares, pointsFor, simulateRace } from '../../shared/engine.ts';
+import { podiumHay } from '../../shared/stable.ts';
+import { awardRaceHay, revokeDayHay } from './stable.ts';
 import { parseTip } from '../../shared/tip.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 import { ensureCard } from './card.ts';
@@ -98,6 +100,7 @@ export async function resetRace(day: number): Promise<{ hadResult: boolean; tips
   }
 
   await deleteResultsComment(day);
+  await revokeDayHay(day); // tip + podium Hay of this day (re-tipping earns it again)
   await redis.del(
     keys.result(day),
     keys.tips(day),
@@ -138,11 +141,13 @@ async function awardPoints(
 ): Promise<void> {
   const shareOf = new Map(horseIds.map((id, i) => [id, shares[i]] as const));
   const points: Record<string, string> = {};
+  const hay: { userId: string; hay: number }[] = [];
 
   for (const { userId, tip, name } of tips) {
     const place = order.indexOf(tip.horseId);
     const pts = pointsFor(place, shareOf.get(tip.horseId) ?? 0);
     points[userId] = String(pts);
+    hay.push({ userId, hay: podiumHay(place, pts) });
 
     // Single-command atomic increments: no read-modify-write, safe without a transaction.
     await redis.hIncrBy(keys.userStats(userId), 'races', 1);
@@ -156,6 +161,7 @@ async function awardPoints(
     await redis.hSet(keys.dayPoints(day), points);
     await redis.expire(keys.dayPoints(day), DAY_DATA_TTL_SECONDS);
   }
+  await awardRaceHay(day, hay);
 }
 
 async function recordForm(order: number[]): Promise<void> {
