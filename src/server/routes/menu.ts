@@ -289,6 +289,31 @@ menu.post('/test-hay', async (c) => {
   return c.json<UiResponse>({ showToast: { text: `+500 Hay: you have ${balance}. Reload the post.`, appearance: 'success' } });
 });
 
+// On a race post: "Close tips in 5 minutes (test)". Moves the closing time forward so the SCHEDULED job
+// (every 5 min) runs the race by itself: tests the automatic race without waiting for 00:00 UTC.
+menu.post('/close-soon', async (c) => {
+  try {
+    const { targetId } = await c.req.json<MenuItemRequest>();
+    const day = await findDayOfPost(targetId);
+    if (!day) return c.json<UiResponse>({ showToast: { text: 'This is not a Daily Derby race post.' } });
+    const raw = await redis.get(keys.card(day));
+    if (!raw) return c.json<UiResponse>({ showToast: { text: 'This race has no card yet.' } });
+    if (await redis.exists(keys.result(day))) return c.json<UiResponse>({ showToast: { text: 'This race already ran.' } });
+    const card = JSON.parse(raw) as { closesAt: number };
+    card.closesAt = Date.now() + 5 * 60_000;
+    await redis.set(keys.card(day), JSON.stringify(card));
+    await redis.expire(keys.card(day), 30 * 24 * 60 * 60);
+    const at = new Date(card.closesAt).toISOString().slice(11, 16);
+    console.log(`[close-soon] day ${day}: tips close at ${at} UTC`);
+    return c.json<UiResponse>({
+      showToast: { text: `Race Day ${day}: tips close at ${at} UTC. The daily job races it within 5 minutes after.`, appearance: 'success' },
+    });
+  } catch (error) {
+    console.error('Error moving close time:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Failed to change the closing time.', appearance: 'neutral' } }, 400);
+  }
+});
+
 /** Day of one of our race posts. Posts created before the reverse lookup existed are found by scanning. */
 async function findDayOfPost(postId: string): Promise<number | null> {
   const direct = await dayOfPost(postId);

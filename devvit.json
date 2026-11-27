@@ -60,6 +60,13 @@
         "endpoint": "/internal/menu/add-bots"
       },
       {
+        "label": "Close tips in 5 minutes (test)",
+        "description": "The scheduled job then runs this race by itself (tests the automatic race)",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/close-soon"
+      },
+      {
         "label": "Reset this race (test)",
         "description": "Clear this post's tips and result and undo its points",
         "location": "post",
