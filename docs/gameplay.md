@@ -101,6 +101,15 @@ Mods only, so no trolls.
 Pre-approval keeps user text off a horse the whole sub sees until a mod has looked at it.
 Accessories stay as they are. Our own demo uses made-up names, not real people or Marvel characters.
 **Still to decide:** Hay price, how long an approved name lasts, one pending suggestion per player.
+
+**Editing stats (Ejin asked, 27 Nov).** Options:
+- A. *(Claude's pick for the hackathon)* No stat editing: the mod chooses which existing build each name
+  gets (Doom = the speed-5 sprinter, Elena = the weakest). Simple, balance unchanged.
+- B. Points budget, after A if time allows: 7 points per horse split between speed and stamina (1–5 each),
+  one loved and one hated track, calm or nervous. Field rules: no two identical builds, at least one sprinter
+  and one stayer, changes from the next day, at most one change a week. Before saving, the server simulates
+  500 races and refuses the field if any horse would win more than about 35% or under about 5%.
+- Not free sliders: a mod could build one unbeatable meme horse, which kills the game and feels rigged.
 **Work:** small backend (form, stored names, used in card, race call, why lines, comments); moderate UI
 (Alen: use the card's names everywhere, no hardcoded names, show the type label).
 
