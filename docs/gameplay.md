@@ -37,6 +37,35 @@ So about 3 in 4 races are won by more than a length, and the lead rarely changes
 - Goal to aim for: about 40-50% of races under 1 length, more late lead changes, same favourite and crowd
   rates as now. Variety matters too: some runaways should stay.
 
+**Experiments (27 Nov, on a copy of the engine, 600-1,000 races each; the live engine is unchanged):**
+
+| Variant | under ½ len | under 1 len | median | photo | 5+ len | favourite wins | 🥕 underdog | 🔔 favourite | horse range |
+|---|---|---|---|---|---|---|---|---|---|
+| today | 13% | 27% | 2.0 | 4% | 11% | 38% | 22% | 25% | 10-25% |
+| half the luck | 19% | 35% | 1.5 | 6% | 3% | **54%** | 24% | 33% | 8-26% |
+| luck drifts during the race | 18% | 33% | 1.6 | 5% | 4% | **55%** | 24% | 31% | 9-25% |
+| strong pack effect to 85% | 20% | 40% | 1.3 | 5% | 3% | 50% | 24% | 38% | 8-33% |
+| late kick | 13% | 25% | 2.1 | 4% | 14% | 39% | 20% | 24% | 10-24% |
+| longer marathon (800/1000/1400) | 14% | 25% | 2.0 | 5% | 10% | 38% | 22% | 26% | 10-24% |
+| **compress 0.5 + milder hesitation** | **24%** | **47%** | **1.1** | **7%** | 1% | **38%** | **21%** | **25%** | **10-23%** |
+
+(🥕 underdog = all 20 players carrot the weakest horse, it wins. 🔔 favourite = all 20 bell the favourite, it
+still wins. Late lead changes stayed about 25% in every variant.)
+
+What we learned:
+- Luck is not the cause. Less luck gives closer finishes but the favourite wins over half the races: too
+  predictable. The gaps come from the stats: a speed-5 horse gains about 10 lengths on a speed-2 horse over
+  a race.
+- **Best: "compress".** Every difference between horses (stats, luck, going, tiring, carrots) counts half as
+  much per tick, while the random noise stays. Who wins is just as likely as today, but the gaps are halved:
+  about half the races finish within a length, photo finishes almost double. With compression the bell's
+  fixed slowdowns hit twice as hard, so hesitations go from 80% to 88% speed and bell stumbles to half
+  chance. Then every balance number matches today, and pop-ups per race stay the same (about 5.5).
+- Downside: runaways (5+ lengths) drop from 11% to 1%. Compress 0.6 keeps a few more (2%, 41% under a
+  length). A rare "flyer" day could bring back the odd runaway.
+- If we ship it: engine 1.4.0, the carrot pop thresholds must count the compressed (real) ground saved, and
+  the replay pace/photo numbers should be re-checked (more photos = more slow motion).
+
 **Never:** make races close on purpose for the player's own horse (see the research report: near-miss
 design is the harmful pattern). Closeness must come from the race itself, for everyone.
 
