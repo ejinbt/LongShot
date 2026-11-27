@@ -751,12 +751,44 @@ body {
 }
 
 .club-logo {
-  font-family: var(--font-display);
-  font-size: clamp(19px, 4.5vw, 24px);
-  color: var(--page-ink);
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  flex-shrink: 0;
   line-height: 1;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
+}
+
+.club-logo-img {
+  height: 30px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+:root[data-theme="dark"] .club-logo {
+  background: #F6F1E6;
+  border-radius: 6px;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.splash-logo {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+
+.splash-logo-img {
+  height: 34px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+:root[data-theme="dark"] .splash-logo {
+  background: #F6F1E6;
+  border-radius: 6px;
+  padding: 2px 8px;
 }
 
 .stamp-pop {
@@ -780,20 +812,31 @@ body {
 .weather-stamp {
   position: relative;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 1px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 8.5px;
   font-weight: 700;
+  line-height: 1;
   background: var(--header-box-bg);
   color: var(--handle-ink);
   border: 1.5px solid var(--header-box-border);
-  border-radius: 5px;
-  padding: 3px 7px;
+  border-radius: 6px;
+  padding: 2px 7px;
   white-space: nowrap;
   cursor: pointer;
   animation-delay: 80ms;
   transition: transform 0.1s ease, background-color 0.25s ease, border-color 0.15s ease;
+}
+
+.weather-sub-label {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
 }
 
 /* Expanded invisible 44px mobile tap target without bloating visual chrome */
@@ -1023,7 +1066,7 @@ body {
   height: 29px;
   padding: 0 7px;
   background: var(--header-box-bg);
-  color: var(--ink);
+  color: var(--handle-ink);
   border: 1.5px solid var(--brass);
   border-radius: 7px;
   font-family: var(--font-mono);
@@ -2100,8 +2143,8 @@ body {
 .portrait-tile.active {
   background: var(--tile-active-bg);
   border-color: var(--tile-active-border);
-  transform: translateY(-3px);
-  box-shadow: 0 3px 0 var(--tile-active-lip);
+  transform: none;
+  box-shadow: 0 3px 0 var(--tile-active-lip), inset 0 0 0 1px var(--tile-active-border);
 }
 
 .tile-canvas {
@@ -2972,7 +3015,7 @@ body {
 #raceCanvas {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: fill;
   display: block;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -4893,17 +4936,16 @@ body {
     display: none;
   }
 
-  #masthead-weather-text,
   .weather-dist {
     display: none;
   }
 
   .weather-stamp {
-    padding: 2px 4px;
+    padding: 2px 5px;
   }
 
-  .club-logo {
-    font-size: 15px;
+  .club-logo-img {
+    height: 24px;
   }
 
   .mini-q {
@@ -5013,9 +5055,17 @@ body {
   }
 }
 
-@media (max-width: 345px) {
+@media (max-width: 440px) {
   .day-stamp {
     display: none;
+  }
+
+  .weather-stamp {
+    flex-shrink: 0;
+  }
+
+  .club-logo-img {
+    height: 22px;
   }
 }
 
@@ -5395,7 +5445,7 @@ body {
   }
 
   .photo-canvas-frame {
-    max-height: 116px;
+    max-height: 175px;
   }
 
   .podium-list {
@@ -5433,6 +5483,75 @@ body {
     min-height: 29px;
     padding: 3px 6px;
     font-size: 10.5px;
+  }
+}
+
+/* Desktop 2-column How to Play & Paddock Stats+Edges (Zero dead white space) */
+.spot-stats-edges-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spot-stable-credit,
+.winner-stable-credit {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spot-stable-credit:hover,
+.winner-stable-credit:hover {
+  opacity: 0.8;
+}
+
+@media (min-width: 600px) {
+  .intro-body {
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .rules-stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 4px 0;
+  }
+
+  .spot-stats-edges-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 154px;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .spot-stats-edges-wrap:has(.action-toggles.hidden) {
+    grid-template-columns: 1fr;
+  }
+
+  .spot-stats-edges-wrap .action-toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .spot-stats-edges-wrap .action-toggles .action-chip {
+    flex: 1;
+    width: 100%;
+  }
+
+  .results-spread {
+    margin: auto 0;
   }
 }
 

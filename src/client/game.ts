@@ -410,21 +410,20 @@ class DerbyApp {
      ------------------------------------------------------------------------ */
   private setupTheme() {
     const btn = document.getElementById('btn-theme-toggle');
-    const label = document.getElementById('theme-label');
     const icon = document.getElementById('theme-icon');
     const saved = localStorage.getItem(STORAGE_THEME_KEY);
 
     const apply = (isDark: boolean) => {
       if (isDark) {
         document.documentElement.setAttribute('data-theme', 'dark');
-        if (label) label.textContent = 'PAPER';
         if (icon) icon.innerHTML = ICONS.sun;
         btn?.setAttribute('aria-pressed', 'true');
+        btn?.setAttribute('title', 'Switch to Warm Paper Light');
       } else {
         document.documentElement.removeAttribute('data-theme');
-        if (label) label.textContent = 'TURF';
         if (icon) icon.innerHTML = ICONS.moon;
         btn?.setAttribute('aria-pressed', 'false');
+        btn?.setAttribute('title', 'Switch to Turf Club Dark');
       }
     };
 
@@ -438,6 +437,7 @@ class DerbyApp {
       btn.classList.add('spinning');
       apply(nextDark);
       localStorage.setItem(STORAGE_THEME_KEY, nextDark ? 'dark' : 'light');
+      this.showToast(nextDark ? 'Turf Club Dark theme' : 'Warm Paper Light theme');
       window.setTimeout(() => btn.classList.remove('spinning'), 360);
     });
   }
@@ -489,10 +489,13 @@ class DerbyApp {
     const trackLabel = this.getTrackLabel(track);
     const distLabel = dist.charAt(0).toUpperCase() + dist.slice(1);
 
-    if (weatherBtn) weatherBtn.setAttribute('data-track', track);
+    if (weatherBtn) {
+      weatherBtn.setAttribute('data-track', track);
+      weatherBtn.setAttribute('title', `${trackLabel} ${distLabel} · Tap for full course report`);
+    }
     if (weatherIcon) weatherIcon.innerHTML = this.getTrackIcon(track);
     if (weatherText) {
-      weatherText.innerHTML = `${trackLabel}<span class="weather-dist"> ${distLabel}</span>`;
+      weatherText.textContent = trackLabel;
     }
 
     if (introLead) {
@@ -661,6 +664,16 @@ class DerbyApp {
       this.renderSpotlightHero(true);
     } else if (screenId === 'race') {
       this.syncRaceCanvasResolution();
+      window.requestAnimationFrame(() => {
+        if (this.currentScreen !== 'race') return;
+        const resized = this.syncRaceCanvasResolution();
+        if (resized && !this.isRacing) {
+          this.trackRenderer.render(this.canvasCtx, [0, 0, 0, 0, 0, 0], this.idleTick, {
+            isRacing: false,
+            finished: false,
+          });
+        }
+      });
       if (opts.autoStartRace) {
         this.startLiveRace();
       } else {
@@ -894,6 +907,10 @@ class DerbyApp {
     this.refreshRailCrowdBadges();
   }
 
+  private getHorseIndex(horseId: number): number {
+    return this.todayData.horses.findIndex((h) => h.id === horseId);
+  }
+
   private refreshRailCrowdBadges() {
     const shares = this.crowdData?.share;
     const players = this.crowdData?.players ?? 0;
@@ -902,11 +919,12 @@ class DerbyApp {
 
     document.querySelectorAll<HTMLElement>('[data-crowd-horse-id]').forEach((el) => {
       const hid = Number(el.dataset.crowdHorseId);
-      if (!hasData || !Number.isFinite(hid)) {
+      const idx = Number.isFinite(hid) ? this.getHorseIndex(hid) : -1;
+      if (!hasData || idx < 0) {
         el.classList.add('hidden');
         return;
       }
-      const share = shares![hid - 1] ?? 0;
+      const share = shares![idx] ?? 0;
       const pct = Math.round(share * 100);
       el.textContent = `${pct}%`;
       el.classList.remove('hidden');
@@ -917,12 +935,13 @@ class DerbyApp {
 
     document.querySelectorAll<HTMLElement>('[data-crowd-actions-horse-id]').forEach((el) => {
       const hid = Number(el.dataset.crowdActionsHorseId);
-      if (!hasData || !Number.isFinite(hid) || !carrots || !bells) {
+      const idx = Number.isFinite(hid) ? this.getHorseIndex(hid) : -1;
+      if (!hasData || idx < 0 || !carrots || !bells) {
         el.classList.add('hidden');
         return;
       }
-      const c = carrots[hid - 1] ?? 0;
-      const b = bells[hid - 1] ?? 0;
+      const c = carrots[idx] ?? 0;
+      const b = bells[idx] ?? 0;
       el.innerHTML = `<span class="crowd-mini-pair"><span class="icon-slot icon-xs">${ICONS.carrot}</span>${c}</span><span class="crowd-mini-sep">·</span><span class="crowd-mini-pair"><span class="icon-slot icon-xs">${ICONS.bell}</span>${b}</span>`;
       el.classList.remove('hidden');
     });
@@ -957,14 +976,15 @@ class DerbyApp {
       return;
     }
 
-    const share = Math.max(0, Math.min(1, shares[horse.id - 1] ?? 0));
+    const horseIdx = this.getHorseIndex(horse.id);
+    const share = Math.max(0, Math.min(1, horseIdx >= 0 ? (shares[horseIdx] ?? 0) : 0));
     const pct = Math.round(share * 100);
     const count = Math.round(share * players);
     const maxShare = Math.max(...shares);
     const minShare = Math.min(...shares);
     const estPts = pointsFor(0, share);
-    const cCount = this.crowdData.carrots?.[horse.id - 1] ?? 0;
-    const bCount = this.crowdData.bells?.[horse.id - 1] ?? 0;
+    const cCount = horseIdx >= 0 ? (this.crowdData.carrots?.[horseIdx] ?? 0) : 0;
+    const bCount = horseIdx >= 0 ? (this.crowdData.bells?.[horseIdx] ?? 0) : 0;
 
     textEl.textContent = `${pct}% (${count}/${players})`;
     if (actionsEl) {
@@ -1322,16 +1342,26 @@ class DerbyApp {
   /* ------------------------------------------------------------------------
      SCREEN 3A: ON-TRACK PRE-RACE WAITING STATE (HORSES IDLING AT GATES)
      ------------------------------------------------------------------------ */
-  private syncRaceCanvasResolution() {
+  private syncRaceCanvasResolution(): boolean {
     const canvas = document.getElementById('raceCanvas') as HTMLCanvasElement | null;
-    if (!canvas) return;
-    const isPortraitMobile = window.innerWidth <= 540 && window.innerHeight > window.innerWidth;
-    const targetW = isPortraitMobile ? 216 : 356;
+    const stage = document.getElementById('canvas-stage');
+    if (!canvas) return false;
     const targetH = 228;
+    const rect = stage?.getBoundingClientRect();
+    let targetW: number;
+    if (rect && rect.width > 40 && rect.height > 40) {
+      targetW = Math.round(targetH * (rect.width / rect.height));
+      targetW = Math.max(216, Math.min(640, targetW));
+    } else {
+      const isPortraitMobile = window.innerWidth <= 540 && window.innerHeight > window.innerWidth;
+      targetW = isPortraitMobile ? 216 : 440;
+    }
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
+      return true;
     }
+    return false;
   }
 
   private setupCanvasRenderer() {
@@ -1451,7 +1481,8 @@ class DerbyApp {
     if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
 
     if (this.crowdData) {
-      const share = this.crowdData.share[horse.id - 1] ?? 0.16;
+      const idx = this.getHorseIndex(horse.id);
+      const share = idx >= 0 ? (this.crowdData.share[idx] ?? 0.16) : 0.16;
       const estPts = pointsFor(0, share);
       if (payoffEl) payoffEl.textContent = `IF WINS: +${estPts} PTS`;
     } else if (payoffEl) {
@@ -1778,13 +1809,14 @@ class DerbyApp {
         if (photoFlash) this.retriggerClass(photoFlash, 'fire');
         if (hudPhase) hudPhase.textContent = 'PHOTO FINISH · WIRE CAPTURED';
 
-        // Render the exact crossing frame, then hold high-contrast monochrome freeze for 450ms
+        // Render the exact crossing frame with red slit-camera wire aligned to finish line, hold 450ms
         this.trackRenderer.render(this.canvasCtx, currentPositions, frameIdx, {
           isRacing: true,
           finished: true,
           stumbleUntil: this.stumbleUntil,
           crowdPopups: this.crowdPopups,
           winnerId,
+          showPhotoWire: true,
         });
 
         const stage = document.getElementById('canvas-stage');
@@ -2029,7 +2061,8 @@ class DerbyApp {
     }
 
     const suffix = ['st', 'nd', 'rd', 'th', 'th', 'th'];
-    const share = tippedId !== null ? (this.crowdData?.share[tippedId - 1] ?? 0.16) : 0.16;
+    const tippedIdx = tippedId !== null ? this.getHorseIndex(tippedId) : -1;
+    const share = tippedIdx >= 0 ? (this.crowdData?.share[tippedIdx] ?? 0.16) : 0.16;
     const ptsEarned = hasTip
       ? !IS_MOCK_MODE && typeof result.myPoints === 'number'
         ? result.myPoints
@@ -2350,7 +2383,7 @@ class DerbyApp {
       this.openStewardNote('conditions');
     });
 
-    // Interactive Trait Boxes & Tactic Info buttons
+    // Interactive Trait Boxes, Tactic Info & Horse Customizer Credits buttons
     document.querySelectorAll<HTMLElement>('[data-note]').forEach((el) => {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -2359,6 +2392,16 @@ class DerbyApp {
           this.openStewardNote(kind);
         }
       });
+    });
+
+    document.getElementById('hero-stable-credit')?.addEventListener('click', () => {
+      if (!this.todayData) return;
+      this.openHorseCreditsNote(this.selectedHorseId);
+    });
+
+    document.getElementById('results-winner-credit')?.addEventListener('click', () => {
+      if (!this.todayData || !this.resultData) return;
+      this.openHorseCreditsNote(this.resultData.order[0]);
     });
 
     // Official Photo-Finish Print Lightbox Trigger
@@ -2622,7 +2665,8 @@ class DerbyApp {
       }
     }
 
-    const share = this.crowdData?.share[horse.id - 1];
+    const horseIdx = this.getHorseIndex(horse.id);
+    const share = horseIdx >= 0 ? this.crowdData?.share[horseIdx] : undefined;
     const estPts = share !== undefined ? pointsFor(0, share) : null;
     if (shareEl) shareEl.textContent = share !== undefined ? `${Math.round(share * 100)}%` : 'TBD';
     if (payoffEl) payoffEl.textContent = estPts !== null ? `+${estPts} PTS` : 'UPDATING';
@@ -2657,7 +2701,8 @@ class DerbyApp {
     const dayStr = String(this.todayData.day).padStart(2, '0');
     const { dist } = this.todayData.conditions;
     const condLabel = `${this.getTrackLabel(this.activeVisualTrack).toUpperCase()} ${dist.toUpperCase()}`;
-    const share = this.crowdData?.share[horse.id - 1];
+    const horseIdx = this.getHorseIndex(horse.id);
+    const share = horseIdx >= 0 ? this.crowdData?.share[horseIdx] : undefined;
     const estPts = share !== undefined ? pointsFor(0, share) : null;
     const finished = this.hasRevealedResults;
     const won = finished && this.resultData?.order[0] === horse.id;
@@ -2973,18 +3018,57 @@ class DerbyApp {
   private formatHorseStableCredit(horseId: number, isWinner = false): string {
     const cust = this.stableState.horses[horseId];
     if (!cust) return '';
-    const parts: string[] = [];
-    if (cust.customName) {
-      const orig = this.baseHorseNames[horseId] ?? HORSE_PALETTES[horseId]?.name ?? '';
-      parts.push(`Named by ${cust.customName.by}${orig ? ` (was ${orig})` : ''}`);
-    }
-    const stylists = Array.from(
-      new Set([cust.head?.by, cust.neck?.by, cust.hooves?.by].filter((v): v is string => Boolean(v)))
+    const contributors = Array.from(
+      new Set(
+        [cust.customName?.by, cust.head?.by, cust.neck?.by, cust.hooves?.by].filter((v): v is string => Boolean(v))
+      )
     );
-    if (stylists.length > 0) {
-      parts.push(`${isWinner ? 'Winning look' : 'Styled'} by ${stylists.join(', ')}`);
+    if (contributors.length === 0) return '';
+    const prefix = isWinner ? 'Winning look' : cust.customName && !cust.head && !cust.neck && !cust.hooves ? 'Named' : 'Styled';
+    if (contributors.length === 1) {
+      return `${prefix} by ${contributors[0]}`;
     }
-    return parts.join(' · ');
+    return `${prefix} by ${contributors[0]} +${contributors.length - 1}`;
+  }
+
+  private openHorseCreditsNote(horseId: number) {
+    const cust = this.stableState.horses[horseId];
+    if (!cust || !this.todayData) return;
+    const scrim = document.getElementById('steward-note-scrim');
+    const eyebrow = document.getElementById('steward-note-eyebrow');
+    const title = document.getElementById('steward-note-title');
+    const body = document.getElementById('steward-note-body');
+    const meta = document.getElementById('steward-note-meta');
+    const previewBox = document.getElementById('steward-track-preview');
+    if (!scrim || !eyebrow || !title || !body || !meta) return;
+
+    const horse = this.todayData.horses.find((h) => h.id === horseId);
+    const origName = this.baseHorseNames[horseId] ?? HORSE_PALETTES[horseId]?.name ?? `Horse #${horseId}`;
+    const lines: string[] = [];
+    if (cust.customName) {
+      lines.push(`Name: ${cust.customName.by} (was ${origName})`);
+    }
+    if (cust.head) {
+      const accName = ACCESSORY_BY_ID[cust.head.id]?.name ?? 'Headgear';
+      lines.push(`Head (${accName}): ${cust.head.by}`);
+    }
+    if (cust.neck) {
+      const accName = ACCESSORY_BY_ID[cust.neck.id]?.name ?? 'Neck';
+      lines.push(`Neck (${accName}): ${cust.neck.by}`);
+    }
+    if (cust.hooves) {
+      const accName = ACCESSORY_BY_ID[cust.hooves.id]?.name ?? 'Hooves';
+      lines.push(`Hooves (${accName}): ${cust.hooves.by}`);
+    }
+    if (lines.length === 0) return;
+
+    sound.playCardFlip();
+    previewBox?.classList.add('hidden');
+    eyebrow.textContent = `DAY ${String(this.todayData.day).padStart(2, '0')} · STABLE CREDITS`;
+    title.textContent = `#${horseId} ${horse?.name ?? origName}`;
+    body.textContent = lines.join(' · ');
+    meta.textContent = 'Each runner has 4 daily cosmetic slots (Name, Head, Neck, Hooves) locked for the whole subreddit.';
+    scrim.classList.remove('hidden');
   }
 
   private renderStablePreview() {

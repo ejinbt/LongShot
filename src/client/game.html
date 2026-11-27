@@ -51,7 +51,9 @@
       <!-- Fixed Persistent Club Masthead (No Pills) -->
       <header class="club-header">
         <div class="club-brand">
-          <h1 class="club-logo">Daily Derby</h1>
+          <h1 class="club-logo" aria-label="Daily Derby">
+            <img src="./logo/dailyderbylogo.png" alt="Daily Derby" class="club-logo-img" />
+          </h1>
           <span class="day-stamp stamp-pop" id="masthead-day">DAY 01</span>
           <button
             class="weather-stamp stamp-pop"
@@ -61,8 +63,7 @@
             aria-label="Inspect today's track conditions"
           >
             <span class="icon-slot" id="masthead-weather-icon"></span>
-            <span id="masthead-weather-text">Muddy Mile</span>
-            <span class="mini-q" aria-hidden="true">?</span>
+            <span class="weather-sub-label" id="masthead-weather-text">Muddy</span>
           </button>
         </div>
         <div class="header-actions">
@@ -108,14 +109,13 @@
           </button>
           <button
             id="btn-theme-toggle"
-            class="theme-btn stamp-pop"
+            class="theme-btn sound-btn stamp-pop"
             type="button"
             aria-pressed="false"
             aria-label="Switch theme"
-            title="Switch Light / Turf Club Dark"
+            title="Switch to Turf Club Dark"
           >
             <span class="icon-slot theme-icon-spin" id="theme-icon" aria-hidden="true"></span>
-            <span class="theme-label" id="theme-label">TURF</span>
           </button>
         </div>
       </header>
@@ -216,7 +216,7 @@
                   </div>
                   <h2 class="spot-name" id="hero-name">Duke Thunder</h2>
                   <p class="spot-weather-note" id="hero-weather-note">Struggles in mud</p>
-                  <p class="spot-stable-credit hidden" id="hero-stable-credit"></p>
+                  <button type="button" class="spot-stable-credit hidden" id="hero-stable-credit" title="View who customized this horse"></button>
                 </div>
               </div>
 
@@ -237,54 +237,58 @@
                 </div>
               </div>
 
-              <!-- 2x2 Interactive Spacious Trait Grid (Tap any trait for steward note) -->
-              <div class="spot-traits-grid">
-                <button class="spot-trait-box trait-interactive" type="button" data-note="speed" aria-label="Explain Speed stat">
-                  <span class="trait-k-row">
-                    <span class="trait-k">SPEED</span>
-                  </span>
-                  <div class="trait-v-row">
-                    <span class="pips" id="hero-speed-pips"></span>
-                    <span class="trait-num" id="hero-speed-num">5/5</span>
-                  </div>
-                </button>
-                <button class="spot-trait-box trait-interactive" type="button" data-note="stamina" aria-label="Explain Stamina stat">
-                  <span class="trait-k-row">
-                    <span class="trait-k">STAMINA</span>
-                  </span>
-                  <div class="trait-v-row">
-                    <span class="pips" id="hero-stamina-pips"></span>
-                    <span class="trait-num" id="hero-stamina-num">2/5</span>
-                  </div>
-                </button>
-                <button class="spot-trait-box trait-interactive" id="hero-mud-box" type="button" data-note="mud" aria-label="Explain Track Fit preference">
-                  <span class="trait-k-row">
-                    <span class="trait-k" id="hero-trackfit-label">MUD FIT</span>
-                  </span>
-                  <span class="trait-tag" id="hero-mud-val">Hates</span>
-                </button>
-                <button class="spot-trait-box trait-interactive" id="hero-nerves-box" type="button" data-note="nerves" aria-label="Explain Nerves trait">
-                  <span class="trait-k-row">
-                    <span class="trait-k">NERVES</span>
-                  </span>
-                  <span class="trait-tag" id="hero-nerves-val">Calm</span>
-                </button>
+              <!-- Responsive Stats + Edges Row (Desktop: 2x2 stats left + Carrot/Bell right; Mobile: stacked) -->
+              <div class="spot-stats-edges-wrap">
+                <!-- 2x2 Interactive Spacious Trait Grid (Tap any trait for steward note) -->
+                <div class="spot-traits-grid">
+                  <button class="spot-trait-box trait-interactive" type="button" data-note="speed" aria-label="Explain Speed stat">
+                    <span class="trait-k-row">
+                      <span class="trait-k">SPEED</span>
+                    </span>
+                    <div class="trait-v-row">
+                      <span class="pips" id="hero-speed-pips"></span>
+                      <span class="trait-num" id="hero-speed-num">5/5</span>
+                    </div>
+                  </button>
+                  <button class="spot-trait-box trait-interactive" type="button" data-note="stamina" aria-label="Explain Stamina stat">
+                    <span class="trait-k-row">
+                      <span class="trait-k">STAMINA</span>
+                    </span>
+                    <div class="trait-v-row">
+                      <span class="pips" id="hero-stamina-pips"></span>
+                      <span class="trait-num" id="hero-stamina-num">2/5</span>
+                    </div>
+                  </button>
+                  <button class="spot-trait-box trait-interactive" id="hero-mud-box" type="button" data-note="mud" aria-label="Explain Track Fit preference">
+                    <span class="trait-k-row">
+                      <span class="trait-k" id="hero-trackfit-label">MUD FIT</span>
+                    </span>
+                    <span class="trait-tag" id="hero-mud-val">Hates</span>
+                  </button>
+                  <button class="spot-trait-box trait-interactive" id="hero-nerves-box" type="button" data-note="nerves" aria-label="Explain Nerves trait">
+                    <span class="trait-k-row">
+                      <span class="trait-k">NERVES</span>
+                    </span>
+                    <span class="trait-tag" id="hero-nerves-val">Calm</span>
+                  </button>
+                </div>
+
+                <!-- Carrot & Bell Edge Toggles -->
+                <div class="action-toggles" id="action-toggles">
+                  <button id="btn-carrot" class="action-chip" type="button" title="Give your horse extra stamina in the stretch">
+                    <span class="icon-slot" id="icon-carrot"></span>
+                    <span id="label-carrot">Carrot</span>
+                  </button>
+                  <button id="btn-bell" class="action-chip" type="button" title="Ring a brass bell to rattle a rival horse">
+                    <span class="icon-slot" id="icon-bell"></span>
+                    <span id="label-bell">Bell</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            <!-- Pinned Pixel Carrot & Bell Action Panel (Always visible, never clipped) -->
+            <!-- Pinned Rival Picker & Primary CTA Bar (Always visible, never clipped) -->
             <div class="spot-action-panel">
-              <div class="action-toggles" id="action-toggles">
-                <button id="btn-carrot" class="action-chip" type="button" title="Give your horse extra stamina in the stretch">
-                  <span class="icon-slot" id="icon-carrot"></span>
-                  <span id="label-carrot">Carrot</span>
-                </button>
-                <button id="btn-bell" class="action-chip" type="button" title="Ring a brass bell to rattle a rival horse">
-                  <span class="icon-slot" id="icon-bell"></span>
-                  <span id="label-bell">Bell</span>
-                </button>
-              </div>
-
               <!-- Rival Chip Picker (Single-row strip visible when Bell is toggled) -->
               <div id="bell-target-row" class="bell-target-row hidden">
                 <span class="bell-target-label">Ring on:</span>
@@ -366,7 +370,6 @@
                 <span class="freeze-corner tr"></span>
                 <span class="freeze-corner bl"></span>
                 <span class="freeze-corner br"></span>
-                <span class="freeze-wire-line"></span>
                 <span class="freeze-badge">PHOTO FINISH · WIRE CAPTURED</span>
               </div>
               <!-- Photo Finish White Camera Flash Overlay -->
@@ -421,7 +424,7 @@
                 <span class="brass-eyebrow" id="result-eyebrow">OFFICIAL WINNER</span>
                 <h2 class="winner-headline" id="verdict-headline">Biscuit wins</h2>
                 <p class="winner-sub" id="verdict-sub">Won by a neck · Your tip placed 3rd</p>
-                <p class="winner-stable-credit hidden" id="results-winner-credit"></p>
+                <button type="button" class="winner-stable-credit hidden" id="results-winner-credit" title="View who customized the winning horse"></button>
               </div>
               <div id="winner-rosette" class="winner-rosette" aria-hidden="true"></div>
             </div>
