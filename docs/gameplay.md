@@ -110,6 +110,17 @@ Accessories stay as they are. Our own demo uses made-up names, not real people o
   and one stayer, changes from the next day, at most one change a week. Before saving, the server simulates
   500 races and refuses the field if any horse would win more than about 35% or under about 5%.
 - Not free sliders: a mod could build one unbeatable meme horse, which kills the game and feels rigged.
+
+**Ejin's counterpoint: let them experiment.** What if a mod gives every horse max stats, or tries other
+setups? Reddit is huge, with lots of people: each subreddit can find its own "meta" (which builds work,
+which fields make the best races). Free editing could be a feature, not a risk.
+Notes to check when we decide:
+- Stats are relative: an all-5/5 field is just an even field (everyone barely tires), which may give MORE
+  close finishes, not fewer. Worth simulating (`npm run sim` with custom fields).
+- The real risk is one horse far above the rest. A light guard (warn the mod, or show the simulated win
+  rates next to the form before saving) may be enough, instead of refusing.
+- Players should see the stats on the card, so a lopsided field is visible and the crowd can carrot
+  against it.
 **Work:** small backend (form, stored names, used in card, race call, why lines, comments); moderate UI
 (Alen: use the card's names everywhere, no hardcoded names, show the type label).
 
