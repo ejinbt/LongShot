@@ -113,6 +113,7 @@ export class RaceTrackRenderer {
   private stars: NightStar[] = [];
   private particles: Particle[] = [];
   private cameraX = 0;
+  private cameraVel = 0;
   private viewW = CANVAS_W;
   private finishBurstFired = false;
   private phasePositions: number[] = [];
@@ -186,6 +187,7 @@ export class RaceTrackRenderer {
 
   public resetCamera() {
     this.cameraX = 0;
+    this.cameraVel = 0;
     this.particles = [];
     this.finishBurstFired = false;
   }
@@ -356,10 +358,14 @@ export class RaceTrackRenderer {
       bellCutInHorseId?: number | null;
       /** Independent gallop animation clock so legs stay energetic in normal speed and slow cleanly in slow-mo */
       animTick?: number;
+      /** 0..1 sweep progress for the red optical mirror wire during PHOTO finish */
+      wireSweepProgress?: number;
+      /** Subtle dim overlay 0..1 behind the Broadcast Close-Up Inset Card */
+      dimOverlay?: number;
     }
   ) {
     ctx.imageSmoothingEnabled = false;
-    // Support 2x HiDPI pixel backing (2x normal = 2x2 crisp pixels; 1.5x cut-in = 3x3 exact integer pixels!)
+    // 2x HiDPI pixel backing: exact 2x2 square pixels at 1.0x with zero distortion
     const dprScale = ctx.canvas.height >= 400 ? 2 : 1;
     this.viewW = Math.round((ctx.canvas.width || CANVAS_W) / dprScale);
     const viewH = Math.round((ctx.canvas.height || CANVAS_H) / dprScale);
@@ -367,7 +373,7 @@ export class RaceTrackRenderer {
     const timeScale = Math.max(0.05, Math.min(2.5, opts.timeScale ?? 1));
     const animTick = opts.animTick ?? tick;
 
-    // 1. Critically-damped broadcast pack-following camera with smooth stretch look-ahead
+    // 1. Critically-damped physical rail-camera spring (smooth acceleration, inertia, zero sudden jerks)
     let maxPos = 0;
     let sumPos = 0;
     for (let i = 0; i < 6; i++) {
@@ -376,57 +382,45 @@ export class RaceTrackRenderer {
       sumPos += p;
     }
     const avgPos = sumPos / 6;
-    const focusProgress = (maxPos * 0.76 + avgPos * 0.24) / 1000;
+    const focusProgress = (maxPos * 0.78 + avgPos * 0.22) / 1000;
     const focusWorldX = START_WORLD_X + focusProgress * RUN_WORLD_DIST;
     const finishPad = Math.round(this.viewW * 0.22);
-    // Smoothly shift anchor left during the final stretch so the checkered finish wire rushes into view
-    const stretchBlend = Math.max(0, Math.min(1, (focusProgress - 0.72) / 0.24));
+    // Gently shift anchor left in the final stretch so the checkered finish wire glides naturally into view
+    const stretchBlend = Math.max(0, Math.min(1, (focusProgress - 0.7) / 0.26));
     const leadAnchor = this.viewW * (0.56 - stretchBlend * 0.08);
     const maxCamX = FINISH_WORLD_X - this.viewW + finishPad;
     const targetCamX = Math.max(0, Math.min(maxCamX, focusWorldX - leadAnchor));
 
     if (opts.snapCamera) {
       this.cameraX = targetCamX;
+      this.cameraVel = 0;
     } else if (tick === 0 && !opts.isRacing && !opts.finished) {
       this.cameraX = 0;
+      this.cameraVel = 0;
     } else if (opts.finished && !opts.isRacing) {
       this.cameraX = maxCamX;
+      this.cameraVel = 0;
     } else {
-      const followRate = 6.5 + stretchBlend * 3.5;
-      const alpha = 1 - Math.exp(-followRate * dt);
-      this.cameraX += (targetCamX - this.cameraX) * alpha;
+      // Critically damped spring (zero overshoot, physical rail-cam inertia)
+      const omega = 5.2 + stretchBlend * 2.2;
+      const f = 1 + 2 * dt * omega;
+      const oo = omega * omega;
+      const hoo = dt * oo;
+      const hhoo = dt * hoo;
+      const detInv = 1 / (f + hhoo);
+      const nextX = (f * this.cameraX + dt * this.cameraVel + hhoo * targetCamX) * detInv;
+      const nextV = (this.cameraVel + hoo * (targetCamX - this.cameraX)) * detInv;
+      this.cameraX = Math.max(0, Math.min(maxCamX, nextX));
+      this.cameraVel = nextV;
     }
 
     const camX = this.cameraX;
     const track = this.visualTrack;
     const isLoud = this.conditions.crowd === 'loud';
     const yCrop = Math.max(0, CANVAS_H - viewH);
-    // Only zoom on explicit cut-ins (exact 1.5x on 2x backing = exact 3x integer pixels, zero distortion!)
-    const activeZoom = opts.cameraZoom ?? (opts.cutIn ? 1.5 : 1);
-    const focusId = opts.focusHorseId ?? opts.cutIn?.horseId ?? null;
 
     ctx.save();
     ctx.scale(dprScale, dprScale);
-    if (activeZoom > 1.002) {
-      let fxZoom = this.viewW * 0.56;
-      let fyZoom = TRACK_TOP + LANE_H * 3 - yCrop;
-      if (focusId !== null) {
-        const targetIdx = this.horses.findIndex((h) => h.id === focusId);
-        if (targetIdx >= 0) {
-          const pos = positions[targetIdx] || 0;
-          fxZoom = START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST - camX + 16;
-          fyZoom = TRACK_TOP + targetIdx * LANE_H + 8 - yCrop;
-        }
-      }
-      const tx = Math.round(
-        Math.max(this.viewW - this.viewW * activeZoom, Math.min(0, this.viewW / 2 - fxZoom * activeZoom))
-      );
-      const ty = Math.round(
-        Math.max(viewH - viewH * activeZoom, Math.min(0, viewH / 2 - fyZoom * activeZoom))
-      );
-      ctx.translate(tx, ty);
-      ctx.scale(activeZoom, activeZoom);
-    }
     if (yCrop > 0) ctx.translate(0, -yCrop);
 
     // 2. Sky & Banded Horizon (Y = 0..34)
@@ -678,16 +672,27 @@ export class RaceTrackRenderer {
       this.drawNightWarmOverlay(ctx, camX, tick);
     }
 
-    // 11B. Official Slit-Camera Red Mirror Wire aligned directly to the checkered finish line on freeze-frame
+    // 11B. Official Slit-Camera Red Mirror Wire sweeping cleanly down the checkered finish line on PHOTO freeze
     if (opts.showPhotoWire) {
-      const fx = FINISH_WORLD_X - camX;
-      ctx.fillStyle = 'rgba(214, 40, 40, 0.92)';
-      ctx.fillRect(fx, 0, 2, CANVAS_H);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-      ctx.fillRect(fx + 2, 0, 1, CANVAS_H);
+      const fx = Math.round(FINISH_WORLD_X - camX);
+      const sweep = Math.max(0, Math.min(1, opts.wireSweepProgress ?? 1));
+      const wireH = Math.round(CANVAS_H * sweep);
+      ctx.fillStyle = 'rgba(214, 40, 40, 0.94)';
+      ctx.fillRect(fx, 0, 2, wireH);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillRect(fx + 2, 0, 1, wireH);
     }
 
     ctx.restore();
+
+    // Subtle dim overlay when the Broadcast Close-Up Inset Card is active
+    if ((opts.dimOverlay ?? 0) > 0.01) {
+      ctx.save();
+      ctx.scale(dprScale, dprScale);
+      ctx.fillStyle = `rgba(14, 12, 10, ${Math.min(0.45, opts.dimOverlay ?? 0).toFixed(3)})`;
+      ctx.fillRect(0, 0, this.viewW, viewH);
+      ctx.restore();
+    }
 
     // 11C. Crisp cinematic letterbox bars & subtle motion streaks during slow-mo stretch / cut-ins
     const drama = Math.max(0, Math.min(1, opts.dramaIntensity ?? 0));

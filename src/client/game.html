@@ -390,10 +390,19 @@
               </div>
               <!-- Photo Finish White Camera Flash Overlay -->
               <div class="photo-flash" id="photo-flash" aria-hidden="true"></div>
-              <!-- U4: Crowd Cut-In Caption Banner (Max 2 per race, inside 512px stage) -->
-              <div class="cutin-banner hidden" id="cutin-banner" aria-live="polite">
-                <span class="icon-slot" id="cutin-icon" aria-hidden="true"></span>
-                <span class="cutin-text" id="cutin-text"></span>
+              <!-- U4: Crisp 3x HD Broadcast Close-Up Inset Card (Max 2 per race, inside 512px stage) -->
+              <div class="cutin-card hidden" id="cutin-card" aria-live="polite">
+                <div class="cutin-canvas-wrap">
+                  <canvas id="cutin-canvas" width="132" height="76" aria-hidden="true"></canvas>
+                  <span class="cutin-count-badge" id="cutin-count-badge">×45</span>
+                </div>
+                <div class="cutin-meta">
+                  <span class="cutin-eyebrow" id="cutin-eyebrow">
+                    <span class="icon-slot" id="cutin-icon" aria-hidden="true"></span>
+                    <span id="cutin-label">CROWD CARROT</span>
+                  </span>
+                  <span class="cutin-text" id="cutin-text"></span>
+                </div>
               </div>
               <!-- Spoiler-Free Watch Overlay (Shown when race finished & not yet watched) -->
               <div class="race-ready-overlay hidden" id="race-ready-overlay" role="region" aria-label="Race replay ready">

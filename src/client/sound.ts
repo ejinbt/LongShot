@@ -19,6 +19,7 @@ class DerbySoundEngine {
   private gallopStep = 0;
   private gallopSurface: 'dry' | 'muddy' | 'snow' | 'night' = 'dry';
   private gallopIntensity = 0;
+  private gallopSlowMo = 1;
 
   // Rain ambience state
   private rainSource: AudioBufferSourceNode | null = null;
@@ -377,6 +378,7 @@ class DerbySoundEngine {
     this.gallopSurface = typeof surface === 'boolean' ? (surface ? 'muddy' : 'dry') : surface;
     this.gallopStep = 0;
     this.gallopIntensity = 0;
+    this.gallopSlowMo = 1;
 
     const scheduleNext = () => {
       if (this.muted || !this.ctx || this.ctx.state !== 'running') {
@@ -386,30 +388,33 @@ class DerbySoundEngine {
 
       const t = this.ctx.currentTime;
       const beat = this.gallopStep % 4;
+      const slowFactor = Math.max(0.4, Math.min(1, this.gallopSlowMo));
+      const pitchScale = 0.72 + 0.28 * slowFactor;
 
       // Classic horse gallop rhythm: da-da-DUM - (rest)
       if (beat !== 3) {
         const accent = beat === 2 ? 1.25 : 0.85;
         const baseFreq =
-          this.gallopSurface === 'muddy' ? 95 : this.gallopSurface === 'snow' ? 104 : 122;
-        this.playWarmTone(t, 0.055, baseFreq + beat * 12, 52, 'triangle', 0.15 * accent, 420);
+          (this.gallopSurface === 'muddy' ? 95 : this.gallopSurface === 'snow' ? 104 : 122) * pitchScale;
+        this.playWarmTone(t, 0.055 / Math.sqrt(slowFactor), baseFreq + beat * 12 * pitchScale, 46, 'triangle', 0.15 * accent, 420);
 
         if (this.gallopSurface === 'muddy') {
           // Subtle wet-turf mud splash
-          this.playFilteredNoise(t, 0.045, 'bandpass', 950 + beat * 140, 1.5, 0.09 * accent);
+          this.playFilteredNoise(t, 0.045, 'bandpass', (950 + beat * 140) * pitchScale, 1.5, 0.09 * accent);
         } else if (this.gallopSurface === 'snow') {
           // Crisp packed-snow hoof crunch
-          this.playFilteredNoise(t, 0.04, 'bandpass', 1850 + beat * 180, 1.8, 0.085 * accent);
+          this.playFilteredNoise(t, 0.04, 'bandpass', (1850 + beat * 180) * pitchScale, 1.8, 0.085 * accent);
         } else {
           // Soft dry turf kick (dry or night dirt)
-          this.playFilteredNoise(t, 0.03, 'lowpass', 720, 0.9, 0.08 * accent);
+          this.playFilteredNoise(t, 0.03, 'lowpass', 720 * pitchScale, 0.9, 0.08 * accent);
         }
       }
 
       this.gallopStep++;
-      // Slightly faster cadence in the final stretch
+      // Slightly faster cadence in the final stretch, smoothly spaced out during slow-mo
       const baseMs = Math.max(88, Math.round(118 - this.gallopIntensity * 24));
-      const delay = beat === 2 ? Math.round(baseMs * 1.45) : baseMs;
+      const rawDelay = beat === 2 ? Math.round(baseMs * 1.45) : baseMs;
+      const delay = Math.round(rawDelay / slowFactor);
       this.gallopTimer = window.setTimeout(scheduleNext, delay);
     };
 
@@ -419,6 +424,10 @@ class DerbySoundEngine {
 
   public setGallopIntensity(progressZeroToOne: number) {
     this.gallopIntensity = Math.max(0, Math.min(1, progressZeroToOne));
+  }
+
+  public setGallopSlowMo(factor: number) {
+    this.gallopSlowMo = Math.max(0.4, Math.min(1, factor));
   }
 
   public stopGallop() {

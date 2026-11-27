@@ -5710,35 +5710,118 @@ body {
   }
 }
 
-/* U4: Crowd Cut-In Caption Banner (inside 512px track stage) */
-.cutin-banner {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  max-width: calc(100% - 16px);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  background: rgba(20, 17, 14, 0.9);
-  color: #FAF6EC;
-  border: 1.5px solid #4CAF50;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 800;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  z-index: 6;
-  pointer-events: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* U4: Crisp 3x HD Broadcast Close-Up Inset Card (Zero pixel distortion, fits 320x512 cleanly) */
+@keyframes cutinSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
-.cutin-banner.is-bell {
+.cutin-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(304px, calc(100% - 18px));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px 7px 7px;
+  border-radius: 10px;
+  background: rgba(20, 17, 14, 0.94);
+  color: #FAF6EC;
+  border: 2px solid #4CAF50;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+  z-index: 7;
+  pointer-events: none;
+  animation: cutinSlideIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutin-card.is-bell {
   border-color: #F2C94C;
+}
+
+.cutin-canvas-wrap {
+  position: relative;
+  width: 96px;
+  height: 56px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: #141210;
+  flex-shrink: 0;
+}
+
+#cutin-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.cutin-count-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  background: rgba(20, 17, 14, 0.86);
   color: #FFF4CC;
+  padding: 1px 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.cutin-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cutin-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #8BE79B;
+}
+
+.cutin-card.is-bell .cutin-eyebrow {
+  color: #F2C94C;
+}
+
+.cutin-text {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #FAF6EC;
+}
+
+@media (max-width: 400px) {
+  .cutin-card {
+    padding: 5px 8px 5px 5px;
+    gap: 7px;
+  }
+
+  .cutin-canvas-wrap {
+    width: 78px;
+    height: 46px;
+  }
+
+  .cutin-text {
+    font-size: 10.5px;
+  }
 }
 
 /* U6: Results "Why It Happened" Card */

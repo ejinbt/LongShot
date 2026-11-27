@@ -1762,10 +1762,12 @@ class DerbyApp {
     const activePace = buildCinematicPace(replay, frames.length);
     const cutInMoments = (replay?.moments ?? []).slice(0, 2);
     const firedMoments = new Set<number>();
-    const cutInBanner = document.getElementById('cutin-banner');
+    const cutInCard = document.getElementById('cutin-card');
     const cutInIcon = document.getElementById('cutin-icon');
+    const cutInLabel = document.getElementById('cutin-label');
+    const cutInCount = document.getElementById('cutin-count-badge');
     const cutInText = document.getElementById('cutin-text');
-    cutInBanner?.classList.add('hidden');
+    cutInCard?.classList.add('hidden');
     const totalSteps = totalStepsFor(activePace, frames.length);
     const finishTick = replay?.finishTick ?? frames.findIndex((f) => f.some((p) => p >= 1000));
     const winnerId = this.resultData.order[0];
@@ -1792,10 +1794,17 @@ class DerbyApp {
 
     let stepFloat = 0;
     let animTick = 0;
+    let smoothedRate = activePace?.[0]?.rate ?? 1;
     let lastProcessedTick = -1;
     let lastFrameTime = performance.now();
     let hudUpdateAccum = 0;
     let currentDrama = 0;
+    let photoHoldState: {
+      positions: number[];
+      tick: number;
+      elapsedMs: number;
+      holdMs: number;
+    } | null = null;
     let activeCutIn: {
       horseId: number;
       kind: 'carrot' | 'bell';
@@ -1808,8 +1817,28 @@ class DerbyApp {
       const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
 
-      // Hold dramatic photo-finish freeze frame (1.2s on PHOTO, 450ms legacy fallback)
-      if (this.isFreezeHold) {
+      // Animate dramatic red optical mirror wire sweep during the 1.2s PHOTO freeze!
+      if (this.isFreezeHold && photoHoldState) {
+        photoHoldState.elapsedMs += dt * 1000;
+        const wireSweep = Math.min(1, photoHoldState.elapsedMs / 180);
+        this.trackRenderer.render(this.canvasCtx, photoHoldState.positions, photoHoldState.tick, {
+          isRacing: true,
+          finished: true,
+          stumbleUntil: this.stumbleUntil,
+          crowdPopups: this.crowdPopups,
+          winnerId,
+          showPhotoWire: true,
+          wireSweepProgress: wireSweep,
+          dramaIntensity: 0.9,
+          dt,
+          timeScale: 0.25,
+          animTick,
+        });
+        if (photoHoldState.elapsedMs >= photoHoldState.holdMs) {
+          document.getElementById('canvas-stage')?.classList.remove('photo-freeze');
+          this.isFreezeHold = false;
+          photoHoldState = null;
+        }
         this.raceRafId = window.requestAnimationFrame(loop);
         return;
       }
@@ -1828,17 +1857,23 @@ class DerbyApp {
         return;
       }
 
-      // During a 0.4s U4 cut-in, hold the exact tick cleanly per replay-guide.md so zero ticks are lost
+      // Smooth 0.8s cinema time-ramp between pace segments (zero abrupt lag-like speed drops!)
+      const peek = exactTickAt(stepFloat, activePace, frames.length);
+      const rateAlpha = 1 - Math.exp(-3.6 * dt);
+      smoothedRate += (peek.rate - smoothedRate) * rateAlpha;
+
+      // During a 0.4s U4 Broadcast Close-Up Cut-In, hold the exact tick cleanly so zero ticks are lost
       if (!activeCutIn) {
-        stepFloat += (dt * 1000) / REPLAY_STEP_MS;
+        const rateRatio = smoothedRate / Math.max(0.05, peek.rate);
+        stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * rateRatio;
       }
 
-      const { tick: exactTick, rate: paceRate } = exactTickAt(stepFloat, activePace, frames.length);
+      const { tick: exactTick } = exactTickAt(stepFloat, activePace, frames.length);
       const currentTick = Math.floor(exactTick);
 
       // Energetic full-speed leg gallop during normal race; slows smoothly ONLY during final stretch/wire slow-mo
-      const isSlowMoStretch = paceRate <= 0.55;
-      const legSpeedMult = activeCutIn ? 0.15 : isSlowMoStretch ? Math.max(0.32, paceRate * 1.15) : 1.05;
+      const isSlowMoStretch = smoothedRate <= 0.58;
+      const legSpeedMult = activeCutIn ? 0.25 : isSlowMoStretch ? Math.max(0.32, smoothedRate * 1.15) : 1.05;
       animTick += dt * 30 * legSpeedMult;
 
       // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
@@ -1911,7 +1946,7 @@ class DerbyApp {
       const currentPositions = interpolatePositions(frames, exactTick);
       const atOrPastFinish = (finishTick >= 0 && currentTick >= finishTick) || currentPositions.some((p) => p >= 1000);
 
-      // U4: Smoothly eased Crowd Cut-In (140ms ease-in -> 380ms bullet-time -> 140ms ease-out; max 2 per race)
+      // U4: Crisp 3x HD Broadcast Close-Up Inset Card (max 2 per race; main track stays razor-sharp 1:1!)
       if (!activeCutIn && !atOrPastFinish) {
         for (let mIdx = 0; mIdx < cutInMoments.length; mIdx++) {
           if (firedMoments.has(mIdx)) continue;
@@ -1921,39 +1956,46 @@ class DerbyApp {
             const horseName =
               this.todayData.horses.find((h) => h.id === m.horseId)?.name ?? `Horse #${m.horseId}`;
             this.trackRenderer.triggerCheerBurst(m.horseId);
+            if (cutInCount) cutInCount.textContent = `×${m.count}`;
             if (m.kind === 'carrot') {
               sound.playCarrotSurge();
               if (cutInIcon) cutInIcon.innerHTML = ICONS.carrot;
-              if (cutInText) cutInText.textContent = `×${m.count} · the crowd's carrots kick in for ${horseName}!`;
+              if (cutInLabel) cutInLabel.textContent = 'CROWD CARROT';
+              if (cutInText) cutInText.textContent = `The crowd's carrots kick in for ${horseName}!`;
             } else {
               sound.playBrassBell();
               if (cutInIcon) cutInIcon.innerHTML = ICONS.bell;
-              if (cutInText) cutInText.textContent = `×${m.count} · ${horseName} is rattled!`;
+              if (cutInLabel) cutInLabel.textContent = 'CROWD BELL';
+              if (cutInText) cutInText.textContent = `${horseName} is rattled!`;
             }
-            cutInBanner?.classList.toggle('is-bell', m.kind === 'bell');
-            cutInBanner?.classList.remove('hidden');
-            activeCutIn = { horseId: m.horseId, kind: m.kind, elapsedMs: 0, totalMs: 420 };
+            cutInCard?.classList.toggle('is-bell', m.kind === 'bell');
+            cutInCard?.classList.remove('hidden');
+            activeCutIn = { horseId: m.horseId, kind: m.kind, elapsedMs: 0, totalMs: 440 };
+            this.renderCutInCloseUpCanvas(m.horseId, m.kind, 0);
             break;
           }
         }
       }
 
-      // Razor-sharp integer-backed zoom: 1.0x (2x2 pixels) normal/stretch; exact 1.5x (3x3 pixels) on cut-in!
-      let activeZoom = 1;
-      let focusHorseId: number | null = null;
+      // Main track stays razor-sharp 1.0x (2x2 pixels); Broadcast Close-Up Inset animates at crisp 3x HD!
       let targetDrama = 0;
+      let dimOverlay = 0;
       let bellCutInHorseId: number | null = null;
 
       if (activeCutIn) {
         activeCutIn.elapsedMs += dt * 1000;
-        activeZoom = 1.5;
-        focusHorseId = activeCutIn.horseId;
         targetDrama = 0.8;
+        dimOverlay = 0.34;
         if (activeCutIn.kind === 'bell') {
           bellCutInHorseId = activeCutIn.horseId;
         }
+        this.renderCutInCloseUpCanvas(
+          activeCutIn.horseId,
+          activeCutIn.kind,
+          Math.floor(activeCutIn.elapsedMs / 55)
+        );
         if (activeCutIn.elapsedMs >= activeCutIn.totalMs) {
-          cutInBanner?.classList.add('hidden');
+          cutInCard?.classList.add('hidden');
           activeCutIn = null;
         }
       } else {
@@ -1971,7 +2013,7 @@ class DerbyApp {
       // Crossing the wire: capture telephoto print + trigger PHOTO freeze ONLY when replay.photo is true (or legacy fallback)
       if (atOrPastFinish && !flashFired) {
         flashFired = true;
-        cutInBanner?.classList.add('hidden');
+        cutInCard?.classList.add('hidden');
         activeCutIn = null;
         const finishPositions = frames[Math.min(frames.length - 1, Math.max(0, finishTick >= 0 ? finishTick : currentTick))];
         this.photoFinishPositions = [...finishPositions];
@@ -2003,29 +2045,16 @@ class DerbyApp {
           }
           if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO' : 'PHOTO FINISH · WIRE CAPTURED';
 
-          this.trackRenderer.render(this.canvasCtx, finishPositions, this.photoFinishTick, {
-            isRacing: true,
-            finished: true,
-            stumbleUntil: this.stumbleUntil,
-            crowdPopups: this.crowdPopups,
-            winnerId,
-            showPhotoWire: true,
-            cameraZoom: 1,
-            dramaIntensity: 0.9,
-            dt,
-            timeScale: 0.25,
-            animTick,
-          });
           this.updateRunningOrderStrip(finishPositions, this.resultData?.order);
-
           const stage = document.getElementById('canvas-stage');
           stage?.classList.add('photo-freeze');
           this.isFreezeHold = true;
-          this.freezeHoldTimer = window.setTimeout(() => {
-            stage?.classList.remove('photo-freeze');
-            this.isFreezeHold = false;
-            this.freezeHoldTimer = null;
-          }, holdMs);
+          photoHoldState = {
+            positions: finishPositions,
+            tick: this.photoFinishTick,
+            elapsedMs: 0,
+            holdMs,
+          };
 
           this.raceRafId = window.requestAnimationFrame(loop);
           return;
@@ -2038,11 +2067,10 @@ class DerbyApp {
         stumbleUntil: this.stumbleUntil,
         crowdPopups: this.crowdPopups,
         winnerId: atOrPastFinish ? winnerId : undefined,
-        timeScale: activeCutIn ? 0.15 : paceRate,
+        timeScale: activeCutIn ? 0.15 : smoothedRate,
         dt,
-        cameraZoom: activeZoom,
-        focusHorseId,
         dramaIntensity: currentDrama,
+        dimOverlay,
         bellCutInHorseId,
         animTick,
       });
@@ -2050,13 +2078,14 @@ class DerbyApp {
       // Update 6-horse running-order strip smoothly on live interpolated positions (U1)
       this.updateRunningOrderStrip(currentPositions, atOrPastFinish ? this.resultData?.order : undefined);
 
-      // Update HUD phase name (U2) & audio intensity smoothly (~8 times/sec)
+      // Update HUD phase name (U2) & synced slow-mo audio (~8 times/sec)
       hudUpdateAccum += dt;
       if (hudUpdateAccum >= 0.12) {
         hudUpdateAccum = 0;
         const progressPct = Math.min(100, Math.floor((exactTick / Math.max(1, frames.length - 1)) * 100));
         sound.setGallopIntensity(progressPct / 100);
-        sound.setCrowdCheerIntensity(progressPct / 100);
+        sound.setGallopSlowMo(isSlowMoStretch ? Math.min(1, smoothedRate * 1.15) : 1);
+        sound.setCrowdCheerIntensity(Math.min(1, progressPct / 100 + (isSlowMoStretch ? 0.25 : 0)));
         if (hudPhase) {
           const activePhase = phaseAtTick(currentTick, replay?.phases);
           if (activePhase) {
@@ -2072,6 +2101,77 @@ class DerbyApp {
     };
 
     this.raceRafId = window.requestAnimationFrame(loop);
+  }
+
+  private renderCutInCloseUpCanvas(horseId: number, kind: 'carrot' | 'bell', step: number) {
+    const canvas = document.getElementById('cutin-canvas') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.imageSmoothingEnabled = false;
+    const w = canvas.width;
+    const h = canvas.height;
+    const track = this.activeVisualTrack;
+
+    // Crisp turf backdrop matched to today's track
+    ctx.fillStyle =
+      track === 'night'
+        ? '#121C36'
+        : track === 'snow'
+          ? '#BDD0E0'
+          : track === 'muddy'
+            ? '#66737F'
+            : '#A9C7DA';
+    ctx.fillRect(0, 0, w, 24);
+    ctx.fillStyle = track === 'night' ? '#192F1E' : track === 'snow' ? '#DCE8F2' : '#3C6B37';
+    ctx.fillRect(0, 20, w, 9);
+    ctx.fillStyle = track === 'night' ? '#D6C8A9' : '#FAF6EC';
+    ctx.fillRect(0, 27, w, 2);
+    ctx.fillStyle =
+      track === 'muddy'
+        ? '#684C33'
+        : track === 'snow'
+          ? '#DFECF5'
+          : track === 'night'
+            ? '#4B3828'
+            : '#BC9261';
+    ctx.fillRect(0, 29, w, h - 29);
+
+    // Kinetic speed lines behind the horse
+    ctx.fillStyle = kind === 'carrot' ? 'rgba(139, 231, 155, 0.45)' : 'rgba(242, 201, 76, 0.45)';
+    for (let i = 0; i < 6; i++) {
+      const lx = ((i * 29 - step * 11) % w + w) % w;
+      const ly = 14 + i * 10;
+      ctx.fillRect(lx, ly, 16, 2);
+    }
+
+    // Draw target horse at exact 3x crisp HD pixel art (comic hop on bell, full stride on carrot!)
+    const hopY = kind === 'bell' && step % 2 === 0 ? -5 : 0;
+    drawHorseSprite(ctx, horseId, kind === 'bell' ? 'stumble' : 'gallop', step % 6, 18, 6 + hopY, 3, {
+      showShadow: true,
+      showNumber: true,
+      outfit: this.getHorseOutfit(horseId),
+    });
+
+    // Sparkle burst (carrot) or comic "!" badge (bell)
+    if (kind === 'carrot') {
+      const colors = ['#4CAF50', '#FF9F43', '#FFF4B8'];
+      for (let i = 0; i < 8; i++) {
+        const sx = 14 + ((i * 17 + step * 7) % (w - 28));
+        const sy = 10 + ((i * 13 + step * 5) % (h - 20));
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fillRect(sx, sy, 3, 3);
+      }
+    } else {
+      ctx.fillStyle = '#1B1411';
+      ctx.fillRect(w - 24, 6, 16, 20);
+      ctx.fillStyle = '#F2C94C';
+      ctx.fillRect(w - 22, 8, 12, 16);
+      ctx.fillStyle = '#1B1411';
+      ctx.fillRect(w - 17, 10, 3, 7);
+      ctx.fillRect(w - 17, 19, 3, 3);
+    }
   }
 
   private initRunningOrderStrip(tipId: number) {
@@ -2123,7 +2223,7 @@ class DerbyApp {
     this.isRacing = false;
     this.isFreezeHold = false;
     document.getElementById('canvas-stage')?.classList.remove('photo-freeze');
-    document.getElementById('cutin-banner')?.classList.add('hidden');
+    document.getElementById('cutin-card')?.classList.add('hidden');
     sound.stopGallop();
     sound.stopRaceCrowd();
     if (this.raceRafId !== null) {
