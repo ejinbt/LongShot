@@ -76,6 +76,11 @@ export async function awardRaceHay(day: number, awards: { userId: string; hay: n
   }
 }
 
+/** TEST TOOL: free Hay for the moderator testing the shop. Not logged per day, so a race reset keeps it. */
+export async function grantTestHay(userId: string, amount: number): Promise<number> {
+  return addHay(userId, amount);
+}
+
 /** TEST TOOL (reset race): takes back the Hay earned on `day`. Spent Hay and cosmetics are left alone. */
 export async function revokeDayHay(day: number): Promise<void> {
   const log = await redis.hGetAll(keys.hayLog(day));

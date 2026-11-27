@@ -94,6 +94,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/restart"
+      },
+      {
+        "label": "Give me 500 Hay (test)",
+        "description": "Free Hay for testing the Stable Shop",
+        "location": ["subreddit", "post"],
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/test-hay"
       }
     ]
   },

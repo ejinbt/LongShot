@@ -14,6 +14,7 @@ import { getLaunchDate } from '../core/card.ts';
 import { dateForDay, startOfUtcDate, utcDate } from '../../shared/day.ts';
 import { dailyTick } from '../core/daily.ts';
 import { restartDerby } from '../core/restart.ts';
+import { grantTestHay } from '../core/stable.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -277,6 +278,15 @@ menu.post('/restart-submit', async (c) => {
     console.error('Error restarting derby:', error);
     return c.json<UiResponse>({ showToast: { text: 'Restart failed. Check the logs.', appearance: 'neutral' } }, 400);
   }
+});
+
+// In the subreddit menu: "Give me 500 Hay (test)". Lets us try the Stable Shop without waiting days.
+menu.post('/test-hay', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json<UiResponse>({ showToast: { text: 'Log in first.' } });
+  const balance = await grantTestHay(userId, 500);
+  console.log(`[test-hay] ${context.username ?? userId}: +500, now ${balance}`);
+  return c.json<UiResponse>({ showToast: { text: `+500 Hay: you have ${balance}. Reload the post.`, appearance: 'success' } });
 });
 
 /** Day of one of our race posts. Posts created before the reverse lookup existed are found by scanning. */
