@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { conditionsFromSeed, crowdShares, pointsFor, simulateRace, ENGINE_VERSION } from '../shared/engine.ts';
 import { explainRace, explainTip } from '../shared/why.ts';
+import { headlines, moods } from '../shared/paddock.ts';
 import { callRace } from '../shared/commentary.ts';
 import { replaySeconds } from '../shared/replay.ts';
 import { ROSTER } from '../shared/roster.ts';
@@ -138,6 +139,13 @@ function stripNew(r: RaceResult): RaceResult {
   return { ...rest, margin: rest.margin, events: rest.events.map(({ phase: _p, size: _s, ...e }) => e) };
 }
 
+/** A real 8-race history (so headlines have streaks and droughts to talk about). */
+const HISTORY = HORSES.map(() => [] as number[]);
+for (let k = 0; k < 8; k++) {
+  const s = 777 + k;
+  simulateRace(HORSES, conditionsFromSeed(s), { carrots: NONE, bells: NONE }, s).order.forEach((id, p) => HISTORY[ids.indexOf(id)].push(p + 1));
+}
+
 mkdirSync(OUT, { recursive: true });
 const index: Record<string, string> = {};
 for (const spec of SPECS) {
@@ -148,7 +156,8 @@ for (const spec of SPECS) {
     day: DAY,
     dateUtc: '2026-12-07',
     conditions,
-    horses: HORSES,
+    horses: HORSES.map((h, i) => (spec.old ? h : { ...h, mood: moods(HORSES, conditions, seed)[i] })),
+    ...(spec.old ? {} : { headlines: headlines(HORSES, conditions, HISTORY, seed) }),
     status: 'finished',
     closesAt: Date.parse('2026-12-08T00:00:00Z'),
     watched: false,

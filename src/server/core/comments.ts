@@ -64,6 +64,8 @@ async function resultsText(day: number, result: RaceResult): Promise<string> {
   const players = Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0);
   const winner = result.order[0];
   const horseName = await namesFor(day);
+  const cardJson = await redis.get(keys.card(day));
+  const stories = cardJson ? ((JSON.parse(cardJson) as { headlines?: string[] }).headlines ?? []) : [];
   const backed = players > 0 ? Math.round((100 * (Number(counts[String(winner)]) || 0)) / players) : 0;
 
   // Everything that gives the result away is in Reddit spoiler tags (>!…!<), so the replay isn't spoiled.
@@ -75,6 +77,7 @@ async function resultsText(day: number, result: RaceResult): Promise<string> {
   return [
     `🏆 **Race Day ${day} results** (watch the race in the post first, or tap to reveal)`,
     '',
+    ...(stories.length ? [`The story going in: ${stories.join(' · ')}`, ''] : []),
     `Winner: >!${horseName(winner)}, ${result.margin}!<`,
     '',
     crowdLine,

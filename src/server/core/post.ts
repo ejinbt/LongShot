@@ -106,11 +106,12 @@ export function postTitle(card: Pick<RaceCard, 'day' | 'conditions'>): string {
 }
 
 /** Shown on old.reddit.com and other clients that can't run the game. */
-function fallbackText(card: RaceCard | Pick<RaceCard, 'day' | 'conditions' | 'horses'>): string {
+function fallbackText(card: RaceCard | Pick<RaceCard, 'day' | 'conditions' | 'horses' | 'headlines'>): string {
   const runners = card.horses.map((h) => `${h.id}. ${h.name}`).join(' · ');
   return [
     `**${postTitle(card)}**`,
     '',
+    ...(card.headlines?.length ? [`Today's story: ${card.headlines.join(' · ')}`, ''] : []),
     `Runners: ${runners}`,
     '',
     'Daily Derby is an interactive game: open this post in the Reddit app or on new Reddit to tip a horse.',

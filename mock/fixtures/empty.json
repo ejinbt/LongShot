@@ -35,7 +35,8 @@
      1,
      4,
      2
-    ]
+    ],
+    "mood": "Bright-eyed and eager: loves the night lights and built for a sprint."
    },
    {
     "id": 2,
@@ -51,7 +52,8 @@
      3,
      1,
      1
-    ]
+    ],
+    "mood": "Tail swishing: too slow for a sprint."
    },
    {
     "id": 3,
@@ -67,7 +69,8 @@
      2,
      5,
      2
-    ]
+    ],
+    "mood": "Unhappy in the paddock: hates the night lights."
    },
    {
     "id": 4,
@@ -83,7 +86,8 @@
      1,
      2,
      3
-    ]
+    ],
+    "mood": "Bright-eyed and eager: loves the night lights and built for a sprint."
    },
    {
     "id": 5,
@@ -99,7 +103,8 @@
      4,
      3,
      4
-    ]
+    ],
+    "mood": "Calm and focused: loves the night lights, but too slow for a sprint."
    },
    {
     "id": 6,
@@ -115,8 +120,13 @@
      5,
      1,
      6
-    ]
+    ],
+    "mood": "Settled and happy: built for a sprint."
    }
+  ],
+  "headlines": [
+   "Can anyone stop Starlight Prism? 3 straight is on",
+   "King Midnight hasn't won in 8 races"
   ],
   "status": "finished",
   "closesAt": 1796688000000,

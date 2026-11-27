@@ -35,7 +35,8 @@
      1,
      4,
      2
-    ]
+    ],
+    "mood": "Hard to read today."
    },
    {
     "id": 2,
@@ -51,7 +52,8 @@
      3,
      1,
      1
-    ]
+    ],
+    "mood": "Hard to read today."
    },
    {
     "id": 3,
@@ -67,7 +69,8 @@
      2,
      5,
      2
-    ]
+    ],
+    "mood": "Steady, nothing to see."
    },
    {
     "id": 4,
@@ -83,7 +86,8 @@
      1,
      2,
      3
-    ]
+    ],
+    "mood": "Steady, nothing to see."
    },
    {
     "id": 5,
@@ -99,7 +103,8 @@
      4,
      3,
      4
-    ]
+    ],
+    "mood": "Hard to read today."
    },
    {
     "id": 6,
@@ -115,8 +120,13 @@
      5,
      1,
      6
-    ]
+    ],
+    "mood": "Hard to read today."
    }
+  ],
+  "headlines": [
+   "Starlight Prism goes for 3 in a row",
+   "King Midnight hasn't won in 8 races"
   ],
   "status": "finished",
   "closesAt": 1796688000000,

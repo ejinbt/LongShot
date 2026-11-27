@@ -36,7 +36,8 @@
      1,
      4,
      2
-    ]
+    ],
+    "mood": "Steady, nothing to see."
    },
    {
     "id": 2,
@@ -52,7 +53,8 @@
      3,
      1,
      1
-    ]
+    ],
+    "mood": "Steady, nothing to see."
    },
    {
     "id": 3,
@@ -68,7 +70,8 @@
      2,
      5,
      2
-    ]
+    ],
+    "mood": "Not quite settled: jumpy with a loud crowd."
    },
    {
     "id": 4,
@@ -84,7 +87,8 @@
      1,
      2,
      3
-    ]
+    ],
+    "mood": "Quiet in the paddock."
    },
    {
     "id": 5,
@@ -100,7 +104,8 @@
      4,
      3,
      4
-    ]
+    ],
+    "mood": "Steady, nothing to see."
    },
    {
     "id": 6,
@@ -116,8 +121,13 @@
      5,
      1,
      6
-    ]
+    ],
+    "mood": "Tail swishing: jumpy with a loud crowd."
    }
+  ],
+  "headlines": [
+   "Can anyone stop Starlight Prism? 3 straight is on",
+   "King Midnight is due: no win in 8 races"
   ],
   "status": "finished",
   "closesAt": 1796688000000,

@@ -5,6 +5,7 @@ import type { Horse, RaceCard } from '../../shared/types.ts';
 import { closesAt, dateForDay, dayNumber, utcDate } from '../../shared/day.ts';
 import { conditionsFromSeed, hashString } from '../../shared/engine.ts';
 import { FORM_LENGTH, ROSTER } from '../../shared/roster.ts';
+import { headlines, moods } from '../../shared/paddock.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 
 /** Card as stored in Redis. `seed` never leaves the server before the race. */
@@ -41,28 +42,37 @@ export async function ensureCard(day: number, now: number): Promise<StoredCard> 
   if (existing) return JSON.parse(existing) as StoredCard;
 
   const { date, seed } = await seedForDay(day, now);
+  const conditions = conditionsFromSeed(seed);
+  const { horses: base, history } = await horsesWithForm();
+  // Paddock flavour, frozen with the card: true storylines from real results, and how today suits each horse.
+  const mood = moods(base, conditions, seed);
+  const horses = base.map((h, i) => ({ ...h, mood: mood[i] }));
+  const stories = headlines(horses, conditions, history, seed);
   const card: StoredCard = {
     day,
     dateUtc: date,
-    conditions: conditionsFromSeed(seed),
-    horses: await horsesWithForm(),
+    conditions,
+    horses,
     closesAt: closesAt(date),
+    ...(stories.length ? { headlines: stories } : {}),
     seed,
   };
 
-  await redis.set(keys.card(day), JSON.stringify(card), { nx: true });
+  const created = await redis.set(keys.card(day), JSON.stringify(card), { nx: true });
+  if (created) console.log(`[card] day ${day}: headlines ${JSON.stringify(card.headlines ?? [])}; moods ${JSON.stringify(horses.map((h) => `${h.name}: ${h.mood}`))}`);
   await redis.expire(keys.card(day), DAY_DATA_TTL_SECONDS);
   // Re-read: if another request created the card first, everyone uses that one.
   const stored = await redis.get(keys.card(day));
   return stored ? (JSON.parse(stored) as StoredCard) : card;
 }
 
-async function horsesWithForm(): Promise<Horse[]> {
+/** Horses with their shown form, plus the REAL results only, aligned by race (for storylines). */
+async function horsesWithForm(): Promise<{ horses: Horse[]; history: number[][] }> {
   const raw = await redis.mGet(ROSTER.map((h) => keys.form(h.id)));
-  return ROSTER.map(({ startForm, ...horse }, i) => {
-    const real = parseForm(raw[i]);
-    return { ...horse, form: [...startForm, ...real].slice(-FORM_LENGTH) };
-  });
+  const real = ROSTER.map((_, i) => parseForm(raw[i]));
+  const len = Math.min(...real.map((r) => r.length));
+  const horses = ROSTER.map(({ startForm, ...horse }, i) => ({ ...horse, form: [...startForm, ...real[i]].slice(-FORM_LENGTH) }));
+  return { horses, history: real.map((r) => r.slice(r.length - len)) };
 }
 
 function parseForm(value: string | null | undefined): number[] {

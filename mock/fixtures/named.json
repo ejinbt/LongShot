@@ -35,7 +35,8 @@
      1,
      4,
      2
-    ]
+    ],
+    "mood": "A little uneasy: may not last a marathon."
    },
    {
     "id": 2,
@@ -51,7 +52,8 @@
      3,
      1,
      1
-    ]
+    ],
+    "mood": "Settled and happy: will stay the marathon."
    },
    {
     "id": 3,
@@ -67,7 +69,8 @@
      2,
      5,
      2
-    ]
+    ],
+    "mood": "Tail swishing: jumpy with a loud crowd."
    },
    {
     "id": 4,
@@ -83,7 +86,8 @@
      1,
      2,
      3
-    ]
+    ],
+    "mood": "Steady, nothing to see."
    },
    {
     "id": 5,
@@ -99,7 +103,8 @@
      4,
      3,
      4
-    ]
+    ],
+    "mood": "Calm and focused: will stay the marathon."
    },
    {
     "id": 6,
@@ -115,8 +120,13 @@
      5,
      1,
      6
-    ]
+    ],
+    "mood": "Hard to call: will stay the marathon, but jumpy with a loud crowd."
    }
+  ],
+  "headlines": [
+   "Starlight Prism is chasing win number 3 on the trot",
+   "King Midnight hasn't won in 8 races"
   ],
   "status": "finished",
   "closesAt": 1796688000000,
