@@ -91,23 +91,36 @@ export async function shareResult(day: number, userId: string, now: number): Pro
   const tip = tipJson ? safeTip(tipJson) : null;
   if (!tip) return { ok: false, status: 400, error: 'You did not tip this race.' };
 
-  if (await redis.hGet(keys.shares(day), userId)) {
+  // Claim the share BEFORE posting: hSetNX lets exactly one request through, so a double tap or a
+  // retry can never post two comments. Released again if posting fails.
+  if (!(await redis.hSetNX(keys.shares(day), userId, 'pending'))) {
     return { ok: false, status: 409, error: 'You already shared your result for this race.' };
   }
+  await redis.expire(keys.shares(day), DAY_DATA_TTL_SECONDS);
+  try {
+    return await postShare(day, userId, tip.horseId, resultJson, now);
+  } catch (error) {
+    await redis.hDel(keys.shares(day), [userId]);
+    throw error;
+  }
+}
 
+async function postShare(day: number, userId: string, horseId: number, resultJson: string, now: number): Promise<ShareOutcome> {
   const parent = await ensureResultsComment(day, now);
-  if (!parent) return { ok: false, status: 409, error: 'The results comment is being posted. Try again in a moment.' };
+  if (!parent) {
+    await redis.hDel(keys.shares(day), [userId]);
+    return { ok: false, status: 409, error: 'The results comment is being posted. Try again in a moment.' };
+  }
 
   const result = JSON.parse(resultJson) as RaceResult;
-  const place = result.order.indexOf(tip.horseId);
-  const points = Number(await redis.hGet(keys.dayPoints(day), userId)) || pointsFor(place, await shareOf(day, tip.horseId));
+  const place = result.order.indexOf(horseId);
+  const points = Number(await redis.hGet(keys.dayPoints(day), userId)) || pointsFor(place, await shareOf(day, horseId));
 
   // The text is built here from stored data, never taken from the client.
-  const text = `I tipped **${horseName(tip.horseId)}** on Race Day ${day}: >!finished ${PLACE[place] ?? '?'}, +${points} points!< 🐎`;
+  const text = `I tipped **${horseName(horseId)}** on Race Day ${day}: >!finished ${PLACE[place] ?? '?'}, +${points} points!< 🐎`;
   const comment = await reddit.submitComment({ id: parent, text, runAs: 'USER' });
 
   await redis.hSet(keys.shares(day), { [userId]: comment.id });
-  await redis.expire(keys.shares(day), DAY_DATA_TTL_SECONDS);
   console.log(`[share] day ${day}: ${context.username ?? userId} shared ${comment.id}`);
   return { ok: true, commentId: comment.id };
 }
