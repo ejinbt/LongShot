@@ -648,7 +648,7 @@ class DerbyApp {
   /* ------------------------------------------------------------------------
      DIRECTIONAL SCREEN CONTROLLER
      ------------------------------------------------------------------------ */
-  private showScreen(screenId: ScreenId, opts: { autoStartRace?: boolean } = {}) {
+  private showScreen(screenId: ScreenId, opts: { autoStartRace?: boolean; replayMode?: 'live' | 'replay' } = {}) {
     const prevIdx = SCREEN_ORDER.indexOf(this.currentScreen);
     const nextIdx = SCREEN_ORDER.indexOf(screenId);
     const movingForward = nextIdx >= prevIdx;
@@ -702,7 +702,7 @@ class DerbyApp {
         }
       });
       if (opts.autoStartRace) {
-        this.startLiveRace();
+        this.startLiveRace(opts.replayMode ?? 'replay');
       } else {
         this.enterPreRaceGatesState();
       }
@@ -790,11 +790,11 @@ class DerbyApp {
     });
 
     document.getElementById('btn-start-race-now')?.addEventListener('click', () => {
-      this.startLiveRace();
+      this.startLiveRace('live');
     });
 
     document.getElementById('btn-watch-race')?.addEventListener('click', () => {
-      this.startLiveRace();
+      this.startLiveRace('replay');
     });
 
     document.getElementById('btn-skip-race-overlay')?.addEventListener('click', () => {
@@ -810,7 +810,7 @@ class DerbyApp {
     });
 
     document.getElementById('btn-replay-race')?.addEventListener('click', () => {
-      this.showScreen('race', { autoStartRace: true });
+      this.showScreen('race', { autoStartRace: true, replayMode: 'replay' });
     });
 
     document.getElementById('btn-new-pick')?.addEventListener('click', () => {
@@ -1619,7 +1619,7 @@ class DerbyApp {
       } else {
         this.stopCountdownLoop();
         if (this.resultData) {
-          this.startLiveRace();
+          this.startLiveRace('live');
         } else {
           this.todayData.status = 'closed';
           const preraceBar = document.getElementById('prerace-controls-bar');
@@ -1645,7 +1645,7 @@ class DerbyApp {
       if (res) {
         this.todayData.status = 'finished';
         this.resultData = res;
-        this.startLiveRace();
+        this.startLiveRace('live');
         return;
       }
     } catch {
@@ -1695,7 +1695,7 @@ class DerbyApp {
   /* ------------------------------------------------------------------------
      SCREEN 3B: LIVE RACE EXECUTION + ARCADE PHYSICS FX
      ------------------------------------------------------------------------ */
-  private startLiveRace() {
+  private startLiveRace(mode: 'live' | 'replay' = 'replay') {
     if (!this.resultData) {
       this.showToast('Official race results are not ready yet');
       return;
@@ -1758,9 +1758,16 @@ class DerbyApp {
     callBadge?.classList.remove('is-crowd-moment');
     if (callBadge) callBadge.textContent = 'LIVE CALL';
 
+    const isCinemaReplay = mode === 'replay';
     const replay = this.resultData.replay;
-    const activePace = buildCinematicPace(replay, frames.length);
-    const cutInMoments = (replay?.moments ?? []).slice(0, 2);
+    // Live post-time race: brisk normal speed (~18-20s, no slow-mo drag).
+    // Replay ("Watch the race" / "Watch again"): full server 30-40s cinema pace + slow-mo + cut-ins!
+    const liveNormalPace =
+      frames.length > 0 ? [{ from: 0, to: frames.length, rate: 0.65 }] : undefined;
+    const activePace = isCinemaReplay
+      ? replay?.pace ?? buildCinematicPace(replay, frames.length)
+      : liveNormalPace;
+    const cutInMoments = isCinemaReplay ? (replay?.moments ?? []).slice(0, 2) : [];
     const firedMoments = new Set<number>();
     const cutInCard = document.getElementById('cutin-card');
     const cutInIcon = document.getElementById('cutin-icon');
@@ -1879,22 +1886,25 @@ class DerbyApp {
         return;
       }
 
-      // Smooth 0.8s cinema time-ramp between pace segments (zero abrupt lag-like speed drops!)
+      // Smooth cinema time-ramp between pace segments (zero abrupt speed drops)
       const peek = exactTickAt(stepFloat, activePace, frames.length);
       const rateAlpha = 1 - Math.exp(-3.6 * dt);
       smoothedRate += (peek.rate - smoothedRate) * rateAlpha;
 
-      // During a 0.4s U4 Broadcast Close-Up Cut-In, hold the exact tick cleanly so zero ticks are lost
-      if (!activeCutIn) {
-        const rateRatio = smoothedRate / Math.max(0.05, peek.rate);
-        stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * rateRatio;
-      }
+      // During a 1.7s U4 Broadcast Close-Up Cut-In, keep the main track gliding smoothly in 0.15x slow motion (never paused dead!)
+      const cutInMotionMult = activeCutIn ? 0.15 : 1;
+      const rateRatio = smoothedRate / Math.max(0.05, peek.rate);
+      stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * rateRatio * cutInMotionMult;
 
       const { tick: exactTick } = exactTickAt(stepFloat, activePace, frames.length);
       const currentTick = Math.floor(exactTick);
 
-      // Energetic full-speed leg gallop during normal race; slows smoothly ONLY during final stretch/wire slow-mo
-      const isSlowMoStretch = smoothedRate <= 0.58;
+      // Energetic full-speed leg gallop during normal race; slows smoothly ONLY during cinema slow-mo stretch/cut-ins
+      const activePhaseNow = phaseAtTick(currentTick, replay?.phases);
+      const isSlowMoStretch =
+        isCinemaReplay &&
+        (activePhaseNow === 'stretch' || activePhaseNow === 'wire') &&
+        smoothedRate <= 0.58;
       const legSpeedMult = activeCutIn ? 0.25 : isSlowMoStretch ? Math.max(0.32, smoothedRate * 1.15) : 1.05;
       animTick += dt * 30 * legSpeedMult;
 
@@ -2026,7 +2036,7 @@ class DerbyApp {
           cutInCard?.classList.remove('is-exiting');
           activeCutIn = null;
         }
-      } else {
+      } else if (isCinemaReplay) {
         const activePhase = phaseAtTick(currentTick, replay?.phases);
         if (activePhase === 'wire') {
           targetDrama = replay?.photo ? 0.9 : 0.55;
