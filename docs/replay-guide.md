@@ -112,10 +112,14 @@ done on the server. You render `events` as they come.
 
 ### U3. Director: pace, slow-motion finish, PHOTO, margin words
 **What:** play `replay.pace` instead of a fixed 1 tick / 33 ms.
-- Keep one timer, but advance by `rate` ticks per 33 ms step and render the **floor** tick (accumulate the
-  fraction). Example: rate 1.25 in the middle, 0.5 in the last 15%, 0.25 near the line in a tight finish.
+- Keep one 33 ms timer, but each step advance the replay clock by the current segment's `rate` ticks.
+  The clock is **fractional** (e.g. 41.37). Rates are below 1 for most of the race (a race is ~300 ticks
+  played over 18–33 s), so you must **blend positions between frames**:
+  `pos = frames[floor][i] + (frames[ceil][i] - frames[floor][i]) * fraction`. Without this, slow motion stutters.
+- Fire `events` (and `moments`) when the clock first reaches or passes their tick `t`, exactly once.
 - Make it a pure function you can test: `src/client/replay/pace.ts` →
-  `tickAt(step: number, pace, totalTicks): number` (step = timer steps since start).
+  `tickAt(step: number, pace, totalTicks): number` (step = timer steps since start, returns the fractional clock,
+  capped at `totalTicks - 1`). Same formula on the server: `replaySeconds()` in `src/shared/replay.ts`.
 - When `replay.photo` is true: at `finishTick`, freeze about 1.2 s on the finish line with a `PHOTO` banner,
   then reveal. This replaces the current 450 ms flash freeze **only** when `photo` is true.
 - Results screen: show `replay.margin.text` ("won by a short head") instead of `result.margin` when present.
@@ -178,9 +182,28 @@ the number; don't hard-code it in the client.
 
 ## 4. Test fixtures (how you test without waiting for real races)
 
-Claude adds a generator, `npm run fixtures`, that runs the **real engine** on chosen seeds and writes
-`mock/fixtures/*.json` (each a full `RaceResult` + `RaceCard` with every new field filled, plus an
-`_expect` block saying what should happen). Load one in the local preview:
+`npm run fixtures` (in `src/tools/fixtures.ts`) runs the **real engine** on chosen seeds and writes
+`mock/fixtures/*.json`. They are committed: just pull. Each file is:
+
+```ts
+{
+  _about: string;                 // the scenario
+  _expect: { winner: number; photo: boolean; margin: string; seconds: number; moments: number;
+             myPlace: number | null; notes: string[] };   // what the UI must do
+  card: RaceCard;                 // status 'finished', watched false, myTip set (except 'empty')
+  crowd: CrowdView;
+  result: RaceResult;             // includes `replay` (except 'old'); myPlace set when there is a tip
+  stable?: { horses: Record<number, HorseCustomization> };  // only 'named'
+}
+```
+
+Fields from later backend phases (`phase`/`size` on events, `why`, `whyMine`, `headlines`, `mood`) appear
+in the fixtures as each phase ships; regenerate with `npm run fixtures` after pulling.
+
+Note: in plain mock mode (`npm run dev:ui` without `?fixture=`) the client already runs the real engine
+(`fetchResult` in `api.ts`), so `result.replay` is there too.
+
+Load one in the local preview:
 
 ```
 npm run dev:ui

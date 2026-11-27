@@ -3,6 +3,7 @@
 // Tuning comes from the balanced prototype (5,000-race check): see src/shared/engine.test.ts.
 
 import type { CrowdImpact, Fit, Horse, RaceCard, RaceEvent, RaceResult, Track } from './types.ts';
+import { buildReplay } from './replay.ts';
 
 /** Bump whenever a change could alter the outcome of an existing seed. Stored with every result. */
 export const ENGINE_VERSION = '1.2.0'; // 1.2: medium crowd strength by default; 1.1: snow/night, share-based carrots & bells
@@ -249,7 +250,16 @@ export function simulateRace(
   indices.sort((a, b) => finishTime[a] - finishTime[b] || pos[b] - pos[a] || a - b);
   const order = indices.map((i) => horses[i].id);
 
-  const margin = marginText(finishTime[indices[1]] - finishTime[indices[0]]);
+  // Presentation only (speed, phases, photo, margin words): never changes the race.
+  const replay = buildReplay({
+    frames,
+    events,
+    horseIds: horses.map((h) => h.id),
+    carrots: horses.map((_, i) => effects.carrots[i] ?? 0),
+    bells: horses.map((_, i) => effects.bells[i] ?? 0),
+    finishTimes: finishTime,
+  });
+  const margin = n > 1 ? `by ${replay.margin.text}` : marginText(Infinity);
   const winTick = Math.min(frames.length - 1, Math.ceil(finishTime[indices[0]]));
   // The winner's call is the last line of commentary: drop anything said about stragglers afterwards.
   const commentary = events.filter((e) => e.t <= winTick).sort((a, b) => a.t - b.t);
@@ -265,7 +275,7 @@ export function simulateRace(
     .filter((x) => x.acted)
     .map(({ acted: _acted, ...x }) => x);
 
-  return { day: 0, engineVersion: ENGINE_VERSION, seed, order, margin, events: commentary, frames, crowdImpact };
+  return { day: 0, engineVersion: ENGINE_VERSION, seed, order, margin, events: commentary, frames, crowdImpact, replay };
 }
 
 function marginText(gapTicks: number): string {

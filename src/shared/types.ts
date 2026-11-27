@@ -20,6 +20,8 @@ export interface Horse {
   nerves: "calm" | "nervous";
   silk: string; // jockey colour, hex
   form: number[]; // last finishing positions, newest last
+  /** Paddock Report line for today (truthful flavour from track/distance fit). */
+  mood?: string;
 }
 
 export interface RaceCard {
@@ -38,6 +40,8 @@ export interface RaceCard {
   watched?: boolean;
   /** Forecast for the NEXT race day (most likely first). The crowd (loud/quiet) stays a surprise. */
   forecast?: Forecast;
+  /** 0-2 storylines for today's race ("Bramble goes for 4 in a row"). */
+  headlines?: string[];
 }
 
 export interface Tip {
@@ -63,6 +67,47 @@ export interface RaceEvent {
   kind?: 'bell' | 'carrot';
   /** The horse this line is about, on every stumble (bell or not) and every 🥕/🔔 moment. */
   horseId?: number;
+  /** Which part of the race this line belongs to (styles the HUD and the line). */
+  phase?: ReplayPhase;
+  /** 'big' = stretch and wire calls, and the winner line. */
+  size?: 'normal' | 'big';
+}
+
+export type ReplayPhase = 'gate' | 'order' | 'settle' | 'move' | 'stretch' | 'wire';
+/** First tick of each phase. */
+export type ReplayPhaseStarts = Record<ReplayPhase, number>;
+
+export interface ReplayMargin {
+  kind: 'nose' | 'short-head' | 'head' | 'neck' | 'half' | 'three-quarters' | 'length' | 'lengths' | 'distance';
+  /** Winning margin in horse lengths, e.g. 0.05 or 2.5. */
+  lengths: number;
+  /** Ready to show: "a nose", "a short head", "2½ lengths". */
+  text: string;
+}
+
+/** A crowd moment that gets the big cut-in (at most 2 per race). */
+export interface ReplayMoment {
+  t: number;
+  horseId: number;
+  kind: 'carrot' | 'bell';
+  /** Players who fed / rang that horse. */
+  count: number;
+  /** Places that moment changed over the next ~40 ticks. */
+  gained: number;
+}
+
+/** How to PRESENT the race. Never changes it. Built by src/shared/replay.ts. */
+export interface ReplayScript {
+  /** Index in frames where the winner crosses the line. */
+  finishTick: number;
+  phases: ReplayPhaseStarts;
+  lastLeadChangeTick?: number;
+  /** Winning margin under a short head's worth: freeze on the line with a PHOTO banner. */
+  photo: boolean;
+  margin: ReplayMargin;
+  moments: ReplayMoment[];
+  /** Playback speed: `rate` ticks per 33 ms step, for ticks [from, to). Covers 0..frames.length. */
+  pace: { from: number; to: number; rate: number }[];
 }
 
 /** What the crowd's carrots and bells actually did to one horse (only horses that got any). */
@@ -84,6 +129,12 @@ export interface RaceResult {
   frames: number[][]; // per tick, position per horse (~280 × 6)
   tuning?: string; // which game-feel preset the race ran with (testing only)
   crowdImpact?: CrowdImpact[];
+  /** Presentation script for the replay (absent on races run before it existed). */
+  replay?: ReplayScript;
+  /** 2-3 plain lines: why the race went the way it did. */
+  why?: string[];
+  /** One plain line about the caller's own tip (only in /api/result for that player). */
+  whyMine?: string;
   myPoints?: number;
   myPlace?: number;
 }

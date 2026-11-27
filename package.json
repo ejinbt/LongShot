@@ -13,7 +13,8 @@
     "test": "npm run test:types && npm run test:unit",
     "deploy": "npm test && devvit upload",
     "publish": "devvit publish",
-    "sim": "node src/tools/sim.ts"
+    "sim": "node src/tools/sim.ts",
+    "fixtures": "node src/tools/fixtures.ts"
   },
   "engines": {
     "node": ">=24.0.0"
