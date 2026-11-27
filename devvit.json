@@ -27,7 +27,8 @@
   },
   "forms": {
     "tuningForm": "/internal/menu/tuning-submit",
-    "statsForm": "/internal/menu/stats-close"
+    "statsForm": "/internal/menu/stats-close",
+    "restartForm": "/internal/menu/restart-submit"
   },
   "menu": {
     "items": [
@@ -79,6 +80,20 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/next-day"
+      },
+      {
+        "label": "Run daily job now (test)",
+        "description": "Run the 00:00 UTC job now and show what it saw",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/daily-now"
+      },
+      {
+        "label": "Restart derby from Day 1 (test)",
+        "description": "Delete all race posts and game data, then open a fresh Day 1",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/restart"
       }
     ]
   },

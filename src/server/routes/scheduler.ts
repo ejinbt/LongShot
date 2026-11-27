@@ -19,7 +19,7 @@ scheduler.post('/daily-tick', async (c) => {
   }
   const report = await dailyTick(now);
   if (report.ran.length || report.commented.length || report.post !== 'unchanged' || report.forgotten || report.errors.length) {
-    console.log(`[daily] ${JSON.stringify(report)}`);
+    console.log(`[daily] ${JSON.stringify({ ...report, seen: undefined })}`);
   }
   return c.json<TaskResponse>({}, 200);
 });

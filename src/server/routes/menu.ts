@@ -12,6 +12,8 @@ import { TUNING_PRESETS } from '../../shared/engine.ts';
 import { getDayStats, getErrors } from '../core/stats.ts';
 import { getLaunchDate } from '../core/card.ts';
 import { dateForDay, startOfUtcDate, utcDate } from '../../shared/day.ts';
+import { dailyTick } from '../core/daily.ts';
+import { restartDerby } from '../core/restart.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -219,6 +221,61 @@ menu.post('/next-day', async (c) => {
   } catch (error) {
     console.error('Error starting next race day:', error);
     return c.json<UiResponse>({ showToast: { text: 'Failed to start the next race day.', appearance: 'neutral' } }, 400);
+  }
+});
+
+// In the subreddit menu: "Run daily job now (test)". Runs exactly what the 00:00 UTC cron runs and shows what it saw.
+menu.post('/daily-now', async (c) => {
+  const report = await dailyTick(Date.now());
+  const summary = JSON.stringify(report);
+  console.log(`[daily-now] ${summary}`);
+  return c.json<UiResponse>({
+    showForm: {
+      name: 'statsForm',
+      form: {
+        title: 'Daily job report',
+        description: 'The same work the scheduled job does every 5 minutes.',
+        acceptLabel: 'Close',
+        fields: [{ type: 'paragraph', name: 'stats', label: 'Report', defaultValue: JSON.stringify(report, null, 1), lineHeight: 12 }],
+      },
+    },
+  });
+});
+
+// In the subreddit menu: "Restart derby from Day 1 (test)". Asks first; the form submit does the wipe.
+menu.post('/restart', (c) =>
+  c.json<UiResponse>({
+    showForm: {
+      name: 'restartForm',
+      form: {
+        title: 'Restart Daily Derby from Day 1?',
+        description:
+          'Deletes EVERY Daily Derby race post (and their comments) and all game data: tips, results, points, ' +
+          'leaderboard, horse form, Hay, cosmetics, tuning. This cannot be undone. A fresh Race Day 1 opens today.',
+        acceptLabel: 'Delete everything and restart',
+        fields: [{ type: 'string', name: 'confirm', label: 'Type RESTART to confirm', required: true }],
+      },
+    },
+  })
+);
+
+menu.post('/restart-submit', async (c) => {
+  try {
+    const { confirm } = await c.req.json<{ confirm?: string }>();
+    if (String(confirm ?? '').trim().toUpperCase() !== 'RESTART') {
+      return c.json<UiResponse>({ showToast: { text: 'Not restarted: type RESTART to confirm.' } });
+    }
+    const wiped = await restartDerby();
+    const now = Date.now();
+    const post = await ensureRacePost(await resolveDay(now), now);
+    console.log(`[restart] deleted ${wiped.posts} posts, cleared days 1-${wiped.days}, new post ${post?.postId ?? 'pending'}`);
+    return c.json<UiResponse>({
+      showToast: { text: `Restarted: ${wiped.posts} posts deleted. Race Day 1 is open.`, appearance: 'success' },
+      ...(post ? { navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.postId}` } : {}),
+    });
+  } catch (error) {
+    console.error('Error restarting derby:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Restart failed. Check the logs.', appearance: 'neutral' } }, 400);
   }
 });
 

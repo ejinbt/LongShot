@@ -15,21 +15,35 @@ import { sweepDeletedAccounts } from './privacy.ts';
 /** How far back to look for unfinished business (well past any outage we'd plausibly have). */
 const CATCH_UP_DAYS = 7;
 
-export type DailyReport = { ran: number[]; commented: number[]; post: string; forgotten: number; errors: string[] };
+export type DailyReport = {
+  ran: number[];
+  commented: number[];
+  post: string;
+  forgotten: number;
+  errors: string[];
+  /** What the job saw (for the "Run daily job now" test tool; not logged every tick). */
+  seen?: { today: number; latest: number; days: string[] };
+};
 
 export async function dailyTick(now: number): Promise<DailyReport> {
   const report: DailyReport = { ran: [], commented: [], post: 'unchanged', forgotten: 0, errors: [] };
   const today = await resolveDay(now);
   const latest = Math.max(today, await getLatestDay());
+  const seen = { today, latest, days: [] as string[] };
+  report.seen = seen;
 
   for (let day = Math.max(1, latest - CATCH_UP_DAYS); day <= latest; day++) {
     try {
       // Only days that already have a card (a post was made for them): never invent races.
       const cardJson = await redis.get(keys.card(day));
-      if (!cardJson) continue;
+      if (!cardJson) {
+        seen.days.push(`${day}: no card`);
+        continue;
+      }
       const card = JSON.parse(cardJson) as StoredCard;
       const hasResult = (await redis.exists(keys.result(day))) > 0;
 
+      seen.days.push(`${day}: ${hasResult ? 'finished' : `${cardStatus(card, false, now)} (closes ${new Date(card.closesAt).toISOString().slice(0, 16)})`}`);
       if (!hasResult) {
         if (cardStatus(card, false, now) !== 'closed') continue; // still open: tips until 00:00 UTC
         const run = await runRace(day, now);
