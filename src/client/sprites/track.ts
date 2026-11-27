@@ -192,6 +192,33 @@ export class RaceTrackRenderer {
     this.finishBurstFired = false;
   }
 
+  /** Kicks up a crisp dust burst from all 6 stalls the moment the starting gates burst open. */
+  public spawnGateBreakBurst() {
+    const track = this.visualTrack;
+    const colors =
+      track === 'muddy'
+        ? ['#4D3823', '#6B4F35', '#9AB0BE']
+        : track === 'snow'
+          ? ['#FFFFFF', '#DCEBF7', '#B8D1E6']
+          : ['#E2C596', '#C8A46E', '#FAF0DC'];
+    for (let lane = 0; lane < 6; lane++) {
+      const ly = TRACK_TOP + lane * LANE_H + 14;
+      for (let k = 0; k < 4; k++) {
+        this.particles.push({
+          x: START_WORLD_X - 8 + Math.random() * 10,
+          y: ly + (Math.random() - 0.5) * 6,
+          vx: -1.0 - Math.random() * 1.4,
+          vy: -0.6 - Math.random() * 0.9,
+          life: 0,
+          maxLife: 16 + Math.floor(Math.random() * 10),
+          color: colors[(lane + k) % colors.length],
+          size: k % 2 === 0 ? 2 : 1,
+          gravity: 0.04,
+        });
+      }
+    }
+  }
+
   private generateWorldDetails() {
     const rand = seededRand(20261200 + this.day * 37);
 
@@ -362,6 +389,8 @@ export class RaceTrackRenderer {
       wireSweepProgress?: number;
       /** Subtle dim overlay 0..1 behind the Broadcast Close-Up Inset Card */
       dimOverlay?: number;
+      /** Shows a tiny broadcast SLOW-MO bug inside the top cinema letterbox bar */
+      showSlowMoBug?: boolean;
     }
   ) {
     ctx.imageSmoothingEnabled = false;
@@ -704,6 +733,13 @@ export class RaceTrackRenderer {
         ctx.fillStyle = 'rgba(14, 12, 10, 0.88)';
         ctx.fillRect(0, 0, this.viewW, barH);
         ctx.fillRect(0, viewH - 7 - barH, this.viewW, barH);
+        if (opts.showSlowMoBug && barH >= 6) {
+          ctx.fillStyle = '#E63946';
+          ctx.fillRect(6, 2, 3, 3);
+          ctx.fillStyle = '#F2C94C';
+          ctx.font = 'bold 6px monospace';
+          ctx.fillText('SLOW-MO', 11, 6);
+        }
       }
       ctx.fillStyle = `rgba(255, 248, 224, ${(drama * 0.2).toFixed(3)})`;
       for (let i = 0; i < 6; i++) {

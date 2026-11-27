@@ -1799,6 +1799,8 @@ class DerbyApp {
     let lastFrameTime = performance.now();
     let hudUpdateAccum = 0;
     let currentDrama = 0;
+    let gateHoldMs = 350;
+    let gateBurstFired = false;
     let photoHoldState: {
       positions: number[];
       tick: number;
@@ -1810,12 +1812,32 @@ class DerbyApp {
       kind: 'carrot' | 'bell';
       elapsedMs: number;
       totalMs: number;
+      exiting: boolean;
     } | null = null;
 
     const loop = (now: number) => {
       if (!this.isRacing) return;
       const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
+
+      // Crisp 0.35s starting-gate anticipation beat before gates burst open with dust puff!
+      if (gateHoldMs > 0) {
+        gateHoldMs -= dt * 1000;
+        animTick += dt * 18;
+        this.trackRenderer.render(this.canvasCtx, frames[0], 0, {
+          isRacing: false,
+          finished: false,
+          dt,
+          animTick,
+        });
+        if (gateHoldMs <= 0 && !gateBurstFired) {
+          gateBurstFired = true;
+          this.trackRenderer.spawnGateBreakBurst();
+          if (theater) this.retriggerClass(theater, 'anim-shake');
+        }
+        this.raceRafId = window.requestAnimationFrame(loop);
+        return;
+      }
 
       // Animate dramatic red optical mirror wire sweep during the 1.2s PHOTO freeze!
       if (this.isFreezeHold && photoHoldState) {
@@ -1968,9 +1990,10 @@ class DerbyApp {
               if (cutInLabel) cutInLabel.textContent = 'CROWD BELL';
               if (cutInText) cutInText.textContent = `${horseName} is rattled!`;
             }
+            cutInCard?.classList.remove('is-exiting');
             cutInCard?.classList.toggle('is-bell', m.kind === 'bell');
             cutInCard?.classList.remove('hidden');
-            activeCutIn = { horseId: m.horseId, kind: m.kind, elapsedMs: 0, totalMs: 440 };
+            activeCutIn = { horseId: m.horseId, kind: m.kind, elapsedMs: 0, totalMs: 1700, exiting: false };
             this.renderCutInCloseUpCanvas(m.horseId, m.kind, 0);
             break;
           }
@@ -1992,10 +2015,15 @@ class DerbyApp {
         this.renderCutInCloseUpCanvas(
           activeCutIn.horseId,
           activeCutIn.kind,
-          Math.floor(activeCutIn.elapsedMs / 55)
+          Math.floor(activeCutIn.elapsedMs / 90)
         );
+        if (!activeCutIn.exiting && activeCutIn.elapsedMs >= activeCutIn.totalMs - 170) {
+          activeCutIn.exiting = true;
+          cutInCard?.classList.add('is-exiting');
+        }
         if (activeCutIn.elapsedMs >= activeCutIn.totalMs) {
           cutInCard?.classList.add('hidden');
+          cutInCard?.classList.remove('is-exiting');
           activeCutIn = null;
         }
       } else {
@@ -2061,6 +2089,9 @@ class DerbyApp {
         }
       }
 
+      const currentPhase = phaseAtTick(currentTick, replay?.phases);
+      const isStretchOrWire = currentPhase === 'stretch' || currentPhase === 'wire';
+
       this.trackRenderer.render(this.canvasCtx, currentPositions, exactTick, {
         isRacing: true,
         finished: atOrPastFinish,
@@ -2073,10 +2104,15 @@ class DerbyApp {
         dimOverlay,
         bellCutInHorseId,
         animTick,
+        showSlowMoBug: isSlowMoStretch && !activeCutIn && !atOrPastFinish,
       });
 
       // Update 6-horse running-order strip smoothly on live interpolated positions (U1)
-      this.updateRunningOrderStrip(currentPositions, atOrPastFinish ? this.resultData?.order : undefined);
+      this.updateRunningOrderStrip(
+        currentPositions,
+        atOrPastFinish ? this.resultData?.order : undefined,
+        isStretchOrWire && !atOrPastFinish
+      );
 
       // Update HUD phase name (U2) & synced slow-mo audio (~8 times/sec)
       hudUpdateAccum += dt;
@@ -2197,7 +2233,7 @@ class DerbyApp {
     });
   }
 
-  private updateRunningOrderStrip(positions: number[], finalOrder?: number[]) {
+  private updateRunningOrderStrip(positions: number[], finalOrder?: number[], isStretchDrama = false) {
     if (this.orderChipEls.size === 0 || !this.todayData) return;
     const orderedIds =
       finalOrder && finalOrder.length === this.todayData.horses.length
@@ -2208,13 +2244,17 @@ class DerbyApp {
     const leaderChanged = this.lastLeaderId !== null && newLeaderId !== this.lastLeaderId;
     this.lastLeaderId = newLeaderId;
 
+    if (leaderChanged && isStretchDrama) {
+      sound.playCrowdCheerBurst();
+    }
+
     orderedIds.forEach((horseId, rank) => {
       const chip = this.orderChipEls.get(horseId);
       if (!chip) return;
       chip.style.setProperty('--rank', String(rank));
       chip.classList.toggle('is-leader', rank === 0);
       if (rank === 0 && leaderChanged) {
-        this.retriggerClass(chip, 'leader-pop');
+        this.retriggerClass(chip, isStretchDrama ? 'stretch-lead-pulse' : 'leader-pop');
       }
     });
   }
