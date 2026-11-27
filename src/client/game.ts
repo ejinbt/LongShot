@@ -53,7 +53,15 @@ import {
 } from './sprites/patterns.js';
 import { ICONS } from './sprites/icons.js';
 import { runningOrder } from './replay/order.js';
-import { exactTickAt, interpolatePositions, totalStepsFor, phaseAtTick, PHASE_LABELS, REPLAY_STEP_MS } from './replay/pace.js';
+import {
+  buildCinematicPace,
+  exactTickAt,
+  interpolatePositions,
+  totalStepsFor,
+  phaseAtTick,
+  PHASE_LABELS,
+  REPLAY_STEP_MS,
+} from './replay/pace.js';
 import { spawnElementPixelBurst, launchVictoryConfetti, animateCounter } from './fx.js';
 import { sound } from './sound.js';
 
@@ -1388,16 +1396,19 @@ class DerbyApp {
     const canvas = document.getElementById('raceCanvas') as HTMLCanvasElement | null;
     const stage = document.getElementById('canvas-stage');
     if (!canvas) return false;
-    const targetH = 228;
+    const baseH = 228;
     const rect = stage?.getBoundingClientRect();
-    let targetW: number;
+    let baseW: number;
     if (rect && rect.width > 40 && rect.height > 40) {
-      targetW = Math.round(targetH * (rect.width / rect.height));
-      targetW = Math.max(216, Math.min(640, targetW));
+      baseW = Math.round(baseH * (rect.width / rect.height));
+      baseW = Math.max(216, Math.min(640, baseW));
     } else {
       const isPortraitMobile = window.innerWidth <= 540 && window.innerHeight > window.innerWidth;
-      targetW = isPortraitMobile ? 216 : 440;
+      baseW = isPortraitMobile ? 216 : 440;
     }
+    // 2x HiDPI pixel backing: 1.0x view = crisp 2x2 square pixels; 1.5x cut-in zoom = exact 3x3 integer pixels!
+    const targetW = baseW * 2;
+    const targetH = baseH * 2;
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
@@ -1748,13 +1759,14 @@ class DerbyApp {
     if (callBadge) callBadge.textContent = 'LIVE CALL';
 
     const replay = this.resultData.replay;
+    const activePace = buildCinematicPace(replay, frames.length);
     const cutInMoments = (replay?.moments ?? []).slice(0, 2);
     const firedMoments = new Set<number>();
     const cutInBanner = document.getElementById('cutin-banner');
     const cutInIcon = document.getElementById('cutin-icon');
     const cutInText = document.getElementById('cutin-text');
     cutInBanner?.classList.add('hidden');
-    const totalSteps = totalStepsFor(replay?.pace, frames.length);
+    const totalSteps = totalStepsFor(activePace, frames.length);
     const finishTick = replay?.finishTick ?? frames.findIndex((f) => f.some((p) => p >= 1000));
     const winnerId = this.resultData.order[0];
     const rawPause = IS_MOCK_MODE ? new URLSearchParams(window.location.search).get('pause') : null;
@@ -1779,10 +1791,10 @@ class DerbyApp {
     }
 
     let stepFloat = 0;
+    let animTick = 0;
     let lastProcessedTick = -1;
     let lastFrameTime = performance.now();
     let hudUpdateAccum = 0;
-    let currentZoom = 1;
     let currentDrama = 0;
     let activeCutIn: {
       horseId: number;
@@ -1790,8 +1802,6 @@ class DerbyApp {
       elapsedMs: number;
       totalMs: number;
     } | null = null;
-
-    const easeOutCubic = (x: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
 
     const loop = (now: number) => {
       if (!this.isRacing) return;
@@ -1818,12 +1828,18 @@ class DerbyApp {
         return;
       }
 
-      // Advance smoothly at 60fps; during a Crowd Cut-In, enter dreamy 0.14x bullet-time instead of freezing dead!
-      const cutInTimeMult = activeCutIn ? 0.14 : 1;
-      stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * cutInTimeMult;
+      // During a 0.4s U4 cut-in, hold the exact tick cleanly per replay-guide.md so zero ticks are lost
+      if (!activeCutIn) {
+        stepFloat += (dt * 1000) / REPLAY_STEP_MS;
+      }
 
-      const { tick: exactTick, rate: paceRate } = exactTickAt(stepFloat, replay?.pace, frames.length);
+      const { tick: exactTick, rate: paceRate } = exactTickAt(stepFloat, activePace, frames.length);
       const currentTick = Math.floor(exactTick);
+
+      // Energetic full-speed leg gallop during normal race; slows smoothly ONLY during final stretch/wire slow-mo
+      const isSlowMoStretch = paceRate <= 0.55;
+      const legSpeedMult = activeCutIn ? 0.15 : isSlowMoStretch ? Math.max(0.32, paceRate * 1.15) : 1.05;
+      animTick += dt * 30 * legSpeedMult;
 
       // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
       const tickEvents: RaceEvent[] = [];
@@ -1916,53 +1932,41 @@ class DerbyApp {
             }
             cutInBanner?.classList.toggle('is-bell', m.kind === 'bell');
             cutInBanner?.classList.remove('hidden');
-            activeCutIn = { horseId: m.horseId, kind: m.kind, elapsedMs: 0, totalMs: 660 };
+            activeCutIn = { horseId: m.horseId, kind: m.kind, elapsedMs: 0, totalMs: 420 };
             break;
           }
         }
       }
 
-      // Compute smooth broadcast zoom & drama intensity
-      let targetZoom = 1;
+      // Razor-sharp integer-backed zoom: 1.0x (2x2 pixels) normal/stretch; exact 1.5x (3x3 pixels) on cut-in!
+      let activeZoom = 1;
       let focusHorseId: number | null = null;
       let targetDrama = 0;
       let bellCutInHorseId: number | null = null;
 
       if (activeCutIn) {
         activeCutIn.elapsedMs += dt * 1000;
-        const { elapsedMs, totalMs } = activeCutIn;
-        const inMs = 140;
-        const outMs = 150;
-        let weight = 1;
-        if (elapsedMs < inMs) {
-          weight = easeOutCubic(elapsedMs / inMs);
-        } else if (elapsedMs > totalMs - outMs) {
-          weight = 1 - easeOutCubic((elapsedMs - (totalMs - outMs)) / outMs);
-        }
-        targetZoom = 1 + 0.48 * weight;
+        activeZoom = 1.5;
         focusHorseId = activeCutIn.horseId;
-        targetDrama = 0.75 * weight;
-        if (activeCutIn.kind === 'bell' && elapsedMs < totalMs - outMs) {
+        targetDrama = 0.8;
+        if (activeCutIn.kind === 'bell') {
           bellCutInHorseId = activeCutIn.horseId;
         }
-        if (elapsedMs >= totalMs) {
+        if (activeCutIn.elapsedMs >= activeCutIn.totalMs) {
           cutInBanner?.classList.add('hidden');
           activeCutIn = null;
         }
       } else {
         const activePhase = phaseAtTick(currentTick, replay?.phases);
         if (activePhase === 'wire') {
-          targetZoom = replay?.photo ? 1.14 : 1.08;
-          targetDrama = replay?.photo ? 0.65 : 0.4;
+          targetDrama = replay?.photo ? 0.9 : 0.55;
         } else if (activePhase === 'stretch') {
-          targetZoom = 1.06;
-          targetDrama = 0.28;
+          targetDrama = 0.45;
         }
       }
 
-      const zoomAlpha = 1 - Math.exp(-10 * dt);
-      currentZoom += (targetZoom - currentZoom) * zoomAlpha;
-      currentDrama += (targetDrama - currentDrama) * zoomAlpha;
+      const dramaAlpha = 1 - Math.exp(-8 * dt);
+      currentDrama += (targetDrama - currentDrama) * dramaAlpha;
 
       // Crossing the wire: capture telephoto print + trigger PHOTO freeze ONLY when replay.photo is true (or legacy fallback)
       if (atOrPastFinish && !flashFired) {
@@ -2006,10 +2010,11 @@ class DerbyApp {
             crowdPopups: this.crowdPopups,
             winnerId,
             showPhotoWire: true,
-            cameraZoom: Math.max(currentZoom, 1.12),
-            dramaIntensity: 0.7,
+            cameraZoom: 1,
+            dramaIntensity: 0.9,
             dt,
             timeScale: 0.25,
+            animTick,
           });
           this.updateRunningOrderStrip(finishPositions, this.resultData?.order);
 
@@ -2033,12 +2038,13 @@ class DerbyApp {
         stumbleUntil: this.stumbleUntil,
         crowdPopups: this.crowdPopups,
         winnerId: atOrPastFinish ? winnerId : undefined,
-        timeScale: paceRate * cutInTimeMult,
+        timeScale: activeCutIn ? 0.15 : paceRate,
         dt,
-        cameraZoom: currentZoom,
+        cameraZoom: activeZoom,
         focusHorseId,
         dramaIntensity: currentDrama,
         bellCutInHorseId,
+        animTick,
       });
 
       // Update 6-horse running-order strip smoothly on live interpolated positions (U1)

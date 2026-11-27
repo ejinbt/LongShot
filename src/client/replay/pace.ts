@@ -93,6 +93,51 @@ export function tickAt(
   return Math.floor(exactTickAt(step, pace, totalTicks).tick);
 }
 
+/**
+ * Builds a punchy 2-gear cinematic pace curve:
+ * - Normal energetic speed (~0.85x-1.0x) for the first ~75% of the race (~11-12 seconds)
+ * - Smooth transition into true slow motion (~0.45x stretch -> 0.25x close wire) for the final ~8 seconds
+ * Never alters positions, order, or finishTick.
+ */
+export function buildCinematicPace(
+  replay: ReplayScript | undefined,
+  totalTicks: number
+): PaceSegment[] | undefined {
+  if (!replay || totalTicks <= 0) return undefined;
+  const { phases, finishTick, photo } = replay;
+  const finishEnd = Math.min(totalTicks, finishTick + 1);
+  const segs: PaceSegment[] = [];
+
+  const pushSeg = (from: number, to: number, rate: number) => {
+    const a = Math.max(0, Math.min(totalTicks, from));
+    const b = Math.max(a, Math.min(totalTicks, to));
+    if (b > a) segs.push({ from: a, to: b, rate });
+  };
+
+  const stretchStart = Math.min(finishEnd, Math.max(0, phases.stretch));
+  const wireStart = Math.min(finishEnd, Math.max(stretchStart, phases.wire));
+
+  // Gear 1 (0 .. stretchStart): brisk normal race speed (~10-12s)
+  const normalTicks = stretchStart;
+  const normalRate = normalTicks > 0 ? Math.max(0.65, Math.min(1.0, (normalTicks * REPLAY_STEP_MS) / 11500)) : 0.85;
+  pushSeg(0, stretchStart, Math.round(normalRate * 100) / 100);
+
+  // Gear 2 (stretchStart .. wireStart): building slow-mo tension (~4s)
+  const stretchRate = photo ? 0.42 : 0.52;
+  pushSeg(stretchStart, wireStart, stretchRate);
+
+  // Gear 3 (wireStart .. finishEnd): dramatic slow-mo finish (0.25x on photo, 0.48x on clear win)
+  const wireRate = photo ? 0.25 : 0.48;
+  pushSeg(wireStart, finishEnd, wireRate);
+
+  // Cool-down tail after winner crosses
+  if (finishEnd < totalTicks) {
+    pushSeg(finishEnd, totalTicks, 2.5);
+  }
+
+  return segs.length > 0 ? segs : replay.pace;
+}
+
 /** Total 33ms timer steps required to play through the entire pace schedule. */
 export function totalStepsFor(
   pace: readonly PaceSegment[] | undefined,
