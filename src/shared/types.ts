@@ -65,6 +65,11 @@ export interface RaceEvent {
   highlight?: boolean;
   /** Set when the crowd caused this moment: show a 🔔 / 🥕 on that horse at tick `t`. */
   kind?: 'bell' | 'carrot';
+  /**
+   * What the crowd did to the horse (engine 1.3+, on every 🥕/🔔 event): 'boost' = carrots are keeping it faster,
+   * 'hesitate' = a short slowdown from the bell, 'stumble' = a big stumble from the bell. Absent on older races (= stumble for bells).
+   */
+  effect?: 'boost' | 'hesitate' | 'stumble';
   /** The horse this line is about, on every stumble (bell or not) and every 🥕/🔔 moment. */
   horseId?: number;
   /** Which part of the race this line belongs to (styles the HUD and the line). */
@@ -117,6 +122,8 @@ export interface CrowdImpact {
   carrotLengths: number;
   /** Stumbles caused by the bell (on top of the horse's normal stumbles). */
   bellStumbles: number;
+  /** Short hesitations caused by the bell (engine 1.3+). */
+  bellHesitations?: number;
 }
 
 export interface RaceResult {

@@ -6,7 +6,7 @@ import type { CrowdImpact, Fit, Horse, RaceCard, RaceEvent, RaceResult, Track } 
 import { buildReplay } from './replay.ts';
 
 /** Bump whenever a change could alter the outcome of an existing seed. Stored with every result. */
-export const ENGINE_VERSION = '1.2.0'; // 1.2: medium crowd strength by default; 1.1: snow/night, share-based carrots & bells
+export const ENGINE_VERSION = '1.3.0'; // 1.3: bells mostly cause short hesitations, carrot calls from ¼ length; 1.2: medium crowd strength by default; 1.1: snow/night, share-based carrots & bells
 
 export const RACE_LENGTH = 1000;
 const MAX_TICKS = 2000; // safety cap; real races finish in ~250–350 ticks
@@ -59,7 +59,10 @@ export type Tuning = {
   damping: number;
   /** Extra stamina if (nearly) every player carrots the same horse. */
   carrot: number;
-  /** Extra stumble chance per tick if (nearly) every player bells the same horse. */
+  /**
+   * Bell strength if (nearly) every player bells the same horse. Split in the engine into a small extra
+   * chance of a big stumble (BELL_STUMBLE_SHARE) and a bigger chance of a short hesitation (BELL_HESITATE_PER_BELL).
+   */
   bell: number;
 };
 
@@ -83,14 +86,24 @@ export const TUNING_LIMITS: Record<keyof Tuning, [number, number]> = {
   bell: [0, 0.05],
 };
 const STUMBLE_TICKS = 12;
+/** Part of the bell's strength that goes to big stumbles; the rest of the bell is hesitations. */
+const BELL_STUMBLE_SHARE = 0.5;
+/** Hesitation chance per tick = bell strength × this (at full share). */
+const BELL_HESITATE_PER_BELL = 3;
+/** A hesitation: a short loss of stride (about half a length), each one shown with a 🔔. */
+const HESITATE_TICKS = 6;
+const HESITATE_SPEED = 0.7;
+/** Ticks between two hesitations of the same horse, at least. */
+const HESITATE_GAP = 25;
 const STUMBLE_SPEED = 0.35;
 const MIN_SPEED = 0.8;
 /** Race units in one horse length (margins: ~4 ticks a length at ~4 units a tick). */
 /** Crowd shares are measured against at least this many players, so a tiny crowd can't act like a unanimous one. */
 const MIN_CROWD = 5;
 const LENGTH_UNITS = 16;
-/** Commentary calls a carrot "second wind" once it has saved this much ground. */
-const CARROT_CALL_LENGTHS = 1;
+/** A 🥕 pops once carrots have saved this much ground, then again after each further length (at most MAX_CARROT_CALLS). */
+const CARROT_CALL_LENGTHS = 0.25;
+const MAX_CARROT_CALLS = 3;
 
 // ---- Seeded randomness ----
 
@@ -163,11 +176,16 @@ export function simulateRace(
     const base = h.nerves === 'nervous' && conditions.crowd === 'loud' ? STUMBLE_BASE.nervousLoud : STUMBLE_BASE.normal;
     return base * surface.stumble[fitOf(h)];
   });
-  const stumbleChance = horses.map((_, i) => baseStumble[i] + tuning.bell * shareOf(effects.bells[i]) * confidence);
+  const bellPower = horses.map((_, i) => tuning.bell * shareOf(effects.bells[i]) * confidence);
+  const stumbleChance = horses.map((_, i) => baseStumble[i] + bellPower[i] * BELL_STUMBLE_SHARE);
+  const hesitateChance = bellPower.map((b) => b * BELL_HESITATE_PER_BELL);
   // Crowd impact tracking: observation only, never changes the race (no extra random draws).
   const carrotSaved = new Array<number>(n).fill(0);
-  const carrotCalled = new Array<boolean>(n).fill(false);
+  const carrotCalls = new Array<number>(n).fill(0);
   const bellStumbles = new Array<number>(n).fill(0);
+  const bellHesitations = new Array<number>(n).fill(0);
+  const hesitateLeft = new Array<number>(n).fill(0);
+  const lastHesitation = new Array<number>(n).fill(-Infinity);
 
   // frames[0] is the start line; frames[t] is the field after tick t. Event `t` indexes frames.
   const frames: number[][] = [pos.slice()];
@@ -189,9 +207,11 @@ export function simulateRace(
         v -= (progress - fatigue.start) * (STAMINA_CEILING - stamina[i]) * fatigueRate;
         if (carrotBonus[i] > 0) {
           carrotSaved[i] += (progress - fatigue.start) * carrotBonus[i] * fatigueRate;
-          if (!carrotCalled[i] && carrotSaved[i] >= CARROT_CALL_LENGTHS * LENGTH_UNITS) {
-            carrotCalled[i] = true;
-            events.push({ t, text: `🥕 Carrot power! ${h.name} finds a second wind!`, highlight: true, kind: 'carrot', horseId: h.id });
+          // Pops only when the carrots have really kept this horse faster: ¼ length saved, then each further length.
+          const next = (CARROT_CALL_LENGTHS + carrotCalls[i]) * LENGTH_UNITS;
+          if (carrotCalls[i] < MAX_CARROT_CALLS && carrotSaved[i] >= next) {
+            carrotCalls[i]++;
+            events.push({ t, text: `🥕 Carrot power! ${h.name} keeps going strong!`, highlight: true, kind: 'carrot', effect: 'boost', horseId: h.id });
           }
         }
       }
@@ -200,18 +220,29 @@ export function simulateRace(
       if (stumbleLeft[i] > 0) {
         v *= STUMBLE_SPEED;
         stumbleLeft[i]--;
+      } else if (hesitateLeft[i] > 0) {
+        v *= HESITATE_SPEED;
+        hesitateLeft[i]--;
       } else if (progress > 0.05 && progress < 0.95) {
+        // One roll per tick, as always (so a horse nobody belled runs exactly as before):
+        // [its own stumble][bell stumble][bell hesitation][nothing].
         const roll = rand();
+        const canHesitate = t - lastHesitation[i] >= HESITATE_GAP;
         if (roll < stumbleChance[i]) {
           stumbleLeft[i] = STUMBLE_TICKS;
           v *= STUMBLE_SPEED;
-          // Same single roll as always: below the horse's normal chance it's its own stumble; above it, the bell did it.
           if (roll >= baseStumble[i]) {
             bellStumbles[i]++;
-            events.push({ t, text: `🔔 The bell rings out! ${h.name} spooks and stumbles!`, highlight: true, kind: 'bell', horseId: h.id });
+            events.push({ t, text: `🔔 The bell rings out! ${h.name} spooks and stumbles!`, highlight: true, kind: 'bell', effect: 'stumble', horseId: h.id });
           } else {
             events.push({ t, text: `${h.name} takes a bad step and stumbles!`, horseId: h.id });
           }
+        } else if (canHesitate && roll < stumbleChance[i] + hesitateChance[i]) {
+          hesitateLeft[i] = HESITATE_TICKS - 1;
+          lastHesitation[i] = t;
+          v *= HESITATE_SPEED;
+          bellHesitations[i]++;
+          events.push({ t, text: `🔔 ${h.name} hears the bell and hesitates!`, kind: 'bell', effect: 'hesitate', horseId: h.id });
         }
       }
 
@@ -270,6 +301,7 @@ export function simulateRace(
       horseId: h.id,
       carrotLengths: Math.round((10 * carrotSaved[i]) / LENGTH_UNITS) / 10,
       bellStumbles: bellStumbles[i],
+      bellHesitations: bellHesitations[i],
       acted: (effects.carrots[i] ?? 0) > 0 || (effects.bells[i] ?? 0) > 0,
     }))
     .filter((x) => x.acted)

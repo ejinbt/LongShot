@@ -48,7 +48,7 @@ const SPECS: Spec[] = [
   },
   {
     name: 'runaway',
-    about: 'Winner clear by 5+ lengths: no PHOTO, about 20 s replay.',
+    about: 'Winner clear by 5+ lengths: no PHOTO, shortest replay (about 25-30 s).',
     crowd: { carrots: NONE, bells: NONE, players: 10, tips: [2, 2, 2, 2, 1, 1] },
     want: (r) => r.replay!.margin.lengths >= 5,
     tip: (r) => ({ horseId: r.order[3] }),
@@ -60,7 +60,7 @@ const SPECS: Spec[] = [
     crowd: { carrots: [0, 0, 0, 0, 14, 0], bells: NONE, players: 20, tips: [4, 3, 3, 3, 4, 3] },
     want: (r) => r.replay!.moments.some((m) => m.kind === 'carrot' && m.horseId === r.order[0] && m.gained >= 1),
     tip: (r) => ({ horseId: r.order[0], action: { kind: 'carrot', horseId: r.order[0] } }),
-    notes: ['Exactly the cut-ins in replay.moments (hold 0.4 s, zoom 1.5x, caption with count).'],
+    notes: ['Exactly the cut-ins in replay.moments (hold 0.4 s, zoom 1.5x, caption with count).', "Every other 🥕 event (effect 'boost'): small pop-up on that horse."],
   },
   {
     name: 'bell',
@@ -69,7 +69,7 @@ const SPECS: Spec[] = [
     want: (r) =>
       r.replay!.moments.some((m) => m.kind === 'bell' && r.frames[m.t].indexOf(Math.max(...r.frames[m.t])) === ids.indexOf(m.horseId)),
     tip: (r) => ({ horseId: r.order[1], action: { kind: 'bell', horseId: ids[0] } }),
-    notes: ['Bell cut-in: hop + "!" bubble, caption with count.'],
+    notes: ['Bell cut-in: hop + "!" bubble, caption with count.', "Every other 🔔 event: small pop-up (effect 'hesitate' = flinch, 'stumble' = hop)."],
   },
   {
     name: 'latechange',

@@ -46,11 +46,11 @@ test('the replay script never contradicts the race', () => {
   }
 });
 
-test('replays last about 20 s for a runaway and up to about 35 s for a close finish', () => {
+test('replays last about 30 s for a runaway and up to about 40 s for a close finish (short sprints a little less)', () => {
   for (const seed of SEEDS) {
     const r = race(seed);
     const secs = replaySeconds(r.replay!.pace);
-    assert.ok(secs >= REPLAY_SECONDS.runaway - 3 && secs <= REPLAY_SECONDS.close + 3, `seed ${seed}: ${secs.toFixed(1)} s`);
+    assert.ok(secs >= REPLAY_SECONDS.runaway - 6 && secs <= REPLAY_SECONDS.close + 3, `seed ${seed}: ${secs.toFixed(1)} s`);
   }
 });
 

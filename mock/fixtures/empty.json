@@ -4,14 +4,14 @@
   "winner": 4,
   "photo": false,
   "margin": "5½ lengths",
-  "seconds": 18.3,
+  "seconds": 25.3,
   "moments": 0,
   "myPlace": null,
   "notes": [
    "No crowd cut-ins, no carrot/bell pop-ups, no YOUR TIP marker."
   ]
  },
- "_engine": "1.2.0",
+ "_engine": "1.3.0",
  "card": {
   "day": 7,
   "dateUtc": "2026-12-07",
@@ -151,7 +151,7 @@
  },
  "result": {
   "day": 7,
-  "engineVersion": "1.2.0",
+  "engineVersion": "1.3.0",
   "seed": 900000,
   "order": [
    4,
@@ -2374,17 +2374,17 @@
     {
      "from": 0,
      "to": 11,
-     "rate": 0.18
+     "rate": 0.15
     },
     {
      "from": 11,
      "to": 157,
-     "rate": 0.57
+     "rate": 0.38
     },
     {
      "from": 157,
      "to": 199,
-     "rate": 0.3
+     "rate": 0.2
     },
     {
      "from": 199,

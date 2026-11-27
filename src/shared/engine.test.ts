@@ -178,7 +178,8 @@ test('crowd moments: bell and carrot calls name only the horse the crowd targete
     const duke = r.crowdImpact!.find((x) => x.horseId === 1)!;
     const bella = r.crowdImpact!.find((x) => x.horseId === 2)!;
     assert.equal(r.crowdImpact!.length, 2, 'impact lists only targeted horses');
-    assert.ok(duke.bellStumbles >= r.events.filter((e) => e.kind === 'bell').length, 'impact counts every bell stumble');
+    assert.ok(duke.bellStumbles + (duke.bellHesitations ?? 0) >= r.events.filter((e) => e.kind === 'bell').length, 'impact counts every bell moment (some come after the winner crosses)');
+    assert.ok(r.events.filter((e) => e.kind === 'carrot' && e.horseId === 2).length <= 3, 'at most 3 carrot pops per horse');
     assert.ok(bella.carrotLengths > 0, 'carrots save ground in a marathon');
   }
   assert.ok(bellCalls > 0, 'bells cause some stumbles');

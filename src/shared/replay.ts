@@ -14,7 +14,7 @@ const LENGTH_UNITS = 16;
 const PHASE_AT = { order: 50, settle: 200, move: 450, stretch: 750, wire: 950 } as const;
 
 /** Replay length targets (seconds of race, before the finish freeze). Close races get more time. */
-export const REPLAY_SECONDS = { runaway: 20, close: 35 } as const;
+export const REPLAY_SECONDS = { runaway: 30, close: 40 } as const;
 /** Margin (lengths) at or above which a race counts as a runaway, and at or below which it is "close". */
 const RUNAWAY_LENGTHS = 5;
 const CLOSE_LENGTHS = 0.25;

@@ -30,6 +30,14 @@ The server decides the race. The client only presents it.
   in the same order as `card.horses`. Races finish in about 250–350 ticks.
 - `RaceResult.events: RaceEvent[]`: commentary lines with tick `t`; `kind: 'carrot' | 'bell'` for crowd
   moments; `horseId` on every stumble and crowd moment.
+- Engine 1.3+: every 🥕/🔔 event also has `effect`:
+  - `'boost'`: the carrots are keeping that horse faster. The first one fires once they have saved ¼ length,
+    then one more per further length, at most 3 per horse.
+  - `'hesitate'`: a bell made it slow down for 6 ticks (to 70% speed, about half a length lost).
+  - `'stumble'`: a bell caused a big stumble (12 ticks at 35%). Rare.
+  No `effect` (older races) on a bell = stumble. Each one is a REAL speed change, so show the small pop-up on
+  that horse at tick `t` for every one: this is how players see the crowd working. Expect pop-ups in about
+  2 of 3 races with players, about 1–3 per race.
 - The replay loop is in `src/client/game.ts` (the `this.raceTimer = window.setInterval(…, 33)` block,
   about line 1720). It plays 1 tick every 33 ms, so a race lasts about 10 s today.
 - Photo-flash freeze (`isFreezeHold`, about line 1836), crowd pop-ups (`this.crowdPopups`), the HUD phase
@@ -135,7 +143,8 @@ done on the server. You render `events` as they come.
 - hold the frame 0.4 s, zoom 1.5× on that horse, burst particles,
 - caption: carrot → `🥕 ×{count} — the crowd's carrots kick in for {name}!`;
   bell → `🔔 ×{count} — {name} is rattled!` (a hop and a "!" bubble; never a fall, keep it comic).
-- Other `kind` events still get the small pop-up as now. Only `moments` get the big cut-in.
+- Every other `kind` event still gets the small pop-up (🥕 or 🔔 over the horse, about 1 s). Only `moments` get the big cut-in.
+- `hesitate`: a small flinch (no hop); `stumble`: the hop + "!" bubble. Never a fall.
 - `{name}` = `todayData.horses` name (already includes claimed names).
 
 **Done when:**
@@ -174,8 +183,8 @@ done on the server. You render `events` as they come.
 - [ ] Logged-out view shows them too.
 
 ### U8. Replay length
-Nothing extra to build: U3's `pace` sets the length. The server aims for about **20 s for a runaway and up
-to 35 s for a close finish** (tunable on our side). If you think a different length feels better, tell us
+Nothing extra to build: U3's `pace` sets the length. The server aims for about **30 s for a runaway and up
+to 40 s for a close finish** (short sprints come out a bit shorter, about 25 s) (tunable on our side). If you think a different length feels better, tell us
 the number; don't hard-code it in the client.
 
 ---

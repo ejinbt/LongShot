@@ -188,12 +188,12 @@ const P: Record<string, Pool> = {
   stumble: [
     '{H} takes a bad step and stumbles!',
     '{H} stumbles!',
-    '{H} loses footing!',
-    'Trouble for {H}, a stumble!',
-    '{H} trips and loses ground!',
-    '{H} slips!',
+    '{H} loses footing and stumbles!',
+    'Trouble! {H} stumbles!',
+    '{H} trips and stumbles!',
+    '{H} slips and stumbles!',
     '{H} pecks and stumbles!',
-    'Oh, {H} has stumbled!',
+    'Oh, {H} stumbles!',
   ],
   carrot: [
     '🥕 Carrot power! {H} finds a second wind!',
@@ -205,15 +205,35 @@ const P: Record<string, Pool> = {
     '🥕 {H} surges on carrot power!',
     '🥕 Crunch! {H} finds more!',
   ],
+  carrotMore: [
+    '🥕 More carrot power for {H}!',
+    '🥕 {H} is still running on carrots!',
+    '🥕 The carrots keep {H} going!',
+    "🥕 {H} isn't tiring, thanks to the crowd!",
+    '🥕 Still fresh! {H} keeps on going!',
+    '🥕 {H} keeps the pace on carrots!',
+    '🥕 Another carrot boost for {H}!',
+    '🥕 Crunch! {H} keeps it up!',
+  ],
   bell: [
     '🔔 The bell rings out! {H} spooks and stumbles!',
-    '🔔 Ding ding! {H} is rattled!',
-    '🔔 {H} jumps at the bell!',
-    '🔔 The crowd rings the bell at {H}!',
-    "🔔 That bell has spooked {H}!",
-    '🔔 {H} hears the bell and loses stride!',
-    '🔔 {H} is startled by the bell!',
-    '🔔 Bell! {H} hesitates!',
+    '🔔 That bell has spooked {H}, and it stumbles!',
+    '🔔 {H} jumps at the bell and stumbles!',
+    '🔔 Ding ding! {H} is rattled and stumbles!',
+    '🔔 {H} is startled by the bell, and stumbles!',
+    '🔔 The bell! {H} stumbles!',
+    '🔔 {H} spooks at the bell and stumbles!',
+    '🔔 Bell! {H} stumbles badly!',
+  ],
+  hesitate: [
+    '🔔 {H} hears the bell and hesitates!',
+    '🔔 Ding! {H} checks its stride!',
+    '🔔 {H} flinches at the bell!',
+    '🔔 Bell! {H} slows for a moment!',
+    '🔔 The crowd rings at {H}, and it hesitates!',
+    '🔔 {H} is distracted by the bell!',
+    '🔔 Ding ding! {H} loses a little ground!',
+    '🔔 {H} pricks its ears at the bell and eases!',
   ],
 };
 
@@ -321,11 +341,16 @@ export function callRace(result: RaceResult, ctx: CallContext): RaceCall {
   }
 
   // Facts from the engine, reworded with today's (possibly claimed) names.
+  const carrotSeen: number[] = [];
   for (const ev of result.events) {
     if (ev.horseId === undefined || ev.t > finish) continue;
     const i = ctx.horses.findIndex((h) => h.id === ev.horseId);
     if (i < 0) continue;
-    const slot = ev.kind ?? 'stumble';
+    // A bell hesitation and a bell stumble read differently; a repeat carrot says the carrots are still working.
+    const slot =
+      ev.kind === 'bell' ? (ev.effect === 'hesitate' ? 'hesitate' : 'bell')
+      : ev.kind === 'carrot' ? ((carrotSeen[i] = (carrotSeen[i] ?? 0) + 1) > 1 ? 'carrotMore' : 'carrot')
+      : 'stumble';
     const fact: RaceEvent = { ...ev, text: fill(pick(slot), { H: names[i] }), highlight: ev.highlight };
     facts.add(fact);
     out.push(fact);

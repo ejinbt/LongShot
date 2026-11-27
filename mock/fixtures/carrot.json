@@ -4,14 +4,15 @@
   "winner": 5,
   "photo": false,
   "margin": "7½ lengths",
-  "seconds": 18.8,
-  "moments": 1,
+  "seconds": 25.8,
+  "moments": 2,
   "myPlace": 1,
   "notes": [
-   "Exactly the cut-ins in replay.moments (hold 0.4 s, zoom 1.5x, caption with count)."
+   "Exactly the cut-ins in replay.moments (hold 0.4 s, zoom 1.5x, caption with count).",
+   "Every other 🥕 event (effect 'boost'): small pop-up on that horse."
   ]
  },
- "_engine": "1.2.0",
+ "_engine": "1.3.0",
  "card": {
   "day": 7,
   "dateUtc": "2026-12-07",
@@ -158,7 +159,7 @@
  },
  "result": {
   "day": 7,
-  "engineVersion": "1.2.0",
+  "engineVersion": "1.3.0",
   "seed": 907919,
   "order": [
    5,
@@ -205,6 +206,16 @@
     "size": "normal"
    },
    {
+    "t": 118,
+    "text": "🥕 King Midnight gets a carrot boost!",
+    "highlight": true,
+    "kind": "carrot",
+    "effect": "boost",
+    "horseId": 5,
+    "phase": "move",
+    "size": "normal"
+   },
+   {
     "t": 141,
     "text": "King Midnight is eating up the ground!",
     "horseId": 5,
@@ -212,17 +223,28 @@
     "size": "normal"
    },
    {
-    "t": 148,
-    "text": "🥕 King Midnight gets a carrot boost!",
-    "highlight": true,
-    "kind": "carrot",
+    "t": 150,
+    "text": "King Midnight goes past Duke Thunder!",
     "horseId": 5,
     "phase": "move",
     "size": "normal"
    },
    {
-    "t": 150,
-    "text": "King Midnight goes past Duke Thunder!",
+    "t": 155,
+    "text": "🥕 The carrots keep King Midnight going!",
+    "highlight": true,
+    "kind": "carrot",
+    "effect": "boost",
+    "horseId": 5,
+    "phase": "move",
+    "size": "normal"
+   },
+   {
+    "t": 177,
+    "text": "🥕 Still fresh! King Midnight keeps on going!",
+    "highlight": true,
+    "kind": "carrot",
+    "effect": "boost",
     "horseId": 5,
     "phase": "move",
     "size": "normal"
@@ -237,7 +259,7 @@
    },
    {
     "t": 232,
-    "text": "King Midnight in a canter, by 7½ lengths! That makes it 3-1 against Starlight Prism!",
+    "text": "King Midnight wins as they like, by 7½ lengths! 3-1 now against Starlight Prism!",
     "highlight": true,
     "size": "big",
     "horseId": 5,
@@ -3082,7 +3104,8 @@
    {
     "horseId": 5,
     "carrotLengths": 6,
-    "bellStumbles": 0
+    "bellStumbles": 0,
+    "bellHesitations": 0
    }
   ],
   "replay": {
@@ -3104,28 +3127,35 @@
    },
    "moments": [
     {
-     "t": 148,
+     "t": 118,
      "horseId": 5,
      "kind": "carrot",
      "count": 14,
-     "gained": 1
+     "gained": 3
+    },
+    {
+     "t": 155,
+     "horseId": 5,
+     "kind": "carrot",
+     "count": 14,
+     "gained": 0
     }
    ],
    "pace": [
     {
      "from": 0,
      "to": 11,
-     "rate": 0.18
+     "rate": 0.15
     },
     {
      "from": 11,
      "to": 180,
-     "rate": 0.66
+     "rate": 0.44
     },
     {
      "from": 180,
      "to": 222,
-     "rate": 0.3
+     "rate": 0.2
     },
     {
      "from": 222,
