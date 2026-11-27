@@ -20,6 +20,7 @@ class DerbySoundEngine {
   private gallopSurface: 'dry' | 'muddy' | 'snow' | 'night' = 'dry';
   private gallopIntensity = 0;
   private gallopSlowMo = 1;
+  private gallopVolume = 1;
 
   // Rain ambience state
   private rainSource: AudioBufferSourceNode | null = null;
@@ -371,7 +372,7 @@ class DerbySoundEngine {
   }
 
   /** Soft rhythmic triple-beat hoof cadence during the live race */
-  public startGallop(surface: boolean | 'dry' | 'muddy' | 'snow' | 'night') {
+  public startGallop(surface: boolean | 'dry' | 'muddy' | 'snow' | 'night', initialDelayMs = 120) {
     this.stopGallop();
     if (this.muted || !this.unlock()) return;
 
@@ -379,6 +380,7 @@ class DerbySoundEngine {
     this.gallopStep = 0;
     this.gallopIntensity = 0;
     this.gallopSlowMo = 1;
+    this.gallopVolume = 1;
 
     const scheduleNext = () => {
       if (this.muted || !this.ctx || this.ctx.state !== 'running') {
@@ -389,11 +391,12 @@ class DerbySoundEngine {
       const t = this.ctx.currentTime;
       const beat = this.gallopStep % 4;
       const slowFactor = Math.max(0.4, Math.min(1, this.gallopSlowMo));
+      const vol = Math.max(0, Math.min(1.2, this.gallopVolume));
       const pitchScale = 0.72 + 0.28 * slowFactor;
 
       // Classic horse gallop rhythm: da-da-DUM - (rest)
-      if (beat !== 3) {
-        const accent = beat === 2 ? 1.25 : 0.85;
+      if (beat !== 3 && vol > 0.05) {
+        const accent = (beat === 2 ? 1.25 : 0.85) * vol;
         const baseFreq =
           (this.gallopSurface === 'muddy' ? 95 : this.gallopSurface === 'snow' ? 104 : 122) * pitchScale;
         this.playWarmTone(t, 0.055 / Math.sqrt(slowFactor), baseFreq + beat * 12 * pitchScale, 46, 'triangle', 0.15 * accent, 420);
@@ -418,8 +421,8 @@ class DerbySoundEngine {
       this.gallopTimer = window.setTimeout(scheduleNext, delay);
     };
 
-    // Start hoofbeats right after the gate clang
-    this.gallopTimer = window.setTimeout(scheduleNext, 260);
+    // Start hoofbeats right as the horses break from the gate (or resume after PHOTO freeze)
+    this.gallopTimer = window.setTimeout(scheduleNext, Math.max(20, initialDelayMs));
   }
 
   public setGallopIntensity(progressZeroToOne: number) {
@@ -428,6 +431,10 @@ class DerbySoundEngine {
 
   public setGallopSlowMo(factor: number) {
     this.gallopSlowMo = Math.max(0.4, Math.min(1, factor));
+  }
+
+  public setGallopVolume(vol: number) {
+    this.gallopVolume = Math.max(0, Math.min(1.2, vol));
   }
 
   public stopGallop() {

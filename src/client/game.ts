@@ -1737,11 +1737,10 @@ class DerbyApp {
     if (hudPhase) hudPhase.textContent = 'GATES OPEN · FURLONG 1';
     if (commentary) commentary.textContent = "The gates burst open and they're off!";
 
-    // Gate-break micro-shake + bugle call + hoofbeat cadence + live crowd cheer!
+    // Gate-break micro-shake + bugle call + live crowd cheer (hoofbeats begin the instant the gates burst open!)
     if (theater) this.retriggerClass(theater, 'anim-shake');
     sound.playGateOpenAndBugle();
     sound.startRaceCrowd(this.todayData.conditions.crowd);
-    sound.startGallop(this.activeVisualTrack);
     sound.startWeatherForTrack(this.activeVisualTrack);
 
     let frameIdx = 0;
@@ -1841,6 +1840,7 @@ class DerbyApp {
         if (gateHoldMs <= 0 && !gateBurstFired) {
           gateBurstFired = true;
           this.trackRenderer.spawnGateBreakBurst();
+          sound.startGallop(this.activeVisualTrack, 60);
           if (theater) this.retriggerClass(theater, 'anim-shake');
         }
         this.raceRafId = window.requestAnimationFrame(loop);
@@ -1867,6 +1867,12 @@ class DerbyApp {
         if (photoHoldState.elapsedMs >= photoHoldState.holdMs) {
           document.getElementById('canvas-stage')?.classList.remove('photo-freeze');
           this.isFreezeHold = false;
+          // Resume hoofbeats for the remaining horses still galloping to the finish line!
+          if (photoHoldState.positions.some((p) => p < 1000)) {
+            sound.startGallop(this.activeVisualTrack, 40);
+            sound.setGallopIntensity(0.85);
+            sound.setGallopSlowMo(1);
+          }
           photoHoldState = null;
         }
         this.raceRafId = window.requestAnimationFrame(loop);
@@ -1876,6 +1882,7 @@ class DerbyApp {
       if (stepFloat >= totalSteps) {
         this.updateRunningOrderStrip(frames[frames.length - 1], this.resultData?.order);
         this.stopActiveRace();
+        sound.settleRaceCrowd();
         if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO FINISH' : 'OFFICIAL FINISH';
         if (commentary) commentary.textContent = 'Official finish confirmed at the wire!';
         callLineEl?.classList.remove('is-crowd-moment', 'is-big-call');
@@ -2073,8 +2080,6 @@ class DerbyApp {
           );
         }
 
-        sound.stopGallop();
-        sound.settleRaceCrowd();
         sound.playPhotoShutter();
         if (photoFlash) this.retriggerClass(photoFlash, 'fire');
 
@@ -2082,6 +2087,8 @@ class DerbyApp {
         const holdMs = replay?.photo ? 1200 : 450;
 
         if (isPhotoFreeze) {
+          // Pause hoofbeats only during the frozen PHOTO still frame (resumes when the freeze releases!)
+          sound.stopGallop();
           const freezeBadge = document.querySelector('#photo-freeze-hud .freeze-badge');
           if (freezeBadge) {
             freezeBadge.textContent = replay?.photo ? 'PHOTO' : 'PHOTO FINISH · WIRE CAPTURED';
@@ -2129,14 +2136,31 @@ class DerbyApp {
         isStretchOrWire && !atOrPastFinish
       );
 
-      // Update HUD phase name (U2) & synced slow-mo audio (~8 times/sec)
+      // Update HUD phase name (U2) & synced slow-mo + incoming-pack hoofbeat audio (~8 times/sec)
       hudUpdateAccum += dt;
       if (hudUpdateAccum >= 0.12) {
         hudUpdateAccum = 0;
         const progressPct = Math.min(100, Math.floor((exactTick / Math.max(1, frames.length - 1)) * 100));
-        sound.setGallopIntensity(progressPct / 100);
-        sound.setGallopSlowMo(isCinemaReplay && effectiveRate < 0.38 ? Math.max(0.32, effectiveRate * 1.45) : 1);
-        sound.setCrowdCheerIntensity(Math.min(1, progressPct / 100 + (isSlowMoStretch ? 0.25 : 0)));
+        const runningHorses = currentPositions.filter((p) => p < 1000).length;
+        if (runningHorses === 0) {
+          sound.stopGallop();
+          sound.settleRaceCrowd();
+        } else {
+          // Taper hoofbeat volume smoothly as horses cross the wire one by one (never silent while horses are still running!)
+          const packVol = runningHorses >= 5 ? 1 : 0.35 + (runningHorses / 6) * 0.65;
+          sound.setGallopVolume(packVol);
+          sound.setGallopIntensity(atOrPastFinish ? 0.85 : progressPct / 100);
+          sound.setGallopSlowMo(
+            !atOrPastFinish && isCinemaReplay && effectiveRate < 0.38
+              ? Math.max(0.32, effectiveRate * 1.45)
+              : 1
+          );
+          sound.setCrowdCheerIntensity(
+            atOrPastFinish
+              ? Math.max(0.45, 0.35 + (runningHorses / 6) * 0.55)
+              : Math.min(1, progressPct / 100 + (isSlowMoStretch ? 0.25 : 0))
+          );
+        }
         if (hudPhase) {
           const activePhase = phaseAtTick(currentTick, replay?.phases);
           if (activePhase) {
