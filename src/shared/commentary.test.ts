@@ -90,7 +90,9 @@ test('recently used lines are avoided when another variant exists', () => {
   const gate1 = first.events.find((e) => e.phase === 'gate')!.text;
   const gate2 = second.events.find((e) => e.phase === 'gate')!.text;
   assert.notEqual(gate1, gate2);
-  assert.ok(second.used.every((id) => !first.used.includes(id) || id.startsWith('tag.')), 'reused a recent line');
+  // Crowd facts can fire many times in one race and use up their pool; colour lines must not repeat.
+  const fact = /^(tag|hesitate|carrotMore|carrot|bell|stumble)\./;
+  assert.ok(second.used.every((id) => !first.used.includes(id) || fact.test(id)), 'reused a recent line');
 });
 
 test('the call is deterministic', () => {

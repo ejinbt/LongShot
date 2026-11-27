@@ -33,7 +33,7 @@ The server decides the race. The client only presents it.
 - Engine 1.3+: every 🥕/🔔 event also has `effect`:
   - `'boost'`: the carrots are keeping that horse faster. The first one fires once they have saved ¼ length,
     then one more per further length, at most 3 per horse.
-  - `'hesitate'`: a bell made it slow down for 6 ticks (to 70% speed, about half a length lost).
+  - `'hesitate'`: a bell made it slow down for 4 ticks (to 80% speed, about a quarter length lost).
   - `'stumble'`: a bell caused a big stumble (12 ticks at 35%). Rare.
   No `effect` (older races) on a bell = stumble. Each one is a REAL speed change, so show the small pop-up on
   that horse at tick `t` for every one: this is how players see the crowd working. Expect pop-ups in about

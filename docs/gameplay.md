@@ -1,0 +1,56 @@
+# Gameplay: what we learned from playing, and what to improve
+
+Ejin's notes from playtesting, plus the numbers behind them. **We decide and test these at the end**
+(before the Dec 3 feature freeze). Add new points at the bottom of "Open points".
+
+Every change to race outcomes needs `npm run sim` before and after: favourite wins about 40%, all-bell
+favourite still wins about 32/25/23% (5/20/50 players), all-carrot underdog wins about 8/22/31%.
+
+## Open points
+
+### 1. No close finishes: the winner is always far ahead (27 Nov)
+**Seen in play:** in every test race the winner was well clear of the rest. No race came down to the line.
+
+**It's the engine, not bad luck.** 3,000 races with no crowd (engine 1.3.0):
+
+| Winning margin | Share of races |
+|---|---|
+| under ½ length | 14% |
+| under 1 length | 27% |
+| under 2 lengths | 49% (median is 2 lengths) |
+| 5+ lengths | 11% |
+| photo finish (under a short head) | about 3.5% |
+
+So about 3 in 4 races are won by more than a length, and the lead rarely changes late (17.5% of races).
+
+**Likely causes (to check):**
+- Each horse's "good day / bad day" (`dayForm`, ±0.45 speed) is fixed for the whole race, so the gap
+  grows every tick from the start. Nothing pulls the field back together.
+- Tiring after `FATIGUE.start` spreads the field further: the fit horses pull away in the stretch.
+
+**Ideas to try (one at a time, sim after each):**
+- Smaller fixed `dayForm`, more of the luck as slow-changing drift during the race (a horse can have a
+  good spell and a bad spell), so leads can come and go.
+- Slight "pack" effect: horses far behind run a touch faster early, leaders a touch slower, fading out
+  by the stretch. Keeps them together until the finish, where the real differences decide it.
+- A late burst ("kick") for some horses in the final 20%, set by the seed, so the leader can be caught.
+- Goal to aim for: about 40-50% of races under 1 length, more late lead changes, same favourite and crowd
+  rates as now. Variety matters too: some runaways should stay.
+
+**Never:** make races close on purpose for the player's own horse (see the research report: near-miss
+design is the harmful pattern). Closeness must come from the race itself, for everyone.
+
+### 2. Bells were too rare to see (27 Nov), changed
+**Seen in play:** carrots popped up and the horse overtook others ("a great hook"), but no bell popped up.
+
+**Cause:** with 21 players a horse usually gets about 3 bells, which gave only about a 45% chance of even
+one hesitation.
+
+**Changed (engine 1.3.0, not yet tested on Reddit):** hesitations are now smaller and more frequent
+(4 ticks at 80% speed, about ¼ length each). 3 bells out of 21 players now show a 🔔 in 87% of races,
+1 bell in 45%. Bell power is the same as before (belled horse wins 20/19/17/15% with 1/3/5/10 bells,
+was 21/19/18/16%). **Test:** bell the favourite, add bots, run the race, look for the 🔔.
+
+## Things that work (keep)
+- Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
+  can see the crowd change the race.

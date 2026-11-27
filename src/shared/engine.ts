@@ -87,14 +87,14 @@ export const TUNING_LIMITS: Record<keyof Tuning, [number, number]> = {
 };
 const STUMBLE_TICKS = 12;
 /** Part of the bell's strength that goes to big stumbles; the rest of the bell is hesitations. */
-const BELL_STUMBLE_SHARE = 0.5;
+const BELL_STUMBLE_SHARE = 0.35;
 /** Hesitation chance per tick = bell strength × this (at full share). */
-const BELL_HESITATE_PER_BELL = 3;
-/** A hesitation: a short loss of stride (about half a length), each one shown with a 🔔. */
-const HESITATE_TICKS = 6;
-const HESITATE_SPEED = 0.7;
+const BELL_HESITATE_PER_BELL = 10;
+/** A hesitation: a short loss of stride (about a quarter length), each one shown with a 🔔. */
+const HESITATE_TICKS = 4;
+const HESITATE_SPEED = 0.8;
 /** Ticks between two hesitations of the same horse, at least. */
-const HESITATE_GAP = 25;
+const HESITATE_GAP = 20;
 const STUMBLE_SPEED = 0.35;
 const MIN_SPEED = 0.8;
 /** Race units in one horse length (margins: ~4 ticks a length at ~4 units a tick). */
