@@ -5,7 +5,8 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { conditionsFromSeed, crowdShares, simulateRace, ENGINE_VERSION } from '../shared/engine.ts';
+import { conditionsFromSeed, crowdShares, pointsFor, simulateRace, ENGINE_VERSION } from '../shared/engine.ts';
+import { explainRace, explainTip } from '../shared/why.ts';
 import { callRace } from '../shared/commentary.ts';
 import { replaySeconds } from '../shared/replay.ts';
 import { ROSTER } from '../shared/roster.ts';
@@ -166,11 +167,16 @@ for (const spec of SPECS) {
     players: spec.crowd.players,
     history: HORSES.map((h) => h.form),
   });
+  const why = explainRace(result, { horses: named, conditions, effects: spec.crowd, seed });
+  const shares = crowdShares(spec.crowd.tips ?? NONE);
+  const myPoints = tip ? pointsFor(place(result, tip.horseId) - 1, shares[ids.indexOf(tip.horseId)] ?? 0) : 0;
+  const myName = tip ? named.find((h) => h.id === tip.horseId)!.name : '';
   const full: RaceResult = {
     ...result,
     events: call.events,
     day: DAY,
-    ...(tip ? { myPlace: place(result, tip.horseId) } : {}),
+    ...(why.length ? { why } : {}),
+    ...(tip ? { myPlace: place(result, tip.horseId), myPoints, whyMine: explainTip(result, myName, tip.horseId, myPoints) } : {}),
   };
   const out = spec.old ? stripNew(full) : full;
   const s = result.replay!;

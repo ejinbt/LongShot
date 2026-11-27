@@ -2402,6 +2402,12 @@
     }
    ]
   },
-  "myPlace": 4
+  "why": [
+   "Lady Zoom loves the night lights.",
+   "Lady Zoom led all the way."
+  ],
+  "myPlace": 4,
+  "myPoints": 0,
+  "whyMine": "Your tip, Duke Thunder: finished 4th."
  }
 }

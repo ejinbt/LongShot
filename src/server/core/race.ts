@@ -6,6 +6,7 @@ import type { RaceResult, Tip } from '../../shared/types.ts';
 import { crowdShares, pointsFor, simulateRace } from '../../shared/engine.ts';
 import { podiumHay } from '../../shared/stable.ts';
 import { callRace } from '../../shared/commentary.ts';
+import { explainRace } from '../../shared/why.ts';
 import { displayNames } from './stable.ts';
 import { awardRaceHay, revokeDayHay } from './stable.ts';
 import { parseTip } from '../../shared/tip.ts';
@@ -57,8 +58,9 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
     const sim = simulateRace(card.horses, card.conditions, { carrots, bells, players: tips.length }, card.seed, tuning);
     // The race call: today's (claimed) names, real form history, and no lines repeated from the last 3 days.
     const names = await displayNames(day);
+    const named = card.horses.map((h) => ({ ...h, name: names.get(h.id) ?? h.name }));
     const call = callRace(sim, {
-      horses: card.horses.map((h) => ({ ...h, name: names.get(h.id) ?? h.name })),
+      horses: named,
       conditions: card.conditions,
       shares: crowdShares(counts),
       bells,
@@ -66,7 +68,9 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
       history: alignHistories(await Promise.all(card.horses.map(async (h) => parseNumbers(await redis.get(keys.form(h.id)))))),
       recent: await recentLines(day),
     });
-    const result: RaceResult = { ...sim, events: call.events, day, tuning: describeTuning(tuning) };
+    // "Why it happened": true lines, the crowd's effect measured by re-running the same seed without it.
+    const why = explainRace(sim, { horses: named, conditions: card.conditions, effects: { carrots, bells, players: tips.length }, seed: card.seed, tuning });
+    const result: RaceResult = { ...sim, events: call.events, day, tuning: describeTuning(tuning), ...(why.length ? { why } : {}) };
     await redis.hSet(keys.recentLines, { [String(day)]: JSON.stringify(call.used) });
 
     // Store the result FIRST: once it exists the card reads "finished" and new tips are refused.

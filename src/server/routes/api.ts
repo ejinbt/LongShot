@@ -10,7 +10,9 @@ import { getLeaderboard } from '../core/leaderboard.ts';
 import { shareResult } from '../core/comments.ts';
 import { getFlairOptIn, setFlairOptIn } from '../core/flair.ts';
 import { count, countVisitor } from '../core/stats.ts';
-import { claimStable, getStable, isSlot, onTipped } from '../core/stable.ts';
+import { claimStable, displayNames, getStable, isSlot, onTipped } from '../core/stable.ts';
+import { explainTip } from '../../shared/why.ts';
+import { ROSTER } from '../../shared/roster.ts';
 
 export const api = new Hono();
 
@@ -114,7 +116,10 @@ api.get('/result/:day', async (c) => {
     ]);
     const tip = parseStoredTip(tipRaw);
     if (tip) {
-      return c.json({ ...result, myPlace: result.order.indexOf(tip.horseId) + 1, myPoints: Number(pointsRaw) || 0 });
+      const myPoints = Number(pointsRaw) || 0;
+      const name = (await displayNames(day)).get(tip.horseId) ?? ROSTER.find((h) => h.id === tip.horseId)?.name ?? `#${tip.horseId}`;
+      const whyMine = result.replay ? explainTip(result, name, tip.horseId, myPoints) : '';
+      return c.json({ ...result, myPlace: result.order.indexOf(tip.horseId) + 1, myPoints, ...(whyMine ? { whyMine } : {}) });
     }
   }
   return c.json(result);

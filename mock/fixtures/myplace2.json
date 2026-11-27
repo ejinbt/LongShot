@@ -2678,6 +2678,12 @@
     }
    ]
   },
-  "myPlace": 2
+  "why": [
+   "Duke Thunder had a good day.",
+   "Duke Thunder led all the way."
+  ],
+  "myPlace": 2,
+  "myPoints": 20,
+  "whyMine": "Your tip, Starlight Prism: placed 2nd, +20 points."
  }
 }

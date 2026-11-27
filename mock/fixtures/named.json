@@ -3245,7 +3245,14 @@
     }
    ]
   },
-  "myPlace": 1
+  "why": [
+   "Starlight Prism has the stamina for a marathon.",
+   "Starlight Prism took the lead in furlong 4 of 6 and held it.",
+   "The 9 bells cost Duke Thunder: 5th instead of 4th."
+  ],
+  "myPlace": 1,
+  "myPoints": 98,
+  "whyMine": "Your tip, Starlight Prism: won, +98 points."
  },
  "stable": {
   "horses": {

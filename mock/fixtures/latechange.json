@@ -2672,6 +2672,12 @@
     }
    ]
   },
-  "myPlace": 1
+  "why": [
+   "Lady Zoom has the speed and stamina for a mile.",
+   "Lady Zoom was 2nd at the final stretch and ran down Duke Thunder."
+  ],
+  "myPlace": 1,
+  "myPoints": 90,
+  "whyMine": "Your tip, Lady Zoom: won, +90 points."
  }
 }

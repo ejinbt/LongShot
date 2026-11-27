@@ -3169,6 +3169,13 @@
     }
    ]
   },
-  "myPlace": 1
+  "why": [
+   "King Midnight has the stamina for a marathon.",
+   "King Midnight took the lead in furlong 4 of 6 and held it.",
+   "14 carrots from the crowd, but they didn't change the finish."
+  ],
+  "myPlace": 1,
+  "myPoints": 90,
+  "whyMine": "Your tip, King Midnight: won, +90 points."
  }
 }

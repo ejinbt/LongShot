@@ -81,6 +81,7 @@ async function resultsText(day: number, result: RaceResult): Promise<string> {
     '',
     `Full order: >!${result.order.map((id, i) => `${PLACE[i]} ${horseName(id)}`).join(' · ')}!<`,
     '',
+    ...(result.why?.length ? ['**Why it happened**', '', ...result.why.map((line) => `- >!${line}!<`), ''] : []),
     '*Reply to this comment with your result using the Share button in the game. Free prediction game, points only.*',
   ].join('\n');
 }

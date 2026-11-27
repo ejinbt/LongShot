@@ -3267,6 +3267,13 @@
     }
    ]
   },
-  "myPlace": 2
+  "why": [
+   "King Midnight has the stamina for a marathon.",
+   "King Midnight took the lead in furlong 4 of 6 and held it.",
+   "12 bells from the crowd, but they didn't change the finish."
+  ],
+  "myPlace": 2,
+  "myPoints": 20,
+  "whyMine": "Your tip, Starlight Prism: placed 2nd, +20 points."
  }
 }
