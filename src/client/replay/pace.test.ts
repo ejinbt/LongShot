@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tickAt, totalStepsFor, phaseAtTick, REPLAY_STEP_MS, PHASE_ORDER } from './pace.ts';
+import { tickAt, exactTickAt, interpolatePositions, totalStepsFor, phaseAtTick, REPLAY_STEP_MS, PHASE_ORDER } from './pace.ts';
 import type { RaceCard, RaceResult, ReplayPhase } from '../../shared/types.ts';
 
 interface FixtureJson {
@@ -52,6 +52,22 @@ test('tickAt is monotonic, hits finishTick, and clamps at total-1', () => {
   }
   assert.equal(prev, total - 1);
   assert.ok(sawFinish, 'must visit finishTick during slow-mo');
+});
+
+test('exactTickAt and interpolatePositions glide smoothly in slow-mo without altering integer frames', () => {
+  const frames = [
+    [0, 0, 0, 0, 0, 0],
+    [10, 20, 30, 40, 50, 60],
+    [20, 40, 60, 80, 100, 120],
+  ];
+  assert.deepEqual(interpolatePositions(frames, 1), [10, 20, 30, 40, 50, 60]);
+  assert.deepEqual(interpolatePositions(frames, 1.5), [15, 30, 45, 60, 75, 90]);
+
+  const slowPace = [{ from: 0, to: 3, rate: 0.25 }];
+  const a = exactTickAt(1, slowPace, 3);
+  const b = exactTickAt(2, slowPace, 3);
+  assert.equal(a.rate, 0.25);
+  assert.ok(b.tick > a.tick && b.tick - a.tick === 0.25, 'advances smoothly by 0.25 ticks per step');
 });
 
 test('tickAt total replay duration matches _expect.seconds within +/- 1s across all fixtures', () => {

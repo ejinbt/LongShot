@@ -53,7 +53,7 @@ import {
 } from './sprites/patterns.js';
 import { ICONS } from './sprites/icons.js';
 import { runningOrder } from './replay/order.js';
-import { tickAt, totalStepsFor, phaseAtTick, PHASE_LABELS, REPLAY_STEP_MS } from './replay/pace.js';
+import { exactTickAt, interpolatePositions, totalStepsFor, phaseAtTick, PHASE_LABELS, REPLAY_STEP_MS } from './replay/pace.js';
 import { spawnElementPixelBurst, launchVictoryConfetti, animateCounter } from './fx.js';
 import { sound } from './sound.js';
 
@@ -96,7 +96,7 @@ class DerbyApp {
 
   private trackRenderer!: RaceTrackRenderer;
   private canvasCtx!: CanvasRenderingContext2D;
-  private raceTimer: number | null = null;
+  private raceRafId: number | null = null;
   private freezeHoldTimer: number | null = null;
   private cutInTimer: number | null = null;
   private finishRevealTimer: number | null = null;
@@ -1778,14 +1778,33 @@ class DerbyApp {
       return;
     }
 
-    let step = 0;
+    let stepFloat = 0;
     let lastProcessedTick = -1;
+    let lastFrameTime = performance.now();
+    let hudUpdateAccum = 0;
+    let currentZoom = 1;
+    let currentDrama = 0;
+    let activeCutIn: {
+      horseId: number;
+      kind: 'carrot' | 'bell';
+      elapsedMs: number;
+      totalMs: number;
+    } | null = null;
 
-    this.raceTimer = window.setInterval(() => {
+    const easeOutCubic = (x: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+
+    const loop = (now: number) => {
+      if (!this.isRacing) return;
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
       // Hold dramatic photo-finish freeze frame (1.2s on PHOTO, 450ms legacy fallback)
-      if (this.isFreezeHold) return;
+      if (this.isFreezeHold) {
+        this.raceRafId = window.requestAnimationFrame(loop);
+        return;
+      }
 
-      if (step >= totalSteps) {
+      if (stepFloat >= totalSteps) {
         this.updateRunningOrderStrip(frames[frames.length - 1], this.resultData?.order);
         this.stopActiveRace();
         if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO FINISH' : 'OFFICIAL FINISH';
@@ -1799,7 +1818,12 @@ class DerbyApp {
         return;
       }
 
-      const currentTick = tickAt(step, replay?.pace, frames.length);
+      // Advance smoothly at 60fps; during a Crowd Cut-In, enter dreamy 0.14x bullet-time instead of freezing dead!
+      const cutInTimeMult = activeCutIn ? 0.14 : 1;
+      stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * cutInTimeMult;
+
+      const { tick: exactTick, rate: paceRate } = exactTickAt(stepFloat, replay?.pace, frames.length);
+      const currentTick = Math.floor(exactTick);
 
       // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
       const tickEvents: RaceEvent[] = [];
@@ -1868,61 +1892,93 @@ class DerbyApp {
         }
       }
 
-      const currentPositions = frames[currentTick];
+      const currentPositions = interpolatePositions(frames, exactTick);
       const atOrPastFinish = (finishTick >= 0 && currentTick >= finishTick) || currentPositions.some((p) => p >= 1000);
 
-      // U4: Crowd Cut-In (max 2 per race from replay.moments): 0.4s hold + 1.5x zoom + burst + caption
-      for (let mIdx = 0; mIdx < cutInMoments.length; mIdx++) {
-        if (firedMoments.has(mIdx)) continue;
-        const m = cutInMoments[mIdx];
-        if (currentTick >= m.t) {
-          firedMoments.add(mIdx);
-          const horseName =
-            this.todayData.horses.find((h) => h.id === m.horseId)?.name ?? `Horse #${m.horseId}`;
-          this.trackRenderer.triggerCheerBurst(m.horseId);
-          this.trackRenderer.render(this.canvasCtx, currentPositions, currentTick, {
-            isRacing: true,
-            finished: atOrPastFinish,
-            stumbleUntil: this.stumbleUntil,
-            crowdPopups: this.crowdPopups,
-            cutIn: { horseId: m.horseId, kind: m.kind },
-          });
-          this.updateRunningOrderStrip(currentPositions, atOrPastFinish ? this.resultData?.order : undefined);
-
-          if (m.kind === 'carrot') {
-            sound.playCarrotSurge();
-            if (cutInIcon) cutInIcon.innerHTML = ICONS.carrot;
-            if (cutInText) cutInText.textContent = `×${m.count} · the crowd's carrots kick in for ${horseName}!`;
-          } else {
-            sound.playBrassBell();
-            if (cutInIcon) cutInIcon.innerHTML = ICONS.bell;
-            if (cutInText) cutInText.textContent = `×${m.count} · ${horseName} is rattled!`;
+      // U4: Smoothly eased Crowd Cut-In (140ms ease-in -> 380ms bullet-time -> 140ms ease-out; max 2 per race)
+      if (!activeCutIn && !atOrPastFinish) {
+        for (let mIdx = 0; mIdx < cutInMoments.length; mIdx++) {
+          if (firedMoments.has(mIdx)) continue;
+          const m = cutInMoments[mIdx];
+          if (currentTick >= m.t) {
+            firedMoments.add(mIdx);
+            const horseName =
+              this.todayData.horses.find((h) => h.id === m.horseId)?.name ?? `Horse #${m.horseId}`;
+            this.trackRenderer.triggerCheerBurst(m.horseId);
+            if (m.kind === 'carrot') {
+              sound.playCarrotSurge();
+              if (cutInIcon) cutInIcon.innerHTML = ICONS.carrot;
+              if (cutInText) cutInText.textContent = `×${m.count} · the crowd's carrots kick in for ${horseName}!`;
+            } else {
+              sound.playBrassBell();
+              if (cutInIcon) cutInIcon.innerHTML = ICONS.bell;
+              if (cutInText) cutInText.textContent = `×${m.count} · ${horseName} is rattled!`;
+            }
+            cutInBanner?.classList.toggle('is-bell', m.kind === 'bell');
+            cutInBanner?.classList.remove('hidden');
+            activeCutIn = { horseId: m.horseId, kind: m.kind, elapsedMs: 0, totalMs: 660 };
+            break;
           }
-          cutInBanner?.classList.toggle('is-bell', m.kind === 'bell');
-          cutInBanner?.classList.remove('hidden');
-
-          this.isFreezeHold = true;
-          this.cutInTimer = window.setTimeout(() => {
-            cutInBanner?.classList.add('hidden');
-            this.isFreezeHold = false;
-            this.cutInTimer = null;
-          }, 400);
-          return;
         }
       }
+
+      // Compute smooth broadcast zoom & drama intensity
+      let targetZoom = 1;
+      let focusHorseId: number | null = null;
+      let targetDrama = 0;
+      let bellCutInHorseId: number | null = null;
+
+      if (activeCutIn) {
+        activeCutIn.elapsedMs += dt * 1000;
+        const { elapsedMs, totalMs } = activeCutIn;
+        const inMs = 140;
+        const outMs = 150;
+        let weight = 1;
+        if (elapsedMs < inMs) {
+          weight = easeOutCubic(elapsedMs / inMs);
+        } else if (elapsedMs > totalMs - outMs) {
+          weight = 1 - easeOutCubic((elapsedMs - (totalMs - outMs)) / outMs);
+        }
+        targetZoom = 1 + 0.48 * weight;
+        focusHorseId = activeCutIn.horseId;
+        targetDrama = 0.75 * weight;
+        if (activeCutIn.kind === 'bell' && elapsedMs < totalMs - outMs) {
+          bellCutInHorseId = activeCutIn.horseId;
+        }
+        if (elapsedMs >= totalMs) {
+          cutInBanner?.classList.add('hidden');
+          activeCutIn = null;
+        }
+      } else {
+        const activePhase = phaseAtTick(currentTick, replay?.phases);
+        if (activePhase === 'wire') {
+          targetZoom = replay?.photo ? 1.14 : 1.08;
+          targetDrama = replay?.photo ? 0.65 : 0.4;
+        } else if (activePhase === 'stretch') {
+          targetZoom = 1.06;
+          targetDrama = 0.28;
+        }
+      }
+
+      const zoomAlpha = 1 - Math.exp(-10 * dt);
+      currentZoom += (targetZoom - currentZoom) * zoomAlpha;
+      currentDrama += (targetDrama - currentDrama) * zoomAlpha;
 
       // Crossing the wire: capture telephoto print + trigger PHOTO freeze ONLY when replay.photo is true (or legacy fallback)
       if (atOrPastFinish && !flashFired) {
         flashFired = true;
-        this.photoFinishPositions = [...currentPositions];
-        this.photoFinishTick = currentTick;
+        cutInBanner?.classList.add('hidden');
+        activeCutIn = null;
+        const finishPositions = frames[Math.min(frames.length - 1, Math.max(0, finishTick >= 0 ? finishTick : currentTick))];
+        this.photoFinishPositions = [...finishPositions];
+        this.photoFinishTick = finishTick >= 0 ? finishTick : currentTick;
 
         const photoCanvas = document.getElementById('photo-finish-canvas') as HTMLCanvasElement | null;
         if (photoCanvas) {
           this.trackRenderer.renderPhotoFinishZoom(
             photoCanvas,
-            currentPositions,
-            currentTick,
+            finishPositions,
+            this.photoFinishTick,
             winnerId,
             this.stumbleUntil
           );
@@ -1943,15 +1999,19 @@ class DerbyApp {
           }
           if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO' : 'PHOTO FINISH · WIRE CAPTURED';
 
-          this.trackRenderer.render(this.canvasCtx, currentPositions, currentTick, {
+          this.trackRenderer.render(this.canvasCtx, finishPositions, this.photoFinishTick, {
             isRacing: true,
             finished: true,
             stumbleUntil: this.stumbleUntil,
             crowdPopups: this.crowdPopups,
             winnerId,
             showPhotoWire: true,
+            cameraZoom: Math.max(currentZoom, 1.12),
+            dramaIntensity: 0.7,
+            dt,
+            timeScale: 0.25,
           });
-          this.updateRunningOrderStrip(currentPositions, this.resultData?.order);
+          this.updateRunningOrderStrip(finishPositions, this.resultData?.order);
 
           const stage = document.getElementById('canvas-stage');
           stage?.classList.add('photo-freeze');
@@ -1962,25 +2022,33 @@ class DerbyApp {
             this.freezeHoldTimer = null;
           }, holdMs);
 
-          step++;
+          this.raceRafId = window.requestAnimationFrame(loop);
           return;
         }
       }
 
-      this.trackRenderer.render(this.canvasCtx, currentPositions, currentTick, {
+      this.trackRenderer.render(this.canvasCtx, currentPositions, exactTick, {
         isRacing: true,
         finished: atOrPastFinish,
         stumbleUntil: this.stumbleUntil,
         crowdPopups: this.crowdPopups,
         winnerId: atOrPastFinish ? winnerId : undefined,
+        timeScale: paceRate * cutInTimeMult,
+        dt,
+        cameraZoom: currentZoom,
+        focusHorseId,
+        dramaIntensity: currentDrama,
+        bellCutInHorseId,
       });
 
-      // Update 6-horse running-order strip every step so overtakes animate live (U1)
+      // Update 6-horse running-order strip smoothly on live interpolated positions (U1)
       this.updateRunningOrderStrip(currentPositions, atOrPastFinish ? this.resultData?.order : undefined);
 
-      // Update HUD phase name (U2) or legacy furlong progress fallback
-      if (step % 4 === 0) {
-        const progressPct = Math.min(100, Math.floor((currentTick / Math.max(1, frames.length - 1)) * 100));
+      // Update HUD phase name (U2) & audio intensity smoothly (~8 times/sec)
+      hudUpdateAccum += dt;
+      if (hudUpdateAccum >= 0.12) {
+        hudUpdateAccum = 0;
+        const progressPct = Math.min(100, Math.floor((exactTick / Math.max(1, frames.length - 1)) * 100));
         sound.setGallopIntensity(progressPct / 100);
         sound.setCrowdCheerIntensity(progressPct / 100);
         if (hudPhase) {
@@ -1994,8 +2062,10 @@ class DerbyApp {
         }
       }
 
-      step++;
-    }, REPLAY_STEP_MS);
+      this.raceRafId = window.requestAnimationFrame(loop);
+    };
+
+    this.raceRafId = window.requestAnimationFrame(loop);
   }
 
   private initRunningOrderStrip(tipId: number) {
@@ -2050,9 +2120,9 @@ class DerbyApp {
     document.getElementById('cutin-banner')?.classList.add('hidden');
     sound.stopGallop();
     sound.stopRaceCrowd();
-    if (this.raceTimer) {
-      window.clearInterval(this.raceTimer);
-      this.raceTimer = null;
+    if (this.raceRafId !== null) {
+      window.cancelAnimationFrame(this.raceRafId);
+      this.raceRafId = null;
     }
     if (this.freezeHoldTimer) {
       window.clearTimeout(this.freezeHoldTimer);

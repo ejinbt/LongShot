@@ -315,13 +315,14 @@ export class RaceTrackRenderer {
     }
   }
 
-  private updateParticles() {
+  private updateParticles(timeScale = 1) {
+    const scale = Math.max(0.05, Math.min(2, timeScale));
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += p.gravity;
-      p.life++;
+      p.x += p.vx * scale;
+      p.y += p.vy * scale;
+      p.vy += p.gravity * scale;
+      p.life += scale;
       if (p.life >= p.maxLife) {
         this.particles.splice(i, 1);
       }
@@ -341,12 +342,26 @@ export class RaceTrackRenderer {
       showPhotoWire?: boolean;
       snapCamera?: boolean;
       cutIn?: { horseId: number; kind: 'carrot' | 'bell' };
+      /** Smooth 60fps time scale (e.g. 0.25 in slow-mo, 1.0 normal) for particles & weather */
+      timeScale?: number;
+      /** Frame delta time in seconds for frame-rate-independent camera damping */
+      dt?: number;
+      /** Smoothly eased telephoto zoom (1.0 normal -> 1.10 stretch -> 1.48 cut-in) */
+      cameraZoom?: number;
+      /** Optional horseId to center eased zoom on (e.g. during crowd cut-in) */
+      focusHorseId?: number | null;
+      /** Broadcast drama intensity 0..1 for subtle edge speed-lines & vignette */
+      dramaIntensity?: number;
+      /** Horse id showing comic bell hop & exclamation during a bell cut-in */
+      bellCutInHorseId?: number | null;
     }
   ) {
     ctx.imageSmoothingEnabled = false;
     this.viewW = ctx.canvas.width || CANVAS_W;
+    const dt = Math.max(0.004, Math.min(0.05, opts.dt ?? 1 / 60));
+    const timeScale = Math.max(0.05, Math.min(2.5, opts.timeScale ?? 1));
 
-    // 1. Compute smooth pack-following camera X (adapts seamlessly to 260px portrait mobile & 440px desktop)
+    // 1. Critically-damped broadcast pack-following camera with smooth stretch look-ahead
     let maxPos = 0;
     let sumPos = 0;
     for (let i = 0; i < 6; i++) {
@@ -355,10 +370,12 @@ export class RaceTrackRenderer {
       sumPos += p;
     }
     const avgPos = sumPos / 6;
-    const focusProgress = (maxPos * 0.72 + avgPos * 0.28) / 1000;
+    const focusProgress = (maxPos * 0.76 + avgPos * 0.24) / 1000;
     const focusWorldX = START_WORLD_X + focusProgress * RUN_WORLD_DIST;
     const finishPad = Math.round(this.viewW * 0.22);
-    const leadAnchor = Math.round(this.viewW * 0.56);
+    // Smoothly shift anchor left during the final stretch so the checkered finish wire rushes into view
+    const stretchBlend = Math.max(0, Math.min(1, (focusProgress - 0.72) / 0.24));
+    const leadAnchor = this.viewW * (0.56 - stretchBlend * 0.08);
     const maxCamX = FINISH_WORLD_X - this.viewW + finishPad;
     const targetCamX = Math.max(0, Math.min(maxCamX, focusWorldX - leadAnchor));
 
@@ -369,29 +386,42 @@ export class RaceTrackRenderer {
     } else if (opts.finished && !opts.isRacing) {
       this.cameraX = maxCamX;
     } else {
-      this.cameraX += (targetCamX - this.cameraX) * 0.16;
+      const followRate = 6.5 + stretchBlend * 3.5;
+      const alpha = 1 - Math.exp(-followRate * dt);
+      this.cameraX += (targetCamX - this.cameraX) * alpha;
     }
 
-    const camX = Math.round(this.cameraX);
+    const camX = this.cameraX;
     const track = this.visualTrack;
     const isLoud = this.conditions.crowd === 'loud';
     const viewH = ctx.canvas.height || CANVAS_H;
     const yCrop = Math.max(0, CANVAS_H - viewH);
+    const activeZoom = opts.cameraZoom ?? (opts.cutIn ? 1.48 : 1);
+    const focusId = opts.focusHorseId ?? opts.cutIn?.horseId ?? null;
 
     ctx.save();
-    if (opts.cutIn) {
-      // U4: 1.5x dramatic zoom centered on the crowd-moment horse, clamped inside the canvas frame
-      const targetIdx = this.horses.findIndex((h) => h.id === opts.cutIn!.horseId);
-      if (targetIdx >= 0) {
-        const pos = positions[targetIdx] || 0;
-        const hx = Math.round(START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST - camX) + 16;
-        const hy = TRACK_TOP + targetIdx * LANE_H + 8 - yCrop;
-        const zoom = 1.5;
-        const tx = Math.max(this.viewW - this.viewW * zoom, Math.min(0, this.viewW / 2 - hx * zoom));
-        const ty = Math.max(viewH - viewH * zoom, Math.min(0, viewH / 2 - hy * zoom));
-        ctx.translate(tx, ty);
-        ctx.scale(zoom, zoom);
+    if (activeZoom > 1.002) {
+      let fxZoom = this.viewW * 0.56;
+      let fyZoom = TRACK_TOP + LANE_H * 3 - yCrop;
+      if (focusId !== null) {
+        const targetIdx = this.horses.findIndex((h) => h.id === focusId);
+        if (targetIdx >= 0) {
+          const pos = positions[targetIdx] || 0;
+          fxZoom = START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST - camX + 16;
+          fyZoom = TRACK_TOP + targetIdx * LANE_H + 8 - yCrop;
+        }
+      } else {
+        // Subtle broadcast stretch zoom focuses on the lead horse + finish wire
+        let leadIdx = 0;
+        for (let i = 1; i < 6; i++) if ((positions[i] || 0) > (positions[leadIdx] || 0)) leadIdx = i;
+        const pos = positions[leadIdx] || 0;
+        fxZoom = START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST - camX + 24;
+        fyZoom = TRACK_TOP + leadIdx * LANE_H + 8 - yCrop;
       }
+      const tx = Math.max(this.viewW - this.viewW * activeZoom, Math.min(0, this.viewW / 2 - fxZoom * activeZoom));
+      const ty = Math.max(viewH - viewH * activeZoom, Math.min(0, viewH / 2 - fyZoom * activeZoom));
+      ctx.translate(tx, ty);
+      ctx.scale(activeZoom, activeZoom);
     }
     if (yCrop > 0) ctx.translate(0, -yCrop);
 
@@ -423,7 +453,7 @@ export class RaceTrackRenderer {
 
     // 9. Update & Draw Horses + Hoof Particles (sorted top-to-bottom lane for natural 2.5D overlap)
     if (opts.isRacing) {
-      this.updateParticles();
+      this.updateParticles(timeScale * (dt * 30));
     }
 
     if (opts.finished && !this.finishBurstFired && opts.winnerId) {
@@ -447,9 +477,11 @@ export class RaceTrackRenderer {
 
       const pos = positions[i] || 0;
       const worldX = START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST;
-      const screenX = Math.round(worldX - camX);
+      const screenX = worldX - camX;
       // Slight vertical lift so horses sit nicely centered in each 23px lane with 2.5D depth
-      const isBellCutIn = opts.cutIn?.kind === 'bell' && opts.cutIn.horseId === horse.id;
+      const isBellCutIn =
+        (opts.cutIn?.kind === 'bell' && opts.cutIn.horseId === horse.id) ||
+        opts.bellCutInHorseId === horse.id;
       const screenY = TRACK_TOP + i * LANE_H - 3 - (isBellCutIn ? 4 : 0);
 
       let kind: HorseFrameKind = 'idle';
@@ -460,13 +492,13 @@ export class RaceTrackRenderer {
         if (isStumbling) {
           kind = 'stumble';
           frameIdx = Math.floor(tick / 3) % 2;
-          if (tick % 2 === 0) {
+          if (Math.random() < 0.35 * timeScale) {
             this.spawnHoofParticles(worldX, screenY, true);
           }
         } else {
           kind = 'gallop';
           frameIdx = Math.floor((tick + i * 2) / 2) % 6;
-          if ((tick + i) % 5 === 0) {
+          if (Math.random() < 0.14 * timeScale) {
             this.spawnHoofParticles(worldX, screenY, false);
           }
         }
@@ -652,6 +684,34 @@ export class RaceTrackRenderer {
     }
 
     ctx.restore();
+
+    // 11C. Cinematic broadcast edge speed-lines & subtle corner vignette during stretch / cut-ins
+    const drama = Math.max(0, Math.min(1, opts.dramaIntensity ?? 0));
+    if (drama > 0.05) {
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 248, 224, ${(drama * 0.24).toFixed(3)})`;
+      for (let i = 0; i < 8; i++) {
+        const yBand = i < 4 ? 6 + i * 9 : viewH - 18 - (i - 4) * 9;
+        const len = 18 + ((i * 13) % 24);
+        const speed = 14 + (i % 3) * 6;
+        const sx = (((i * 73) - tick * speed) % (this.viewW + len) + (this.viewW + len)) % (this.viewW + len) - len;
+        ctx.fillRect(Math.round(sx), yBand, len, 1);
+      }
+      // Gentle broadcast edge vignette
+      const vig = ctx.createRadialGradient(
+        this.viewW / 2,
+        viewH / 2,
+        Math.min(this.viewW, viewH) * 0.34,
+        this.viewW / 2,
+        viewH / 2,
+        Math.max(this.viewW, viewH) * 0.68
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, `rgba(12, 10, 8, ${(drama * 0.32).toFixed(3)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, this.viewW, viewH);
+      ctx.restore();
+    }
 
     // 12. Native Pixel Progress Radar Bar (pinned to bottom 7px of active canvas height)
     this.drawProgressRadar(ctx, positions);
