@@ -130,6 +130,9 @@
           <div class="racecard intro-card">
             <div class="card-silk-strip" id="intro-ribbon-bar" aria-hidden="true"></div>
             <div class="intro-body">
+              <div class="intro-gate-banner" id="intro-gate-banner" aria-hidden="true">
+                <canvas id="intro-gate-canvas" width="440" height="148"></canvas>
+              </div>
               <div class="intro-top">
                 <span class="brass-eyebrow">DAILY RACECARD</span>
                 <h2 class="intro-heading">How Daily Derby Works</h2>
@@ -284,6 +287,12 @@
                     <span id="label-bell">Bell</span>
                   </button>
                 </div>
+              </div>
+
+              <!-- Live Animated Selected-Horse Gallop Preview (Shown on tall/full-screen viewports, hidden on 512px inline) -->
+              <div class="paddock-gallop-strip" id="paddock-gallop-strip" aria-hidden="true">
+                <canvas id="paddock-gallop-canvas" width="380" height="72"></canvas>
+                <span class="paddock-gallop-tag" id="paddock-gallop-tag">LIVE TURF PREVIEW</span>
               </div>
             </div>
 

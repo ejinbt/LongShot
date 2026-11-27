@@ -2133,11 +2133,12 @@ body {
 
 .portrait-tile:hover {
   border-color: var(--tile-hover-border);
-  transform: translateY(-2px);
+  background: var(--tile-active-bg);
+  transform: none;
 }
 
 .portrait-tile:hover .tile-canvas {
-  transform: rotate(-2deg) scale(1.04);
+  transform: none;
 }
 
 .portrait-tile.active {
@@ -5021,6 +5022,8 @@ body {
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    padding: 4px 8px 0;
+    border-bottom: 4px solid var(--card-soft);
   }
 
   .selector-rail {
@@ -5060,12 +5063,22 @@ body {
     display: none;
   }
 
+  .club-brand {
+    gap: 4px;
+  }
+
+  .header-actions {
+    gap: 3px;
+  }
+
   .weather-stamp {
     flex-shrink: 0;
+    padding: 2px 4px;
+    min-width: fit-content;
   }
 
   .club-logo-img {
-    height: 22px;
+    height: 20px;
   }
 }
 
@@ -5552,6 +5565,72 @@ body {
 
   .results-spread {
     margin: auto 0;
+  }
+}
+
+/* Live Pixel-Art Banners (Shown on tall/full-screen viewports; hidden on 512px inline) */
+.intro-gate-banner {
+  width: 100%;
+  flex: 1 1 120px;
+  min-height: 110px;
+  max-height: 210px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  background: #1B1714;
+  box-shadow: 0 3px 0 var(--card-lip);
+}
+
+#intro-gate-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.paddock-gallop-strip {
+  position: relative;
+  width: 100%;
+  flex: 1 1 78px;
+  min-height: 74px;
+  max-height: 128px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1.5px solid var(--card-sub-border);
+  background: #1B1714;
+  margin-top: 2px;
+}
+
+#paddock-gallop-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.paddock-gallop-tag {
+  position: absolute;
+  left: 7px;
+  bottom: 5px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #FAF6EC;
+  background: rgba(20, 17, 14, 0.72);
+  padding: 2px 6px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+@media (max-height: 579px) {
+  .intro-gate-banner,
+  .paddock-gallop-strip {
+    display: none;
   }
 }
 

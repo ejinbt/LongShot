@@ -39,6 +39,7 @@ import {
 } from './sprites/accessories.js';
 import {
   RaceTrackRenderer,
+  renderSplashGateScene,
   normalizeVisualTrack,
   type VisualTrack,
   type CrowdPopup,
@@ -86,6 +87,10 @@ class DerbyApp {
   private stablePreviewAccId: AccessoryId | null = null;
   private stablePreviewTimer: number | null = null;
   private stablePreviewTick = 0;
+  private introGateTimer: number | null = null;
+  private introGateTick = 0;
+  private paddockGallopTimer: number | null = null;
+  private paddockGallopTick = 0;
 
   private trackRenderer!: RaceTrackRenderer;
   private canvasCtx!: CanvasRenderingContext2D;
@@ -282,6 +287,7 @@ class DerbyApp {
 
     void import('@devvit/web/client')
       .then((mod) => {
+        if (IS_MOCK_MODE) return;
         const client = mod as {
           getWebViewMode?: () => 'inline' | 'expanded';
           addWebViewModeListener?: (cb: (mode: 'inline' | 'expanded') => void) => void;
@@ -655,13 +661,18 @@ class DerbyApp {
     this.stopActiveRace();
     this.stopIdleLoop();
     this.stopCountdownLoop();
+    this.stopIntroGateLoop();
+    this.stopPaddockGallopLoop();
     if (screenId !== 'race') {
       sound.stopAllAmbience();
     }
 
-    if (screenId === 'paddock') {
+    if (screenId === 'intro') {
+      this.startIntroGateLoop();
+    } else if (screenId === 'paddock') {
       this.refreshLockedBannerAndRail();
       this.renderSpotlightHero(true);
+      this.startPaddockGallopLoop();
     } else if (screenId === 'race') {
       this.syncRaceCanvasResolution();
       window.requestAnimationFrame(() => {
@@ -1155,6 +1166,7 @@ class DerbyApp {
     }
 
     this.refreshActionButtons();
+    this.renderPaddockGallopFrame();
   }
 
   private refreshActionButtons() {
@@ -2331,17 +2343,17 @@ class DerbyApp {
     document.getElementById('btn-open-stable')?.addEventListener('click', (event) => {
       if (!this.todayData) return;
       sound.playCardFlip();
-      if (this.webViewMode === 'inline' && this.requestExpandedModeFn) {
+      if (!IS_MOCK_MODE && this.webViewMode === 'inline' && this.requestExpandedModeFn) {
         try {
           window.localStorage.setItem(
             STORAGE_OPEN_AFTER_EXPAND_KEY,
             JSON.stringify({ target: 'stable', ts: Date.now() })
           );
+          this.requestExpandedModeFn(event, 'game');
+          return;
         } catch {
-          // Ignore storage errors
+          // Fall through to open modal directly if expansion fails
         }
-        this.requestExpandedModeFn(event, 'game');
-        return;
       }
       this.openStableShopModal();
     });
@@ -3069,6 +3081,163 @@ class DerbyApp {
     body.textContent = lines.join(' · ');
     meta.textContent = 'Each runner has 4 daily cosmetic slots (Name, Head, Neck, Hooves) locked for the whole subreddit.';
     scrim.classList.remove('hidden');
+  }
+
+  private startIntroGateLoop() {
+    this.stopIntroGateLoop();
+    const canvas = document.getElementById('intro-gate-canvas') as HTMLCanvasElement | null;
+    if (!canvas || !this.todayData) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const draw = () => {
+      if (this.currentScreen !== 'intro') return;
+      renderSplashGateScene(
+        ctx,
+        this.todayData.horses,
+        this.todayData.conditions,
+        this.introGateTick,
+        this.activeVisualTrack,
+        extractOutfitsFromStable(this.stableState.horses)
+      );
+      this.introGateTick++;
+    };
+    draw();
+    this.introGateTimer = window.setInterval(draw, 120);
+  }
+
+  private stopIntroGateLoop() {
+    if (this.introGateTimer !== null) {
+      window.clearInterval(this.introGateTimer);
+      this.introGateTimer = null;
+    }
+  }
+
+  private startPaddockGallopLoop() {
+    this.stopPaddockGallopLoop();
+    this.paddockGallopTick = 0;
+    this.renderPaddockGallopFrame();
+    this.paddockGallopTimer = window.setInterval(() => {
+      if (this.currentScreen !== 'paddock') return;
+      this.paddockGallopTick++;
+      this.renderPaddockGallopFrame();
+    }, 95);
+  }
+
+  private stopPaddockGallopLoop() {
+    if (this.paddockGallopTimer !== null) {
+      window.clearInterval(this.paddockGallopTimer);
+      this.paddockGallopTimer = null;
+    }
+  }
+
+  private renderPaddockGallopFrame() {
+    const canvas = document.getElementById('paddock-gallop-canvas') as HTMLCanvasElement | null;
+    const tagEl = document.getElementById('paddock-gallop-tag');
+    if (!canvas || !this.todayData) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const horse = this.todayData.horses.find((h) => h.id === this.selectedHorseId) || this.todayData.horses[0];
+    if (!horse) return;
+
+    const track = this.activeVisualTrack;
+    const trackWord = this.getTrackLabel(track).toUpperCase();
+    if (tagEl) tagEl.textContent = `#${horse.id} ${horse.name.toUpperCase()} · ${trackWord} TURF`;
+
+    ctx.imageSmoothingEnabled = false;
+    const w = canvas.width;
+    const h = canvas.height;
+    const t = this.paddockGallopTick;
+
+    // Sky band
+    ctx.fillStyle =
+      track === 'night'
+        ? '#121B33'
+        : track === 'snow'
+          ? '#C8D9E8'
+          : track === 'muddy'
+            ? '#707D89'
+            : '#BDD4E4';
+    ctx.fillRect(0, 0, w, 26);
+
+    // Subtle stars on night sky
+    if (track === 'night') {
+      ctx.fillStyle = '#FFF3C4';
+      for (let i = 0; i < 16; i++) {
+        const sx = (i * 29 + 11) % w;
+        const sy = 3 + ((i * 7) % 16);
+        ctx.fillRect(sx, sy, 1, 1);
+      }
+    }
+
+    // Distant rolling turf hedge
+    ctx.fillStyle = track === 'night' ? '#172A1C' : track === 'snow' ? '#DCE8F2' : '#3C6B37';
+    ctx.fillRect(0, 22, w, 12);
+
+    // Scrolling white paddock rail + posts
+    const postStep = 28;
+    const scrollOffset = (t * 6) % postStep;
+    ctx.fillStyle = track === 'night' ? '#D6C8A9' : '#FAF6EC';
+    ctx.fillRect(0, 29, w, 2);
+    for (let x = -scrollOffset; x < w + postStep; x += postStep) {
+      ctx.fillRect(x, 26, 2, 10);
+    }
+
+    // Track dirt/mud/snow surface
+    ctx.fillStyle =
+      track === 'muddy'
+        ? '#674B32'
+        : track === 'snow'
+          ? '#E1ECF5'
+          : track === 'night'
+            ? '#4C3929'
+            : '#BC9261';
+    ctx.fillRect(0, 34, w, h - 34);
+
+    // Scrolling turf specks & rail lines for crisp motion feel
+    ctx.fillStyle =
+      track === 'muddy'
+        ? '#4D3622'
+        : track === 'snow'
+          ? '#C3D6E6'
+          : track === 'night'
+            ? '#38291D'
+            : '#9F774B';
+    const speckStep = 36;
+    const speckOff = (t * 8) % speckStep;
+    for (let x = -speckOff; x < w + speckStep; x += speckStep) {
+      ctx.fillRect(x, 42, 6, 1);
+      ctx.fillRect(x + 14, 56, 8, 1);
+      ctx.fillRect(x + 24, 64, 5, 1);
+    }
+
+    // Selected horse galloping smoothly in the center with full equipped Stable Shop gear!
+    const scale = 2.2;
+    const drawX = Math.round(w / 2 - (32 * scale) / 2);
+    const drawY = 16;
+    drawHorseSprite(ctx, horse.id, 'gallop', t % 6, drawX, drawY, scale, {
+      showShadow: true,
+      showNumber: true,
+      outfit: this.getHorseOutfit(horse.id),
+    });
+
+    // Subtle weather overlay (rain streaks or snowflakes)
+    if (track === 'muddy') {
+      ctx.fillStyle = 'rgba(205, 224, 240, 0.45)';
+      for (let i = 0; i < 18; i++) {
+        const rx = ((i * 27 - t * 9) % w + w) % w;
+        const ry = (i * 17 + t * 7) % h;
+        ctx.fillRect(rx, ry, 1, 5);
+      }
+    } else if (track === 'snow') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      for (let i = 0; i < 20; i++) {
+        const sx = ((i * 23 - t * 3) % w + w) % w;
+        const sy = (i * 19 + t * 3) % h;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    }
   }
 
   private renderStablePreview() {
