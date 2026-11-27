@@ -74,6 +74,27 @@ arrive. Check with `npm run sim` (favourite rate, carrot underdog rate) and the 
 For reference, real races: a sprint (5–6 furlongs) takes about 1 minute, a mile about 1 min 35 s, the
 Derby (1½ miles) about 2 min 35 s, the Grand National (about 4 miles, jumps) about 9 minutes.
 
+### 5. Moderator horse editor: the subreddit names its own horses (27 Nov), idea
+**Why:** fans care about a race when they feel connected to a side (your national team, not two random
+clubs). A claimed username only gives one player that link. If the moderators name the six horses after
+the subreddit's own things (a movie sub names them after actors, a Marvel sub after characters, any sub
+after its running memes), the whole community gets it, and every subreddit gets its own version.
+The underdog story writes itself: "Doctor Doom" against a powerless "Elena", the crowd carrots Elena home.
+Mods only, so no trolls.
+
+**Proposal (Claude):**
+- Names only. Each horse keeps its stats, so balance doesn't change. The mod chooses which slot gets
+  which name (Doom on the speed-5 horse, Elena on the weakest).
+- The card shows each horse's type ("the speedster", "the stayer", "mud lover") so the strong one and the
+  underdog are obvious.
+- Applies from the next race day (today's card is frozen); form and history stay with the slot.
+- Post ⋯ menu, moderators only: about 20 characters per name, Reddit's word filter, "reset to default names".
+
+**To decide:** keep the Stable Shop name claim (it would cover a mod's name for a day), make it rarer, or
+drop it. Our own demo uses made-up names, not real people or Marvel characters.
+**Work:** small backend (form, stored names, used in card, race call, why lines, comments); moderate UI
+(Alen: use the card's names everywhere, no hardcoded names, show the type label).
+
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
