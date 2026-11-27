@@ -440,6 +440,7 @@ export async function claimStableItem(payload: {
         horses: store.horses,
         myClaimedNameDay: store.myClaimedNameDay,
         myStyledHorseIds: store.myStyledHorseIds,
+        streak: store.streak ?? 0,
         available: true,
       };
     }
@@ -476,6 +477,7 @@ export async function claimStableItem(payload: {
       horses: store.horses,
       myClaimedNameDay: store.myClaimedNameDay,
       myStyledHorseIds: store.myStyledHorseIds,
+      streak: store.streak ?? 0,
       available: true,
     };
   }
@@ -501,6 +503,7 @@ export async function claimStableItem(payload: {
     horses: data.horses ?? {},
     myClaimedNameDay: data.myClaimedNameDay,
     myStyledHorseIds: data.myStyledHorseIds ?? [],
+    streak: typeof data.streak === 'number' ? data.streak : undefined,
     available: true,
   };
 }

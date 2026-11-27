@@ -1,5 +1,6 @@
 import type { RaceCard, CrowdView, RaceResult, RaceEvent, Leaderboard, Tip } from '../shared/types.js';
 import { pointsFor } from '../shared/engine.js';
+import { podiumHay, TIP_HAY } from '../shared/stable.js';
 import {
   IS_MOCK_MODE,
   fetchToday,
@@ -1162,25 +1163,27 @@ class DerbyApp {
     }
 
     this.lockedTip = candidateTip;
+    const prevHay = this.stableState.hay;
     if (IS_MOCK_MODE) {
       this.savePersistedTip(this.todayData.day, this.lockedTip);
-      const hayGain = awardMockHay(this.todayData.day, 'tip', 20);
-      if (hayGain.awarded > 0) {
-        this.stableState.hay = hayGain.hay;
-        this.refreshHayUI();
-        window.setTimeout(() => sound.playHayEarn(), 260);
-      }
+      awardMockHay(this.todayData.day, 'tip', TIP_HAY);
     }
 
-    // Crowd picks unlock right after tipping on the live server!
-    try {
-      const freshCrowd = await fetchCrowd(this.todayData.day);
-      if (freshCrowd) {
-        this.crowdData = freshCrowd;
-        this.refreshRailCrowdBadges();
+    // Crowd picks and tip Hay/streak update right after tipping on the live server
+    const [freshCrowd, freshStable] = await Promise.all([
+      fetchCrowd(this.todayData.day).catch(() => null),
+      fetchStableState(this.todayData.day).catch(() => null),
+    ]);
+    if (freshCrowd) {
+      this.crowdData = freshCrowd;
+      this.refreshRailCrowdBadges();
+    }
+    if (freshStable && freshStable.available) {
+      this.stableState = freshStable;
+      this.refreshHayUI();
+      if (freshStable.hay > prevHay) {
+        window.setTimeout(() => sound.playHayEarn(), 260);
       }
-    } catch {
-      // Keep existing crowd state if unavailable
     }
 
     this.refreshLockedBannerAndRail();
@@ -1904,9 +1907,9 @@ class DerbyApp {
           );
           this.userBasePoints += ptsEarned;
           this.retriggerClass(mastheadScore, 'bump');
-          const podiumHay = userWon ? ptsEarned : userRank === 2 ? 50 : userRank === 3 ? 30 : 0;
-          if (podiumHay > 0) {
-            const hayGain = awardMockHay(this.todayData.day, 'result', podiumHay);
+          const hayReward = podiumHay(userRank - 1, ptsEarned);
+          if (hayReward > 0) {
+            const hayGain = awardMockHay(this.todayData.day, 'result', hayReward);
             if (hayGain.awarded > 0) {
               this.stableState.hay = hayGain.hay;
               this.refreshHayUI();
@@ -1932,6 +1935,24 @@ class DerbyApp {
             // Keep existing masthead score if refresh fails
           });
       }
+    }
+
+    // Refresh live Hay balance & stable state after race settlement on Reddit
+    if (!IS_MOCK_MODE) {
+      const prevHay = this.stableState.hay;
+      void fetchStableState(this.todayData.day)
+        .then((freshStable) => {
+          if (!freshStable.available) return;
+          this.stableState = freshStable;
+          this.refreshHayUI();
+          if (freshStable.hay > prevHay) {
+            const mastheadHay = document.getElementById('masthead-hay');
+            if (mastheadHay) this.retriggerClass(mastheadHay, 'bump');
+          }
+        })
+        .catch(() => {
+          // Keep existing stable state if refresh fails
+        });
     }
 
     const podiumList = document.getElementById('podium-list');
