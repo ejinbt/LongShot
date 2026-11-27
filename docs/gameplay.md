@@ -90,8 +90,17 @@ Mods only, so no trolls.
 - Applies from the next race day (today's card is frozen); form and history stay with the slot.
 - Post ⋯ menu, moderators only: about 20 characters per name, Reddit's word filter, "reset to default names".
 
-**To decide:** keep the Stable Shop name claim (it would cover a mod's name for a day), make it rarer, or
-drop it. Our own demo uses made-up names, not real people or Marvel characters.
+**Players suggest, moderators approve (Ejin's follow-up, Claude agrees):** drop the instant username claim
+(500 Hay, own username, one day). Instead:
+1. A player taps "Suggest a name" on a horse (their hero, a meme) and pays Hay.
+2. It goes to a mod queue (post ⋯ menu "Review horse names"): name, horse, who suggested it. Approve / Reject.
+3. Rejected: Hay refunded. Not reviewed in 3 days: refunded automatically (quiet subs).
+4. Approved: runs from the next race day for a set time (a week?), credited "named by u/…", then back to the
+   mod's name or the next approved one.
+5. Mods can still set names directly.
+Pre-approval keeps user text off a horse the whole sub sees until a mod has looked at it.
+Accessories stay as they are. Our own demo uses made-up names, not real people or Marvel characters.
+**Still to decide:** Hay price, how long an approved name lasts, one pending suggestion per player.
 **Work:** small backend (form, stored names, used in card, race call, why lines, comments); moderate UI
 (Alen: use the card's names everywhere, no hardcoded names, show the type label).
 
