@@ -71,6 +71,8 @@ export const keys = {
   namers: (day: number) => `day:${day}:namers`,
   /** userId -> Hay earned that day (tip + podium), so a test reset can take it back. */
   hayLog: (day: number) => `day:${day}:hayLog`,
+  /** Time (ms) of the daily job's last run: proof the cron is firing (shown in usage stats). */
+  lastTick: 'derby:lastTick',
 } as const;
 
 /** Per-day data (tips, counts, cards, results) expires after 30 days, per the Devvit data rules. */

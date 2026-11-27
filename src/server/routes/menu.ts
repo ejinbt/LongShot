@@ -122,6 +122,11 @@ menu.post('/stats', async (c) => {
         ` · shop ${s.styled} styled, ${s.named} named, ${s.haySpent} Hay spent · ${errors} errors`
     );
   }
+  const lastTick = Number(await redis.get(keys.lastTick)) || 0;
+  const job = lastTick
+    ? `Daily job last ran ${Math.round((now - lastTick) / 60_000)} min ago (${new Date(lastTick).toISOString().slice(0, 16)} UTC).`
+    : 'Daily job has not run yet.';
+  lines.unshift(job);
   console.log(`[stats] ${lines.join(' | ')}`);
   return c.json<UiResponse>({
     showForm: {
