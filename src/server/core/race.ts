@@ -5,6 +5,8 @@ import { redis } from '@devvit/web/server';
 import type { RaceResult, Tip } from '../../shared/types.ts';
 import { crowdShares, pointsFor, simulateRace } from '../../shared/engine.ts';
 import { podiumHay } from '../../shared/stable.ts';
+import { callRace } from '../../shared/commentary.ts';
+import { displayNames } from './stable.ts';
 import { awardRaceHay, revokeDayHay } from './stable.ts';
 import { parseTip } from '../../shared/tip.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
@@ -53,7 +55,19 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
 
     const tuning = await getTuning();
     const sim = simulateRace(card.horses, card.conditions, { carrots, bells, players: tips.length }, card.seed, tuning);
-    const result: RaceResult = { ...sim, day, tuning: describeTuning(tuning) };
+    // The race call: today's (claimed) names, real form history, and no lines repeated from the last 3 days.
+    const names = await displayNames(day);
+    const call = callRace(sim, {
+      horses: card.horses.map((h) => ({ ...h, name: names.get(h.id) ?? h.name })),
+      conditions: card.conditions,
+      shares: crowdShares(counts),
+      bells,
+      players: tips.length,
+      history: alignHistories(await Promise.all(card.horses.map(async (h) => parseNumbers(await redis.get(keys.form(h.id)))))),
+      recent: await recentLines(day),
+    });
+    const result: RaceResult = { ...sim, events: call.events, day, tuning: describeTuning(tuning) };
+    await redis.hSet(keys.recentLines, { [String(day)]: JSON.stringify(call.used) });
 
     // Store the result FIRST: once it exists the card reads "finished" and new tips are refused.
     await redis.set(keys.result(day), JSON.stringify(result));
@@ -100,6 +114,7 @@ export async function resetRace(day: number): Promise<{ hadResult: boolean; tips
   }
 
   await deleteResultsComment(day);
+  await redis.hDel(keys.recentLines, [String(day)]);
   await revokeDayHay(day); // tip + podium Hay of this day (re-tipping earns it again)
   await redis.del(
     keys.result(day),
@@ -171,6 +186,27 @@ async function recordForm(order: number[]): Promise<void> {
     history.push(place + 1);
     await redis.set(key, JSON.stringify(history.slice(-FORM_HISTORY)));
   }
+}
+
+/** Commentary line ids used on the 3 race days before `day`. */
+async function recentLines(day: number): Promise<string[]> {
+  const days = [day - 1, day - 2, day - 3].filter((d) => d >= 1).map(String);
+  if (days.length === 0) return [];
+  const raw = await redis.hMGet(keys.recentLines, days);
+  return raw.flatMap((r) => {
+    try {
+      const ids: unknown = JSON.parse(r ?? '[]');
+      return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Form histories line up race by race from the newest end; trim all to the shortest so they stay aligned. */
+function alignHistories(histories: number[][]): number[][] {
+  const len = Math.min(...histories.map((h) => h.length));
+  return histories.map((h) => h.slice(h.length - len));
 }
 
 function parseNumbers(value: string | null | undefined): number[] {

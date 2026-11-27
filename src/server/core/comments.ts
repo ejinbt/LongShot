@@ -9,11 +9,17 @@ import { crowdShares, pointsFor } from '../../shared/engine.ts';
 import { ROSTER } from '../../shared/roster.ts';
 import { parseTip } from '../../shared/tip.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
+import { displayNames } from './stable.ts';
 
 const CLAIM_TIMEOUT_MS = 2 * 60 * 1000;
 const PLACE = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
-const horseName = (id: number) => ROSTER.find((h) => h.id === id)?.name ?? `Horse ${id}`;
+const baseName = (id: number) => ROSTER.find((h) => h.id === id)?.name ?? `Horse ${id}`;
+/** Horse names as raced that day (claimed names from the Stable Shop win). */
+async function namesFor(day: number): Promise<(id: number) => string> {
+  const claimed = await displayNames(day);
+  return (id) => claimed.get(id) ?? baseName(id);
+}
 
 /**
  * Posts (once) the app's results comment on `day`'s race post and stickies it.
@@ -57,6 +63,7 @@ async function resultsText(day: number, result: RaceResult): Promise<string> {
   const counts = await redis.hGetAll(keys.counts(day));
   const players = Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0);
   const winner = result.order[0];
+  const horseName = await namesFor(day);
   const backed = players > 0 ? Math.round((100 * (Number(counts[String(winner)]) || 0)) / players) : 0;
 
   // Everything that gives the result away is in Reddit spoiler tags (>!…!<), so the replay isn't spoiled.
@@ -117,6 +124,7 @@ async function postShare(day: number, userId: string, horseId: number, resultJso
   const points = Number(await redis.hGet(keys.dayPoints(day), userId)) || pointsFor(place, await shareOf(day, horseId));
 
   // The text is built here from stored data, never taken from the client.
+  const horseName = await namesFor(day);
   const text = `I tipped **${horseName(horseId)}** on Race Day ${day}: >!finished ${PLACE[place] ?? '?'}, +${points} points!< 🐎`;
   const comment = await reddit.submitComment({ id: parent, text, runAs: 'USER' });
 

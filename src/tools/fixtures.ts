@@ -5,7 +5,8 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { conditionsFromSeed, simulateRace, ENGINE_VERSION } from '../shared/engine.ts';
+import { conditionsFromSeed, crowdShares, simulateRace, ENGINE_VERSION } from '../shared/engine.ts';
+import { callRace } from '../shared/commentary.ts';
 import { replaySeconds } from '../shared/replay.ts';
 import { ROSTER } from '../shared/roster.ts';
 import type { CrowdView, Horse, RaceCard, RaceResult, Tip } from '../shared/types.ts';
@@ -152,8 +153,22 @@ for (const spec of SPECS) {
     watched: false,
     ...(tip ? { myTip: tip } : {}),
   };
+  // The real race call, as the server makes it (claimed names from the fixture's Stable state).
+  const named = HORSES.map((h) => {
+    const claim = (spec.stable?.[h.id] as { customName?: { name: string } } | undefined)?.customName;
+    return claim ? { ...h, name: claim.name } : h;
+  });
+  const call = callRace(result, {
+    horses: named,
+    conditions,
+    shares: crowdShares(spec.crowd.tips ?? NONE),
+    bells: spec.crowd.bells,
+    players: spec.crowd.players,
+    history: HORSES.map((h) => h.form),
+  });
   const full: RaceResult = {
     ...result,
+    events: call.events,
     day: DAY,
     ...(tip ? { myPlace: place(result, tip.horseId) } : {}),
   };

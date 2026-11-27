@@ -168,29 +168,46 @@
   "events": [
    {
     "t": 0,
-    "text": "The gates burst open and they're off!",
+    "text": "The stalls open under the lights and they break!",
     "highlight": true
    },
    {
-    "t": 21,
-    "text": "Lady Zoom sets the early pace."
+    "t": 8,
+    "text": "King Midnight misses the break.",
+    "horseId": 5
    },
    {
-    "t": 167,
-    "text": "Final stretch! Lady Zoom leads, Starlight Prism is closing!",
+    "t": 17,
+    "text": "Early order: Lady Zoom, Starlight Prism, Sir Biscuit, Bella Rose, Duke Thunder, King Midnight."
+   },
+   {
+    "t": 58,
+    "text": "Lady Zoom looks full of running.",
+    "horseId": 4
+   },
+   {
+    "t": 81,
+    "text": "Lady Zoom is in their element on this night track.",
+    "horseId": 4
+   },
+   {
+    "t": 157,
+    "text": "Lady Zoom is running away with it!",
+    "horseId": 4,
     "highlight": true
    },
    {
     "t": 181,
-    "text": "🔔 The bell rings out! Duke Thunder spooks and stumbles!",
+    "text": "🔔 That bell has spooked Duke Thunder!",
     "highlight": true,
     "kind": "bell",
     "horseId": 1
    },
    {
     "t": 211,
-    "text": "Lady Zoom wins by 5½ lengths!",
-    "highlight": true
+    "text": "Lady Zoom strolls home by 5½ lengths! Built for the night track!",
+    "highlight": true,
+    "horseId": 4
    }
   ],
   "frames": [

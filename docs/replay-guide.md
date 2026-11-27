@@ -197,7 +197,8 @@ the number; don't hard-code it in the client.
 }
 ```
 
-Fields from later backend phases (`phase`/`size` on events, `why`, `whyMine`, `headlines`, `mood`) appear
+Shipped so far: `replay` (phase 1) and `phase`/`size` on every event with the new race call (phase 2).
+Fields from later backend phases (`why`, `whyMine`, `headlines`, `mood`) appear
 in the fixtures as each phase ships; regenerate with `npm run fixtures` after pulling.
 
 Note: in plain mock mode (`npm run dev:ui` without `?fixture=`) the client already runs the real engine

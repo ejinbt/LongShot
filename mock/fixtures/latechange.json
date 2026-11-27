@@ -168,26 +168,67 @@
   "events": [
    {
     "t": 0,
-    "text": "The gates burst open and they're off!",
-    "highlight": true
+    "text": "The bell, the gates, and they're running!",
+    "highlight": true,
+    "phase": "gate",
+    "size": "normal"
    },
    {
-    "t": 21,
-    "text": "Duke Thunder sets the early pace."
+    "t": 8,
+    "text": "Duke Thunder jumps best of all.",
+    "horseId": 1,
+    "phase": "gate",
+    "size": "normal"
    },
    {
-    "t": 188,
-    "text": "Final stretch! Duke Thunder leads, Lady Zoom is closing!",
-    "highlight": true
+    "t": 18,
+    "text": "Duke Thunder sets the pace. Lady Zoom next, then Sir Biscuit, Starlight Prism, King Midnight, and Bella Rose at the back.",
+    "phase": "order",
+    "size": "normal"
+   },
+   {
+    "t": 62,
+    "text": "Duke Thunder has them all on the stretch.",
+    "horseId": 1,
+    "phase": "settle",
+    "size": "normal"
+   },
+   {
+    "t": 87,
+    "text": "Bella Rose is toiling.",
+    "horseId": 2,
+    "phase": "settle",
+    "size": "normal"
+   },
+   {
+    "t": 174,
+    "text": "It's Duke Thunder and Lady Zoom, head to head!",
+    "horseId": 1,
+    "highlight": true,
+    "size": "big",
+    "phase": "stretch"
+   },
+   {
+    "t": 235,
+    "text": "Watch Lady Zoom, getting closer to Duke Thunder!",
+    "horseId": 4,
+    "size": "big",
+    "phase": "wire"
    },
    {
     "t": 239,
-    "text": "Lady Zoom takes the lead!"
+    "text": "Lady Zoom digs in!",
+    "horseId": 4,
+    "size": "big",
+    "phase": "wire"
    },
    {
     "t": 251,
-    "text": "Lady Zoom wins by a head!",
-    "highlight": true
+    "text": "Lady Zoom by a head, what a finish! No surprises!",
+    "highlight": true,
+    "size": "big",
+    "horseId": 4,
+    "phase": "wire"
    }
   ],
   "frames": [

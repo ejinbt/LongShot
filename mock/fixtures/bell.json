@@ -172,42 +172,97 @@
   "events": [
    {
     "t": 0,
-    "text": "The gates burst open and they're off!",
-    "highlight": true
+    "text": "Off they go, all six away!",
+    "highlight": true,
+    "phase": "gate",
+    "size": "normal"
    },
    {
-    "t": 21,
-    "text": "Duke Thunder sets the early pace."
+    "t": 8,
+    "text": "Bella Rose fumbles the start.",
+    "horseId": 2,
+    "phase": "gate",
+    "size": "normal"
+   },
+   {
+    "t": 17,
+    "text": "Duke Thunder takes them along from Sir Biscuit and Starlight Prism. Lady Zoom and King Midnight follow, Bella Rose trails.",
+    "phase": "order",
+    "size": "normal"
+   },
+   {
+    "t": 57,
+    "text": "Nothing is going better than Duke Thunder.",
+    "horseId": 1,
+    "phase": "settle",
+    "size": "normal"
+   },
+   {
+    "t": 80,
+    "text": "Bella Rose doesn't look happy back there.",
+    "horseId": 2,
+    "phase": "settle",
+    "size": "normal"
+   },
+   {
+    "t": 136,
+    "text": "Here comes King Midnight!",
+    "horseId": 5,
+    "phase": "move",
+    "size": "normal"
    },
    {
     "t": 160,
-    "text": "Sir Biscuit takes a bad step and stumbles!",
-    "horseId": 3
+    "text": "Sir Biscuit loses footing!",
+    "horseId": 3,
+    "phase": "move",
+    "size": "normal"
+   },
+   {
+    "t": 178,
+    "text": "Duke Thunder opens up!",
+    "horseId": 1,
+    "highlight": true,
+    "size": "big",
+    "phase": "stretch"
    },
    {
     "t": 190,
-    "text": "🔔 The bell rings out! Duke Thunder spooks and stumbles!",
+    "text": "🔔 Ding ding! Duke Thunder is rattled!",
     "highlight": true,
     "kind": "bell",
-    "horseId": 1
+    "horseId": 1,
+    "phase": "stretch",
+    "size": "big"
    },
    {
     "t": 198,
-    "text": "Starlight Prism takes the lead!"
-   },
-   {
-    "t": 201,
-    "text": "Final stretch! Starlight Prism leads, Duke Thunder is closing!",
-    "highlight": true
+    "text": "Starlight Prism answers the call!",
+    "horseId": 6,
+    "size": "big",
+    "phase": "stretch"
    },
    {
     "t": 241,
-    "text": "King Midnight takes the lead!"
+    "text": "King Midnight finds more!",
+    "horseId": 5,
+    "size": "big",
+    "phase": "stretch"
+   },
+   {
+    "t": 247,
+    "text": "Starlight Prism is closing fast on King Midnight!",
+    "horseId": 6,
+    "size": "big",
+    "phase": "wire"
    },
    {
     "t": 261,
-    "text": "King Midnight wins by three-quarters of a length!",
-    "highlight": true
+    "text": "King Midnight hangs on by three-quarters of a length! That makes it 3-1 against Starlight Prism!",
+    "highlight": true,
+    "size": "big",
+    "horseId": 5,
+    "phase": "wire"
    }
   ],
   "frames": [

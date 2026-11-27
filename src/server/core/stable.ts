@@ -122,6 +122,17 @@ export async function getStable(day: number, userId: string | undefined): Promis
   };
 }
 
+/** Today's horse names: a claimed name (the claimer's username) replaces the horse's own for that race day. */
+export async function displayNames(day: number): Promise<Map<number, string>> {
+  const names = new Map<number, string>();
+  for (const [field, raw] of Object.entries(await redis.hGetAll(keys.stable(day)))) {
+    const [horse, slot] = field.split(':');
+    const claim = parseClaim(raw);
+    if (slot === 'name' && claim?.name) names.set(Number(horse), claim.name);
+  }
+  return names;
+}
+
 // ---------- Spending ----------
 
 export type ClaimRequest = { userId: string; username: string; day: number; horseId: number; slot: Slot; accessoryId?: string };

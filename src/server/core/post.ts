@@ -75,7 +75,9 @@ export async function featurePost(post: Post, day: number, newest: boolean): Pro
     await post.sticky();
     await redis.set(keys.pinnedPost, post.id);
   } catch (error) {
-    console.error(`[post] day ${day}: could not pin ${post.id}`, error);
+    // 409 = already pinned, or the subreddit's 2 pin slots are busy for a moment: not worth a stack trace.
+    if (String(error).includes('409')) console.log(`[post] day ${day}: pin skipped for ${post.id} (409: already pinned or slots full)`);
+    else console.error(`[post] day ${day}: could not pin ${post.id}`, error);
   }
 }
 

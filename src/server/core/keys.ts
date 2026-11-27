@@ -73,6 +73,8 @@ export const keys = {
   hayLog: (day: number) => `day:${day}:hayLog`,
   /** Time (ms) of the daily job's last run: proof the cron is firing (shown in usage stats). */
   lastTick: 'derby:lastTick',
+  /** day -> JSON string[]: commentary line ids used that day (the call avoids repeating the last 3 days). */
+  recentLines: 'derby:recentLines',
 } as const;
 
 /** Per-day data (tips, counts, cards, results) expires after 30 days, per the Devvit data rules. */

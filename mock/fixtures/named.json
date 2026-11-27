@@ -168,53 +168,104 @@
   "events": [
    {
     "t": 0,
-    "text": "The gates burst open and they're off!",
-    "highlight": true
+    "text": "The stalls open and they break!",
+    "highlight": true,
+    "phase": "gate",
+    "size": "normal"
+   },
+   {
+    "t": 8,
+    "text": "Duke Thunder is first to find stride.",
+    "horseId": 1,
+    "phase": "gate",
+    "size": "normal"
    },
    {
     "t": 13,
-    "text": "Starlight Prism takes a bad step and stumbles!",
-    "horseId": 6
+    "text": "Starlight Prism stumbles!",
+    "horseId": 6,
+    "phase": "order",
+    "size": "normal"
    },
    {
-    "t": 21,
-    "text": "Duke Thunder sets the early pace."
+    "t": 17,
+    "text": "Early order: Duke Thunder, Sir Biscuit, TurfWizard, Lady Zoom, Starlight Prism, King Midnight.",
+    "phase": "order",
+    "size": "normal"
    },
    {
     "t": 58,
-    "text": "Starlight Prism takes a bad step and stumbles!",
-    "horseId": 6
+    "text": "Starlight Prism loses footing!",
+    "horseId": 6,
+    "phase": "settle",
+    "size": "normal"
+   },
+   {
+    "t": 60,
+    "text": "Duke Thunder has them all on the stretch.",
+    "horseId": 1,
+    "phase": "settle",
+    "size": "normal"
+   },
+   {
+    "t": 84,
+    "text": "Hard work for King Midnight already.",
+    "horseId": 5,
+    "phase": "settle",
+    "size": "normal"
+   },
+   {
+    "t": 144,
+    "text": "Here comes Starlight Prism!",
+    "horseId": 6,
+    "phase": "move",
+    "size": "normal"
    },
    {
     "t": 156,
-    "text": "Sir Biscuit takes a bad step and stumbles!",
-    "horseId": 3
+    "text": "Sir Biscuit pecks and stumbles!",
+    "horseId": 3,
+    "phase": "move",
+    "size": "normal"
    },
    {
     "t": 177,
-    "text": "🥕 Carrot power! King Midnight finds a second wind!",
+    "text": "🥕 The carrots kick in for King Midnight!",
     "highlight": true,
     "kind": "carrot",
-    "horseId": 5
+    "horseId": 5,
+    "phase": "move",
+    "size": "normal"
+   },
+   {
+    "t": 189,
+    "text": "Into the stretch, Duke Thunder and Starlight Prism side by side!",
+    "horseId": 1,
+    "highlight": true,
+    "size": "big",
+    "phase": "stretch"
    },
    {
     "t": 194,
-    "text": "Starlight Prism takes the lead!"
+    "text": "Starlight Prism fights back!",
+    "horseId": 6,
+    "size": "big",
+    "phase": "stretch"
    },
    {
     "t": 196,
-    "text": "Sir Biscuit takes a bad step and stumbles!",
-    "horseId": 3
-   },
-   {
-    "t": 204,
-    "text": "Final stretch! Starlight Prism leads, Duke Thunder is closing!",
-    "highlight": true
+    "text": "Oh, Sir Biscuit has stumbled!",
+    "horseId": 3,
+    "phase": "stretch",
+    "size": "big"
    },
    {
     "t": 265,
-    "text": "Starlight Prism wins by 2 lengths!",
-    "highlight": true
+    "text": "Starlight Prism gets there by 2 lengths! 2-2 now against King Midnight!",
+    "highlight": true,
+    "size": "big",
+    "horseId": 6,
+    "phase": "wire"
    }
   ],
   "frames": [

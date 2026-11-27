@@ -45,7 +45,7 @@ export async function restartDerby(): Promise<{ posts: number; days: number }> {
   await redis.del(...ROSTER.map((h) => keys.form(h.id)));
   await redis.del(
     keys.latestDay, keys.raceClaims, keys.postClaims, keys.commentClaims, keys.season, keys.userNames,
-    keys.pinnedPost, keys.sweepCursor, keys.tuning, keys.flairOptIn, keys.hay, keys.streak, keys.nameDay,
+    keys.pinnedPost, keys.sweepCursor, keys.tuning, keys.flairOptIn, keys.hay, keys.streak, keys.nameDay, keys.recentLines,
     keys.launchDate
   );
 
