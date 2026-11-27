@@ -1380,7 +1380,12 @@ class DerbyApp {
         preraceHint.textContent = 'Tips closed, race starting';
       } else {
         const tipsterText = this.crowdData ? ` · ${this.crowdData.players} tipsters` : '';
-        preraceHint.textContent = `Gates open at 00:00${tipsterText}`;
+        // Real post time in the viewer's own clock (00:00 UTC is 04:00 in the UAE, 05:30 in India).
+        const closesMs = this.todayData.closesAt ? new Date(this.todayData.closesAt).getTime() : NaN;
+        const gateTime = Number.isFinite(closesMs)
+          ? new Date(closesMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : '00:00';
+        preraceHint.textContent = `Gates open at ${gateTime}${tipsterText}`;
       }
     }
 
