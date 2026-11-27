@@ -27,7 +27,7 @@ export default defineConfig(({ command }) => {
     publicDir: '../../public',
     resolve: { alias },
     server: {
-      port: 3000,
+      port: 5173, // not 3000: Windows reserves ports 2992-3191 on some machines (EACCES)
       open: '/game.html',
     },
   };
