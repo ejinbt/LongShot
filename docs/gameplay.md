@@ -46,11 +46,21 @@ design is the harmful pattern). Closeness must come from the race itself, for ev
 **Cause:** with 21 players a horse usually gets about 3 bells, which gave only about a 45% chance of even
 one hesitation.
 
-**Changed (engine 1.3.0, not yet tested on Reddit):** hesitations are now smaller and more frequent
+**Changed (engine 1.3.0, tested on Reddit 27 Nov: 🔔 seen):** hesitations are now smaller and more frequent
 (4 ticks at 80% speed, about ¼ length each). 3 bells out of 21 players now show a 🔔 in 87% of races,
 1 bell in 45%. Bell power is the same as before (belled horse wins 20/19/17/15% with 1/3/5/10 bells,
 was 21/19/18/16%). **Test:** bell the favourite, add bots, run the race, look for the 🔔.
 
+### 3. Starlight Prism wins a lot (27 Nov)
+**Seen in play:** bells popped on Starlight and she still won. Fun ("so goated"), but check she isn't too strong.
+
+**Numbers** (3,000 races, no crowd): Starlight Prism 24%, Duke Thunder 20%, King Midnight 18%,
+Lady Zoom 16%, Bella Rose 11%, Sir Biscuit 10%. An even field would be about 17% each.
+
+**To decide:** keep a "star" horse (it gives the crowd a target to bell, and upsets feel bigger), or
+pull her and Duke down a little and lift Bella and Sir Biscuit. Form over days also moves this.
+
 ## Things that work (keep)
+- Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
   can see the crowd change the race.
