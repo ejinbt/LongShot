@@ -69,10 +69,19 @@ async function initSplash() {
     const condEl = document.getElementById('splash-conditions');
     const timerEl = document.getElementById('splash-timer');
 
+    const isClosed =
+      today.status === 'closed' ||
+      (!IS_MOCK_MODE &&
+        today.status === 'open' &&
+        Boolean(today.closesAt) &&
+        Date.now() >= new Date(today.closesAt).getTime());
+
     if (dayEl) dayEl.textContent = `DAY ${String(today.day).padStart(2, '0')}`;
     if (timerEl) {
       if (today.status === 'finished') {
         timerEl.textContent = 'OFFICIAL';
+      } else if (isClosed) {
+        timerEl.textContent = 'TIPS CLOSED';
       } else if (today.closesAt) {
         const diffSec = Math.max(0, Math.floor((new Date(today.closesAt).getTime() - Date.now()) / 1000));
         if (Number.isFinite(diffSec) && diffSec > 0) {
@@ -80,8 +89,17 @@ async function initSplash() {
           const mins = Math.floor((diffSec % 3600) / 60);
           timerEl.textContent = hrs > 0 ? `POST IN ${hrs}H ${mins}M` : `POST IN ${mins}M`;
         } else {
-          timerEl.textContent = 'POST TIME';
+          timerEl.textContent = 'TIPS CLOSED';
         }
+      }
+    }
+
+    const openBtn = document.getElementById('btn-open-game');
+    if (openBtn) {
+      if (today.status === 'finished') {
+        openBtn.textContent = 'Watch Official Race';
+      } else if (isClosed) {
+        openBtn.textContent = 'Tips closed, race starting';
       }
     }
 

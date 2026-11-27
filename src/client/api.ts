@@ -30,8 +30,12 @@ export async function fetchToday(): Promise<RaceCard> {
       name: HORSE_PALETTES[h.id]?.name ?? h.name,
     }));
     const params = new URLSearchParams(window.location.search);
-    if (params.get('status') === 'finished') {
-      card.status = 'finished';
+    const statusParam = params.get('status');
+    if (statusParam === 'finished' || statusParam === 'closed') {
+      card.status = statusParam;
+    }
+    if (card.status === 'closed') {
+      card.closesAt = Date.now() - 1000;
     }
     const watchedKey = `${STORAGE_MOCK_WATCHED_PREFIX}${card.day}`;
     if (params.get('watched') === 'false') {

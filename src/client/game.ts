@@ -135,6 +135,12 @@ class DerbyApp {
         }
         this.showScreen('race', { autoStartRace: false });
       }
+    } else if (this.isRaceClosed()) {
+      if (this.lockedTip) {
+        this.selectedHorseId = this.lockedTip.horseId;
+        this.refreshLockedBannerAndRail();
+      }
+      this.showScreen('race', { autoStartRace: false });
     } else if (this.lockedTip) {
       this.selectedHorseId = this.lockedTip.horseId;
       this.refreshLockedBannerAndRail();
@@ -276,7 +282,7 @@ class DerbyApp {
     this.stableState = stable;
     this.applyStableNamesToCard();
 
-    if (IS_MOCK_MODE || this.todayData.status === 'finished') {
+    if ((IS_MOCK_MODE && this.todayData.status !== 'closed') || this.todayData.status === 'finished') {
       this.resultData = await fetchResult(day, this.todayData, this.crowdData);
     } else {
       this.resultData = null;
@@ -572,6 +578,20 @@ class DerbyApp {
       this.hasWatchedOfficialFinish = true;
       this.renderOfficialResults();
     }
+  }
+
+  private isRaceClosed(): boolean {
+    if (!this.todayData) return false;
+    if (this.todayData.status === 'closed') return true;
+    if (!IS_MOCK_MODE && this.todayData.status === 'open' && this.todayData.closesAt) {
+      const closesMs = new Date(this.todayData.closesAt).getTime();
+      if (Number.isFinite(closesMs) && Date.now() >= closesMs) return true;
+    }
+    return false;
+  }
+
+  private isRaceFinished(): boolean {
+    return this.todayData?.status === 'finished' || this.hasWatchedOfficialFinish;
   }
 
   private get hasRevealedResults(): boolean {
@@ -880,6 +900,7 @@ class DerbyApp {
     const btnLock = document.getElementById('btn-lock-tip');
 
     btnCarrot?.addEventListener('click', () => {
+      if (this.isRaceClosed() || this.isRaceFinished()) return;
       const activating = this.actionKind !== 'carrot';
       this.actionKind = activating ? 'carrot' : null;
       this.bellTargetId = null;
@@ -895,6 +916,7 @@ class DerbyApp {
     });
 
     btnBell?.addEventListener('click', () => {
+      if (this.isRaceClosed() || this.isRaceFinished()) return;
       const activating = this.actionKind !== 'bell';
       this.actionKind = activating ? 'bell' : null;
       if (activating) {
@@ -1027,15 +1049,24 @@ class DerbyApp {
     const horse = this.todayData.horses.find((h) => h.id === this.selectedHorseId);
     if (!horse) return;
 
-    const btnCarrot = document.getElementById('btn-carrot');
-    const btnBell = document.getElementById('btn-bell');
+    const actionToggles = document.getElementById('action-toggles');
+    const btnCarrot = document.getElementById('btn-carrot') as HTMLButtonElement | null;
+    const btnBell = document.getElementById('btn-bell') as HTMLButtonElement | null;
     const labelCarrot = document.getElementById('label-carrot');
     const bellRow = document.getElementById('bell-target-row');
     const bellChips = document.getElementById('bell-target-chips');
     const btnLock = document.getElementById('btn-lock-tip');
 
-    btnCarrot?.classList.toggle('active', this.actionKind === 'carrot');
-    btnBell?.classList.toggle('active', this.actionKind === 'bell');
+    const isClosed = this.isRaceClosed();
+    const isFinished = this.isRaceFinished();
+    const tippingDisabled = isClosed || isFinished;
+
+    actionToggles?.classList.toggle('hidden', tippingDisabled);
+    if (btnCarrot) btnCarrot.disabled = tippingDisabled;
+    if (btnBell) btnBell.disabled = tippingDisabled;
+
+    btnCarrot?.classList.toggle('active', !tippingDisabled && this.actionKind === 'carrot');
+    btnBell?.classList.toggle('active', !tippingDisabled && this.actionKind === 'bell');
 
     const labelBell = document.getElementById('label-bell');
     if (labelCarrot) {
@@ -1046,7 +1077,7 @@ class DerbyApp {
         this.actionKind === 'bell' && this.bellTargetId ? `Bell · #${this.bellTargetId}` : 'Bell';
     }
 
-    if (this.actionKind === 'bell' && bellRow && bellChips) {
+    if (!tippingDisabled && this.actionKind === 'bell' && bellRow && bellChips) {
       bellRow.classList.remove('hidden');
       bellChips.innerHTML = '';
       this.todayData.horses
@@ -1070,17 +1101,17 @@ class DerbyApp {
     }
 
     if (btnLock) {
-      const isRaceOver =
-        this.todayData.status === 'finished' || this.todayData.status === 'closed' || this.hasWatchedOfficialFinish;
       const isServerLocked = !IS_MOCK_MODE && this.lockedTip !== null;
 
-      if (isRaceOver && this.lockedTip !== null) {
+      if (isFinished && this.lockedTip !== null) {
         const backed = this.todayData.horses.find((h) => h.id === this.lockedTip?.horseId);
         btnLock.textContent = this.hasRevealedResults
           ? `Daily Ticket Locked (#${backed?.id ?? ''}) · View Results`
           : `Daily Ticket Locked (#${backed?.id ?? ''}) · Watch Race`;
-      } else if (isRaceOver) {
+      } else if (isFinished) {
         btnLock.textContent = this.hasRevealedResults ? 'Race Finished · View Results' : 'Race Ready · Watch the Race';
+      } else if (isClosed) {
+        btnLock.textContent = 'Tips closed, race starting';
       } else if (isServerLocked) {
         const backed = this.todayData.horses.find((h) => h.id === this.lockedTip?.horseId);
         btnLock.textContent = `Daily Ticket Locked (#${backed?.id ?? ''}) · Return to Track`;
@@ -1117,16 +1148,20 @@ class DerbyApp {
   }
 
   private async confirmAndLockTip() {
-    const isRaceOver =
-      this.todayData.status === 'finished' || this.todayData.status === 'closed' || this.hasWatchedOfficialFinish;
-
-    if (isRaceOver) {
+    if (this.isRaceFinished()) {
       sound.playButtonTap();
       if (this.hasRevealedResults) {
         this.showScreen('results');
       } else {
         this.showScreen('race', { autoStartRace: false });
       }
+      return;
+    }
+
+    if (this.isRaceClosed()) {
+      sound.playButtonTap();
+      this.showToast('Tips closed, race starting');
+      this.showScreen('race', { autoStartRace: false });
       return;
     }
 
@@ -1268,10 +1303,13 @@ class DerbyApp {
 
     const isUnwatchedFinished =
       this.todayData.status === 'finished' && !this.hasWatchedOfficialFinish && this.resultData !== null;
+    const isClosed = this.isRaceClosed() && !this.isRaceFinished();
     const readyOverlay = document.getElementById('race-ready-overlay');
     const readyEyebrow = document.getElementById('race-ready-eyebrow');
+    const preraceBadge = document.getElementById('prerace-call-badge');
+    const bigTimer = document.getElementById('big-timer-display');
 
-    ticketStrip?.classList.toggle('hidden', isUnwatchedFinished && this.lockedTip === null);
+    ticketStrip?.classList.toggle('hidden', (isUnwatchedFinished || isClosed) && this.lockedTip === null);
     preraceBar?.classList.toggle('hidden', isUnwatchedFinished);
     liveBar?.classList.add('hidden');
     orderTicker?.classList.add('hidden');
@@ -1286,8 +1324,14 @@ class DerbyApp {
     if (hudPhase) {
       hudPhase.textContent = isUnwatchedFinished
         ? 'OFFICIAL RACE READY'
-        : 'AT THE GATES';
+        : isClosed
+          ? 'TIPS CLOSED · RACE STARTING'
+          : 'AT THE GATES';
     }
+    if (preraceBadge) {
+      preraceBadge.textContent = isClosed ? 'TIPS CLOSED' : 'POST TIME';
+    }
+    bigTimer?.classList.toggle('hidden', isClosed);
 
     // Populate ticket details
     const portrait = document.getElementById('ticket-portrait') as HTMLCanvasElement | null;
@@ -1306,7 +1350,7 @@ class DerbyApp {
       changeTipBtn.textContent = 'Paddock';
     }
     if (startNowBtn) {
-      startNowBtn.classList.toggle('hidden', !IS_MOCK_MODE && !this.resultData);
+      startNowBtn.classList.toggle('hidden', isClosed || (!IS_MOCK_MODE && !this.resultData));
     }
 
     if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
@@ -1332,21 +1376,31 @@ class DerbyApp {
     }
 
     if (preraceHint) {
-      const tipsterText = this.crowdData ? ` · ${this.crowdData.players} tipsters` : '';
-      preraceHint.textContent = `Gates open at 00:00${tipsterText}`;
+      if (isClosed) {
+        preraceHint.textContent = 'Tips closed, race starting';
+      } else {
+        const tipsterText = this.crowdData ? ` · ${this.crowdData.players} tipsters` : '';
+        preraceHint.textContent = `Gates open at 00:00${tipsterText}`;
+      }
     }
 
     // Start live idle animation of the 6 horses waiting in the starting gates!
     this.trackRenderer.resetCamera();
-    this.trackRenderer.setTipHorse(this.lockedTip ? this.lockedTip.horseId : isUnwatchedFinished ? -1 : horse.id);
+    this.trackRenderer.setTipHorse(this.lockedTip ? this.lockedTip.horseId : isUnwatchedFinished || isClosed ? -1 : horse.id);
     this.startIdleLoop();
 
     // Start track weather and crowd murmur ambience
     sound.startTrackAmbience(this.activeVisualTrack, this.todayData.conditions.crowd);
 
-    // Start live ticking countdown right on the track (skipped when race is already finished and awaiting replay)
+    // Start live ticking countdown or poll for closed race result
     if (!isUnwatchedFinished) {
-      this.startCountdownLoop();
+      if (isClosed) {
+        if (!IS_MOCK_MODE) {
+          this.pollForOfficialResult();
+        }
+      } else {
+        this.startCountdownLoop();
+      }
     }
   }
 
@@ -1383,6 +1437,13 @@ class DerbyApp {
         if (this.resultData) {
           this.startLiveRace();
         } else {
+          this.todayData.status = 'closed';
+          const preraceBadge = document.getElementById('prerace-call-badge');
+          const bigTimer = document.getElementById('big-timer-display');
+          const preraceHint = document.getElementById('prerace-hint');
+          if (preraceBadge) preraceBadge.textContent = 'TIPS CLOSED';
+          bigTimer?.classList.add('hidden');
+          if (preraceHint) preraceHint.textContent = 'Tips closed, race starting';
           this.pollForOfficialResult();
         }
       }
@@ -1391,11 +1452,12 @@ class DerbyApp {
 
   private async pollForOfficialResult() {
     const hudPhase = document.getElementById('hud-phase-label');
-    if (hudPhase) hudPhase.textContent = 'POST TIME · CALLING HORSES TO GATE...';
+    if (hudPhase) hudPhase.textContent = 'TIPS CLOSED · RACE STARTING';
 
     try {
       const res = await fetchResult(this.todayData.day, this.todayData, this.crowdData);
       if (res) {
+        this.todayData.status = 'finished';
         this.resultData = res;
         this.startLiveRace();
         return;
@@ -3089,6 +3151,15 @@ class DerbyApp {
           claimBtn.disabled = !canAfford;
           claimBtn.innerHTML = hayBtnPrice('Equip', selectedItem.costHay);
         }
+      }
+    }
+
+    const shopClosed = this.isRaceClosed() || this.isRaceFinished();
+    if (shopClosed) {
+      if (footerNote) footerNote.textContent = "Race closed · Style tomorrow's runners!";
+      if (claimBtn) {
+        claimBtn.disabled = true;
+        claimBtn.textContent = 'Race Closed';
       }
     }
 
