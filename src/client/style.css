@@ -541,13 +541,13 @@ body {
 
 @keyframes leaderPop {
   0% {
-    transform: scale(1);
+    scale: 1;
   }
   50% {
-    transform: scale(1.22);
+    scale: 1.18;
   }
   100% {
-    transform: scale(1);
+    scale: 1;
   }
 }
 
@@ -2979,27 +2979,79 @@ body {
 }
 
 .live-order-strip {
-  display: flex;
-  gap: 4px;
+  position: relative;
+  width: 174px;
+  height: 22px;
+  flex-shrink: 0;
 }
 
 .order-chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 9.5px;
+  font-weight: 800;
   color: #FFFFFF;
-  padding: 2px 6px;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  transform: translateX(calc(var(--rank, 0) * 29.5px));
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+  will-change: transform;
+}
+
+.order-chip.is-light-silk {
+  color: #1C1915;
+  text-shadow: none;
+  border-color: rgba(28, 25, 21, 0.45);
 }
 
 .order-chip.tipped {
-  outline: 2px solid var(--theater-brass);
-  outline-offset: 1px;
+  border-color: #FFFFFF;
+  box-shadow: 0 0 0 2px #F2C94C;
+  z-index: 2;
+}
+
+.order-tip-tag {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 6.5px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: #F2C94C;
+  color: #1C1915;
+  padding: 1px 2.5px;
+  border-radius: 2px;
+  border: 1px solid #1C1915;
+  text-shadow: none;
+  pointer-events: none;
 }
 
 .order-chip.leader-pop {
-  animation: leaderPop 0.32s var(--spring-snappy);
+  animation: leaderPop 0.28s var(--spring-snappy);
+}
+
+@media (max-width: 440px) {
+  .live-order-strip {
+    width: 146px;
+    height: 20px;
+  }
+
+  .order-chip {
+    width: 22px;
+    height: 20px;
+    font-size: 8.5px;
+    transform: translateX(calc(var(--rank, 0) * 24.8px));
+  }
 }
 
 .canvas-stage {
@@ -5634,6 +5686,184 @@ body {
   padding: 2px 6px;
   border-radius: 4px;
   pointer-events: none;
+}
+
+/* U2: Big stretch & wire commentary callouts (max 2 lines at 320px) */
+.call-line.is-big-call {
+  color: #FFF4CC;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.call-line.is-big-call #commentary-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.22;
+}
+
+@media (max-width: 440px) {
+  .call-line.is-big-call {
+    font-size: 11.5px;
+  }
+}
+
+/* U4: Crowd Cut-In Caption Banner (inside 512px track stage) */
+.cutin-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(20, 17, 14, 0.9);
+  color: #FAF6EC;
+  border: 1.5px solid #4CAF50;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 6;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cutin-banner.is-bell {
+  border-color: #F2C94C;
+  color: #FFF4CC;
+}
+
+/* U6: Results "Why It Happened" Card */
+.why-card {
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
+  border-radius: 7px;
+  padding: 5px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.why-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.why-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--brass);
+}
+
+.why-expand-btn {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--crimson);
+  background: var(--card-bg);
+  border: 1px solid var(--card-sub-border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.why-list {
+  margin: 0;
+  padding-left: 14px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.why-list li {
+  margin: 0;
+}
+
+.why-mine {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  border-top: 1px dashed var(--card-sub-border);
+  padding-top: 3px;
+}
+
+/* U7: Paddock Headlines Plaque & Horse Mood Line */
+.paddock-headlines {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  margin-bottom: 4px;
+  font-size: 10.5px;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.headlines-tag {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: var(--ink);
+  color: var(--card-bg);
+  padding: 1px 5px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.headlines-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.spot-mood {
+  margin: 0;
+  font-size: 10.5px;
+  font-style: italic;
+  color: var(--muted);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-height: 560px) {
+  .why-card {
+    padding: 3px 7px;
+  }
+
+  .why-list {
+    font-size: 10px;
+    line-height: 1.22;
+  }
+
+  .paddock-headlines {
+    padding: 2px 6px;
+    font-size: 9.5px;
+    margin-bottom: 3px;
+  }
+
+  .spot-mood {
+    font-size: 9.5px;
+  }
 }
 
 /* Accessibility: Honor reduced motion */

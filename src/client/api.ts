@@ -21,15 +21,62 @@ export const IS_MOCK_MODE = USE_MOCK;
 
 const STORAGE_MOCK_WATCHED_PREFIX = 'daily_derby_mock_watched_v1_day_';
 
+interface MockFixtureFile {
+  _about?: string;
+  _expect?: Record<string, unknown>;
+  card: RaceCard;
+  crowd: CrowdView;
+  result: RaceResult;
+  stable?: Partial<StableState>;
+}
+
+const FIXTURE_LOADERS = USE_MOCK
+  ? import.meta.glob('../../mock/fixtures/*.json')
+  : ({} as Record<string, () => Promise<unknown>>);
+
+let cachedFixtureName: string | null = null;
+let cachedFixtureData: MockFixtureFile | null = null;
+
+async function loadActiveFixture(): Promise<MockFixtureFile | null> {
+  if (!USE_MOCK) return null;
+  const name = new URLSearchParams(window.location.search).get('fixture')?.trim();
+  if (!name) return null;
+  if (cachedFixtureName === name && cachedFixtureData) return cachedFixtureData;
+  const loader = FIXTURE_LOADERS[`../../mock/fixtures/${name}.json`];
+  if (!loader) {
+    console.warn(`[fixture] Unknown fixture "${name}"`);
+    return null;
+  }
+  const mod = (await loader()) as { default?: MockFixtureFile } | MockFixtureFile;
+  const data = ('default' in mod && mod.default ? mod.default : mod) as MockFixtureFile;
+  cachedFixtureName = name;
+  cachedFixtureData = data;
+  return data;
+}
+
 export async function fetchToday(): Promise<RaceCard> {
   if (USE_MOCK) {
+    const fixture = await loadActiveFixture();
+    const params = new URLSearchParams(window.location.search);
+    if (fixture) {
+      const card = structuredClone(fixture.card);
+      const statusParam = params.get('status');
+      if (statusParam === 'finished' || statusParam === 'closed' || statusParam === 'open') {
+        card.status = statusParam;
+      }
+      if (params.get('watched') === 'true') {
+        card.watched = true;
+      } else if (params.get('watched') === 'false') {
+        card.watched = false;
+      }
+      return card;
+    }
     const card = structuredClone(todayMock) as unknown as RaceCard;
     // Apply updated UI roster names in local mock mode without touching shared/mock files
     card.horses = card.horses.map((h) => ({
       ...h,
       name: HORSE_PALETTES[h.id]?.name ?? h.name,
     }));
-    const params = new URLSearchParams(window.location.search);
     const statusParam = params.get('status');
     if (statusParam === 'finished' || statusParam === 'closed') {
       card.status = statusParam;
@@ -102,6 +149,8 @@ export async function submitTip(tip: Tip): Promise<{ status: string; message: st
  */
 export async function fetchCrowd(day: number): Promise<CrowdView | null> {
   if (USE_MOCK) {
+    const fixture = await loadActiveFixture();
+    if (fixture) return structuredClone(fixture.crowd);
     return structuredClone(crowdMock) as CrowdView;
   }
   const res = await fetch(`/api/crowd/${day}`);
@@ -116,6 +165,8 @@ export async function fetchCrowd(day: number): Promise<CrowdView | null> {
  */
 export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdView | null): Promise<RaceResult | null> {
   if (USE_MOCK) {
+    const fixture = await loadActiveFixture();
+    if (fixture) return structuredClone(fixture.result);
     // Generate full ~280-tick deterministic frames from the shared engine so the mock replay
     // renders real gallops, stumbles, and commentary synced to today's conditions.
     if (card) {
@@ -370,6 +421,18 @@ export function awardMockHay(
 
 export async function fetchStableState(day: number): Promise<StableState> {
   if (USE_MOCK) {
+    const fixture = await loadActiveFixture();
+    if (fixture) {
+      return {
+        hay: typeof fixture.stable?.hay === 'number' ? fixture.stable.hay : 50,
+        day: typeof fixture.stable?.day === 'number' ? fixture.stable.day : day,
+        horses: fixture.stable?.horses ?? {},
+        myClaimedNameDay: fixture.stable?.myClaimedNameDay,
+        myStyledHorseIds: fixture.stable?.myStyledHorseIds ?? [],
+        streak: typeof fixture.stable?.streak === 'number' ? fixture.stable.streak : 0,
+        available: true,
+      };
+    }
     const store = loadMockStable(day);
     return {
       hay: store.hay,

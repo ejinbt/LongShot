@@ -193,6 +193,12 @@
              SCREEN 2: HORSE SELECTION (PADDOCK SPOTLIGHT)
              ============================================== -->
         <section class="game-screen" id="screen-paddock" aria-label="Select Your Horse">
+          <!-- Today's Story Headlines Plaque (U7 — hidden when card.headlines is absent) -->
+          <div class="paddock-headlines hidden" id="paddock-headlines" aria-label="Today's race storylines">
+            <span class="headlines-tag">STORY</span>
+            <span class="headlines-text" id="paddock-headlines-text"></span>
+          </div>
+
           <!-- 6 Pixel-Art Horse Portrait Tiles -->
           <div class="selector-rail" id="selector-rail" role="tablist" aria-label="Today's 6 runners">
             <!-- Populated with pixel-art horse portrait canvases -->
@@ -219,6 +225,7 @@
                   </div>
                   <h2 class="spot-name" id="hero-name">Duke Thunder</h2>
                   <p class="spot-weather-note" id="hero-weather-note">Struggles in mud</p>
+                  <p class="spot-mood hidden" id="hero-mood"></p>
                   <button type="button" class="spot-stable-credit hidden" id="hero-stable-credit" title="View who customized this horse"></button>
                 </div>
               </div>
@@ -383,6 +390,11 @@
               </div>
               <!-- Photo Finish White Camera Flash Overlay -->
               <div class="photo-flash" id="photo-flash" aria-hidden="true"></div>
+              <!-- U4: Crowd Cut-In Caption Banner (Max 2 per race, inside 512px stage) -->
+              <div class="cutin-banner hidden" id="cutin-banner" aria-live="polite">
+                <span class="icon-slot" id="cutin-icon" aria-hidden="true"></span>
+                <span class="cutin-text" id="cutin-text"></span>
+              </div>
               <!-- Spoiler-Free Watch Overlay (Shown when race finished & not yet watched) -->
               <div class="race-ready-overlay hidden" id="race-ready-overlay" role="region" aria-label="Race replay ready">
                 <div class="race-ready-panel">
@@ -479,6 +491,16 @@
               <div class="forecast-strip hidden" id="results-forecast-card" aria-label="Tomorrow's race forecast">
                 <span class="forecast-eyebrow" id="forecast-eyebrow">TOMORROW'S FORECAST</span>
                 <span class="forecast-summary" id="forecast-summary"></span>
+              </div>
+
+              <!-- U6: Why It Happened Card (Plain race facts + optional player tip line) -->
+              <div class="why-card hidden" id="results-why-card" aria-label="Why the race finished this way">
+                <div class="why-card-head">
+                  <span class="why-eyebrow">WHY IT HAPPENED</span>
+                  <button id="btn-why-expand" class="why-expand-btn hidden" type="button">Why?</button>
+                </div>
+                <ul class="why-list" id="results-why-list"></ul>
+                <p class="why-mine hidden" id="results-why-mine"></p>
               </div>
             </div>
 

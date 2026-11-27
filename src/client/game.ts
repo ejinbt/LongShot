@@ -52,6 +52,8 @@ import {
   getBackgroundPatternCss,
 } from './sprites/patterns.js';
 import { ICONS } from './sprites/icons.js';
+import { runningOrder } from './replay/order.js';
+import { tickAt, totalStepsFor, phaseAtTick, PHASE_LABELS, REPLAY_STEP_MS } from './replay/pace.js';
 import { spawnElementPixelBurst, launchVictoryConfetti, animateCounter } from './fx.js';
 import { sound } from './sound.js';
 
@@ -95,6 +97,9 @@ class DerbyApp {
   private trackRenderer!: RaceTrackRenderer;
   private canvasCtx!: CanvasRenderingContext2D;
   private raceTimer: number | null = null;
+  private freezeHoldTimer: number | null = null;
+  private cutInTimer: number | null = null;
+  private finishRevealTimer: number | null = null;
   private idleTimer: number | null = null;
   private countdownInterval: number | null = null;
   private idleTick = 0;
@@ -104,6 +109,7 @@ class DerbyApp {
   private hasWatchedOfficialFinish = false;
   private hasAwardedLocalDemoPoints = false;
   private lastLeaderId: number | null = null;
+  private orderChipEls: Map<number, HTMLSpanElement> = new Map();
   private stumbleUntil: Record<number, number> = {};
   private crowdPopups: Record<number, CrowdPopup> = {};
   private photoFinishPositions: number[] | null = null;
@@ -262,6 +268,8 @@ class DerbyApp {
       if (parsed.ts && Date.now() - parsed.ts > 15000) return;
       if (parsed.target === 'stable') {
         this.openStableShopModal();
+      } else if (parsed.target === 'results' && this.resultData) {
+        this.showScreen('results');
       }
     } catch {
       // Ignore storage errors
@@ -1099,6 +1107,28 @@ class DerbyApp {
     if (laneEl) laneEl.textContent = `#${horse.id}`;
     if (pronounsEl) pronounsEl.textContent = HORSE_PRONOUNS[horse.id] ?? '';
     if (nameEl) nameEl.textContent = horse.name;
+    // U7: Today's story headlines plaque + per-horse mood line (hidden when absent)
+    const headlinesEl = document.getElementById('paddock-headlines');
+    const headlinesText = document.getElementById('paddock-headlines-text');
+    const headlines = (this.todayData.headlines ?? []).filter((s) => Boolean(s?.trim()));
+    if (headlinesEl && headlinesText) {
+      if (headlines.length > 0) {
+        headlinesText.textContent = headlines.slice(0, 2).join(' · ');
+        headlinesEl.classList.remove('hidden');
+      } else {
+        headlinesEl.classList.add('hidden');
+      }
+    }
+    const moodEl = document.getElementById('hero-mood');
+    if (moodEl) {
+      if (horse.mood && horse.mood.trim()) {
+        moodEl.textContent = horse.mood.trim();
+        moodEl.classList.remove('hidden');
+      } else {
+        moodEl.textContent = '';
+        moodEl.classList.add('hidden');
+      }
+    }
     const stableCreditEl = document.getElementById('hero-stable-credit');
     if (stableCreditEl) {
       const creditText = this.formatHorseStableCredit(horse.id, false);
@@ -1670,9 +1700,10 @@ class DerbyApp {
     this.crowdPopups = {};
     this.photoFinishPositions = null;
     this.trackRenderer.resetCamera();
-    this.trackRenderer.setTipHorse(
-      this.lockedTip?.horseId ?? (this.todayData.status === 'finished' ? -1 : this.selectedHorseId)
-    );
+    this.trackRenderer.setPhaseTicks(this.resultData.replay?.phases, this.resultData.frames);
+    const activeTipId = this.lockedTip?.horseId ?? (this.todayData.status === 'finished' ? -1 : this.selectedHorseId);
+    this.trackRenderer.setTipHorse(activeTipId);
+    this.initRunningOrderStrip(activeTipId);
     document.getElementById('canvas-stage')?.classList.remove('photo-freeze');
     document.getElementById('race-ready-overlay')?.classList.add('hidden');
 
@@ -1712,37 +1743,79 @@ class DerbyApp {
       else eventsByTick.set(ev.t, [ev]);
     }
     const callLineEl = commentary?.closest('.call-line') ?? null;
-    callLineEl?.classList.remove('is-crowd-moment');
+    callLineEl?.classList.remove('is-crowd-moment', 'is-big-call');
     callBadge?.classList.remove('is-crowd-moment');
     if (callBadge) callBadge.textContent = 'LIVE CALL';
 
+    const replay = this.resultData.replay;
+    const cutInMoments = (replay?.moments ?? []).slice(0, 2);
+    const firedMoments = new Set<number>();
+    const cutInBanner = document.getElementById('cutin-banner');
+    const cutInIcon = document.getElementById('cutin-icon');
+    const cutInText = document.getElementById('cutin-text');
+    cutInBanner?.classList.add('hidden');
+    const totalSteps = totalStepsFor(replay?.pace, frames.length);
+    const finishTick = replay?.finishTick ?? frames.findIndex((f) => f.some((p) => p >= 1000));
     const winnerId = this.resultData.order[0];
+    const rawPause = IS_MOCK_MODE ? new URLSearchParams(window.location.search).get('pause') : null;
+    const pauseTickParam = rawPause !== null && rawPause.trim() !== '' ? Number(rawPause) : NaN;
+    const pauseAtTick = Number.isInteger(pauseTickParam) && pauseTickParam >= 0 ? Math.min(pauseTickParam, frames.length - 1) : null;
+
+    if (pauseAtTick !== null) {
+      const pos = frames[pauseAtTick];
+      this.trackRenderer.render(this.canvasCtx, pos, pauseAtTick, {
+        isRacing: true,
+        finished: pos.some((p) => p >= 1000),
+        stumbleUntil: this.stumbleUntil,
+        crowdPopups: this.crowdPopups,
+        snapCamera: true,
+      });
+      this.updateRunningOrderStrip(pos, pos.every((p) => p >= 1000) ? this.resultData.order : undefined);
+      const pausedPhase = phaseAtTick(pauseAtTick, replay?.phases);
+      if (hudPhase) {
+        hudPhase.textContent = pausedPhase ? `${PHASE_LABELS[pausedPhase]} · T${pauseAtTick}` : `PAUSED · TICK ${pauseAtTick}`;
+      }
+      return;
+    }
+
+    let step = 0;
+    let lastProcessedTick = -1;
 
     this.raceTimer = window.setInterval(() => {
-      // Hold dramatic photo-finish freeze frame for 450ms right when the wire is crossed!
+      // Hold dramatic photo-finish freeze frame (1.2s on PHOTO, 450ms legacy fallback)
       if (this.isFreezeHold) return;
 
-      if (frameIdx >= frames.length) {
+      if (step >= totalSteps) {
+        this.updateRunningOrderStrip(frames[frames.length - 1], this.resultData?.order);
         this.stopActiveRace();
-        if (hudPhase) hudPhase.textContent = 'PHOTO FINISH';
+        if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO FINISH' : 'OFFICIAL FINISH';
         if (commentary) commentary.textContent = 'Official finish confirmed at the wire!';
-        callLineEl?.classList.remove('is-crowd-moment');
+        callLineEl?.classList.remove('is-crowd-moment', 'is-big-call');
         callBadge?.classList.remove('is-crowd-moment');
         if (callBadge) callBadge.textContent = 'LIVE CALL';
-        window.setTimeout(() => {
+        this.finishRevealTimer = window.setTimeout(() => {
           this.markWatchedAndShowResults('replay');
-        }, 900);
+        }, 700);
         return;
       }
 
-      // Process every event scheduled on this tick (handles multiple events on the same tick)
-      const tickEvents = eventsByTick.get(frameIdx);
-      if (tickEvents && tickEvents.length > 0) {
+      const currentTick = tickAt(step, replay?.pace, frames.length);
+
+      // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
+      const tickEvents: RaceEvent[] = [];
+      for (let t = lastProcessedTick + 1; t <= currentTick; t++) {
+        const list = eventsByTick.get(t);
+        if (list) tickEvents.push(...list);
+      }
+      lastProcessedTick = Math.max(lastProcessedTick, currentTick);
+
+      if (tickEvents.length > 0) {
         let playedBell = false;
         let playedCarrot = false;
         let playedStumble = false;
         let hasCrowdMoment = false;
         let hasHighlight = false;
+        let hasBigCall = false;
 
         for (const ev of tickEvents) {
           const isStumble = ev.text.includes('stumbles');
@@ -1751,15 +1824,15 @@ class DerbyApp {
             (isStumble ? this.todayData.horses.find((h) => ev.text.startsWith(h.name))?.id : undefined);
 
           if (isStumble && targetHorseId !== undefined) {
-            this.stumbleUntil[targetHorseId] = Math.max(this.stumbleUntil[targetHorseId] ?? 0, frameIdx + 12);
+            this.stumbleUntil[targetHorseId] = Math.max(this.stumbleUntil[targetHorseId] ?? 0, currentTick + 12);
           }
 
           if (ev.kind && targetHorseId !== undefined) {
             hasCrowdMoment = true;
             this.crowdPopups[targetHorseId] = {
               kind: ev.kind,
-              startTick: frameIdx,
-              untilTick: frameIdx + 32,
+              startTick: currentTick,
+              untilTick: currentTick + 32,
             };
             if (ev.kind === 'bell' && !playedBell) {
               playedBell = true;
@@ -1777,39 +1850,79 @@ class DerbyApp {
           }
 
           if (ev.highlight) hasHighlight = true;
+          if (ev.size === 'big') hasBigCall = true;
         }
 
         if (commentary) {
-          // Join multiple simultaneous events cleanly so none are dropped
           commentary.textContent = tickEvents.map((e) => e.text).join(' · ');
         }
 
         callLineEl?.classList.toggle('is-crowd-moment', hasCrowdMoment);
+        callLineEl?.classList.toggle('is-big-call', hasBigCall);
         callBadge?.classList.toggle('is-crowd-moment', hasCrowdMoment);
         if (callBadge) {
-          callBadge.textContent = hasCrowdMoment ? 'CROWD CALL' : 'LIVE CALL';
-          if (hasCrowdMoment || hasHighlight || playedStumble) {
+          callBadge.textContent = hasCrowdMoment ? 'CROWD CALL' : hasBigCall ? 'STRETCH CALL' : 'LIVE CALL';
+          if (hasCrowdMoment || hasHighlight || hasBigCall || playedStumble) {
             this.retriggerClass(callBadge, 'flash');
           }
         }
       }
 
-      const currentPositions = frames[frameIdx];
-      const anyFinished = currentPositions.some((p) => p >= 1000);
+      const currentPositions = frames[currentTick];
+      const atOrPastFinish = (finishTick >= 0 && currentTick >= finishTick) || currentPositions.some((p) => p >= 1000);
 
-      // Fire Photo Finish Camera Flash + shutter click + 450ms freeze frame + zoomed photograph capture!
-      if (anyFinished && !flashFired) {
+      // U4: Crowd Cut-In (max 2 per race from replay.moments): 0.4s hold + 1.5x zoom + burst + caption
+      for (let mIdx = 0; mIdx < cutInMoments.length; mIdx++) {
+        if (firedMoments.has(mIdx)) continue;
+        const m = cutInMoments[mIdx];
+        if (currentTick >= m.t) {
+          firedMoments.add(mIdx);
+          const horseName =
+            this.todayData.horses.find((h) => h.id === m.horseId)?.name ?? `Horse #${m.horseId}`;
+          this.trackRenderer.triggerCheerBurst(m.horseId);
+          this.trackRenderer.render(this.canvasCtx, currentPositions, currentTick, {
+            isRacing: true,
+            finished: atOrPastFinish,
+            stumbleUntil: this.stumbleUntil,
+            crowdPopups: this.crowdPopups,
+            cutIn: { horseId: m.horseId, kind: m.kind },
+          });
+          this.updateRunningOrderStrip(currentPositions, atOrPastFinish ? this.resultData?.order : undefined);
+
+          if (m.kind === 'carrot') {
+            sound.playCarrotSurge();
+            if (cutInIcon) cutInIcon.innerHTML = ICONS.carrot;
+            if (cutInText) cutInText.textContent = `×${m.count} · the crowd's carrots kick in for ${horseName}!`;
+          } else {
+            sound.playBrassBell();
+            if (cutInIcon) cutInIcon.innerHTML = ICONS.bell;
+            if (cutInText) cutInText.textContent = `×${m.count} · ${horseName} is rattled!`;
+          }
+          cutInBanner?.classList.toggle('is-bell', m.kind === 'bell');
+          cutInBanner?.classList.remove('hidden');
+
+          this.isFreezeHold = true;
+          this.cutInTimer = window.setTimeout(() => {
+            cutInBanner?.classList.add('hidden');
+            this.isFreezeHold = false;
+            this.cutInTimer = null;
+          }, 400);
+          return;
+        }
+      }
+
+      // Crossing the wire: capture telephoto print + trigger PHOTO freeze ONLY when replay.photo is true (or legacy fallback)
+      if (atOrPastFinish && !flashFired) {
         flashFired = true;
         this.photoFinishPositions = [...currentPositions];
-        this.photoFinishTick = frameIdx;
+        this.photoFinishTick = currentTick;
 
-        // Capture high-detail zoomed telephoto photograph immediately at the wire
         const photoCanvas = document.getElementById('photo-finish-canvas') as HTMLCanvasElement | null;
         if (photoCanvas) {
           this.trackRenderer.renderPhotoFinishZoom(
             photoCanvas,
             currentPositions,
-            frameIdx,
+            currentTick,
             winnerId,
             this.stumbleUntil
           );
@@ -1819,81 +1932,139 @@ class DerbyApp {
         sound.settleRaceCrowd();
         sound.playPhotoShutter();
         if (photoFlash) this.retriggerClass(photoFlash, 'fire');
-        if (hudPhase) hudPhase.textContent = 'PHOTO FINISH · WIRE CAPTURED';
 
-        // Render the exact crossing frame with red slit-camera wire aligned to finish line, hold 450ms
-        this.trackRenderer.render(this.canvasCtx, currentPositions, frameIdx, {
-          isRacing: true,
-          finished: true,
-          stumbleUntil: this.stumbleUntil,
-          crowdPopups: this.crowdPopups,
-          winnerId,
-          showPhotoWire: true,
-        });
+        const isPhotoFreeze = replay ? replay.photo : true;
+        const holdMs = replay?.photo ? 1200 : 450;
 
-        const stage = document.getElementById('canvas-stage');
-        stage?.classList.add('photo-freeze');
-        this.isFreezeHold = true;
-        window.setTimeout(() => {
-          stage?.classList.remove('photo-freeze');
-          this.isFreezeHold = false;
-        }, 450);
+        if (isPhotoFreeze) {
+          const freezeBadge = document.querySelector('#photo-freeze-hud .freeze-badge');
+          if (freezeBadge) {
+            freezeBadge.textContent = replay?.photo ? 'PHOTO' : 'PHOTO FINISH · WIRE CAPTURED';
+          }
+          if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO' : 'PHOTO FINISH · WIRE CAPTURED';
 
-        frameIdx++;
-        return;
-      }
+          this.trackRenderer.render(this.canvasCtx, currentPositions, currentTick, {
+            isRacing: true,
+            finished: true,
+            stumbleUntil: this.stumbleUntil,
+            crowdPopups: this.crowdPopups,
+            winnerId,
+            showPhotoWire: true,
+          });
+          this.updateRunningOrderStrip(currentPositions, this.resultData?.order);
 
-      this.trackRenderer.render(this.canvasCtx, currentPositions, frameIdx, {
-        isRacing: true,
-        finished: anyFinished,
-        stumbleUntil: this.stumbleUntil,
-        crowdPopups: this.crowdPopups,
-        winnerId: anyFinished ? winnerId : undefined,
-      });
+          const stage = document.getElementById('canvas-stage');
+          stage?.classList.add('photo-freeze');
+          this.isFreezeHold = true;
+          this.freezeHoldTimer = window.setTimeout(() => {
+            stage?.classList.remove('photo-freeze');
+            this.isFreezeHold = false;
+            this.freezeHoldTimer = null;
+          }, holdMs);
 
-      if (frameIdx % 6 === 0) {
-        const progressPct = Math.min(100, Math.floor((frameIdx / frames.length) * 100));
-        sound.setGallopIntensity(progressPct / 100);
-        sound.setCrowdCheerIntensity(progressPct / 100);
-        const furlong = Math.min(6, Math.max(1, Math.floor((progressPct / 100) * 6) + 1));
-        if (hudPhase) hudPhase.textContent = `FURLONG ${furlong} OF 6 · ${progressPct}%`;
-
-        if (orderTicker) {
-          const ranked = this.todayData.horses
-            .map((h, i) => ({ id: h.id, pos: currentPositions[i] || 0 }))
-            .sort((a, b) => b.pos - a.pos)
-            .slice(0, 4);
-
-          const newLeaderId = ranked[0]?.id ?? null;
-          const leaderChanged = this.lastLeaderId !== null && newLeaderId !== this.lastLeaderId;
-          this.lastLeaderId = newLeaderId;
-
-          const tipId =
-            this.lockedTip?.horseId ?? (this.todayData.status === 'finished' ? -1 : this.selectedHorseId);
-          orderTicker.innerHTML = ranked
-            .map((item, idx) => {
-              const pal = HORSE_PALETTES[item.id];
-              const isTip = item.id === tipId;
-              const popClass = idx === 0 && leaderChanged ? 'leader-pop' : '';
-              return `<span class="order-chip ${isTip ? 'tipped' : ''} ${popClass}" style="background:${pal.silk}">#${item.id}</span>`;
-            })
-            .join('');
+          step++;
+          return;
         }
       }
 
-      frameIdx++;
-    }, 33);
+      this.trackRenderer.render(this.canvasCtx, currentPositions, currentTick, {
+        isRacing: true,
+        finished: atOrPastFinish,
+        stumbleUntil: this.stumbleUntil,
+        crowdPopups: this.crowdPopups,
+        winnerId: atOrPastFinish ? winnerId : undefined,
+      });
+
+      // Update 6-horse running-order strip every step so overtakes animate live (U1)
+      this.updateRunningOrderStrip(currentPositions, atOrPastFinish ? this.resultData?.order : undefined);
+
+      // Update HUD phase name (U2) or legacy furlong progress fallback
+      if (step % 4 === 0) {
+        const progressPct = Math.min(100, Math.floor((currentTick / Math.max(1, frames.length - 1)) * 100));
+        sound.setGallopIntensity(progressPct / 100);
+        sound.setCrowdCheerIntensity(progressPct / 100);
+        if (hudPhase) {
+          const activePhase = phaseAtTick(currentTick, replay?.phases);
+          if (activePhase) {
+            hudPhase.textContent = PHASE_LABELS[activePhase];
+          } else {
+            const furlong = Math.min(6, Math.max(1, Math.floor((progressPct / 100) * 6) + 1));
+            hudPhase.textContent = `FURLONG ${furlong} OF 6 · ${progressPct}%`;
+          }
+        }
+      }
+
+      step++;
+    }, REPLAY_STEP_MS);
+  }
+
+  private initRunningOrderStrip(tipId: number) {
+    const orderTicker = document.getElementById('hud-order-ticker');
+    this.orderChipEls.clear();
+    if (!orderTicker || !this.todayData) return;
+    orderTicker.innerHTML = '';
+
+    this.todayData.horses.forEach((h, idx) => {
+      const pal = HORSE_PALETTES[h.id];
+      const silk = pal?.silk ?? h.silk;
+      const isTip = tipId > 0 && h.id === tipId;
+      const chip = document.createElement('span');
+      chip.className = `order-chip ${isTip ? 'tipped' : ''} ${h.id === 3 ? 'is-light-silk' : ''}`;
+      chip.style.background = silk;
+      chip.style.setProperty('--rank', String(idx));
+      chip.dataset.horseId = String(h.id);
+      chip.innerHTML = isTip
+        ? `<span class="order-chip-num">#${h.id}</span><span class="order-tip-tag">TIP</span>`
+        : `<span class="order-chip-num">#${h.id}</span>`;
+      orderTicker.appendChild(chip);
+      this.orderChipEls.set(h.id, chip);
+    });
+  }
+
+  private updateRunningOrderStrip(positions: number[], finalOrder?: number[]) {
+    if (this.orderChipEls.size === 0 || !this.todayData) return;
+    const orderedIds =
+      finalOrder && finalOrder.length === this.todayData.horses.length
+        ? finalOrder
+        : runningOrder(positions).map((idx) => this.todayData.horses[idx]?.id).filter((id): id is number => id !== undefined);
+
+    const newLeaderId = orderedIds[0] ?? null;
+    const leaderChanged = this.lastLeaderId !== null && newLeaderId !== this.lastLeaderId;
+    this.lastLeaderId = newLeaderId;
+
+    orderedIds.forEach((horseId, rank) => {
+      const chip = this.orderChipEls.get(horseId);
+      if (!chip) return;
+      chip.style.setProperty('--rank', String(rank));
+      chip.classList.toggle('is-leader', rank === 0);
+      if (rank === 0 && leaderChanged) {
+        this.retriggerClass(chip, 'leader-pop');
+      }
+    });
   }
 
   private stopActiveRace() {
     this.isRacing = false;
     this.isFreezeHold = false;
     document.getElementById('canvas-stage')?.classList.remove('photo-freeze');
+    document.getElementById('cutin-banner')?.classList.add('hidden');
     sound.stopGallop();
     sound.stopRaceCrowd();
     if (this.raceTimer) {
       window.clearInterval(this.raceTimer);
       this.raceTimer = null;
+    }
+    if (this.freezeHoldTimer) {
+      window.clearTimeout(this.freezeHoldTimer);
+      this.freezeHoldTimer = null;
+    }
+    if (this.cutInTimer) {
+      window.clearTimeout(this.cutInTimer);
+      this.cutInTimer = null;
+    }
+    if (this.finishRevealTimer) {
+      window.clearTimeout(this.finishRevealTimer);
+      this.finishRevealTimer = null;
     }
   }
 
@@ -2014,6 +2185,85 @@ class DerbyApp {
     strip.classList.remove('hidden');
   }
 
+  private formatResultMargin(result: RaceResult): string {
+    const ukText = result.replay?.margin?.text?.trim();
+    if (ukText) {
+      return /^by\s+/i.test(ukText) ? ukText : `by ${ukText}`;
+    }
+    return result.margin;
+  }
+
+  private renderWhyCard(result: RaceResult) {
+    const card = document.getElementById('results-why-card');
+    const listEl = document.getElementById('results-why-list');
+    const mineEl = document.getElementById('results-why-mine');
+    const expandBtn = document.getElementById('btn-why-expand');
+    if (!card || !listEl || !mineEl) return;
+
+    const lines = (result.why ?? []).filter((l) => Boolean(l?.trim()));
+    const mine = result.whyMine?.trim() ?? '';
+    if (lines.length === 0 && !mine) {
+      card.classList.add('hidden');
+      return;
+    }
+
+    const isCompactInline = this.webViewMode === 'inline' && window.innerHeight <= 560;
+    const shownLines = isCompactInline ? lines.slice(0, 1) : lines.slice(0, 3);
+    listEl.innerHTML = shownLines.map((line) => `<li>${line}</li>`).join('');
+
+    if (!isCompactInline && mine) {
+      mineEl.textContent = mine;
+      mineEl.classList.remove('hidden');
+    } else {
+      mineEl.textContent = '';
+      mineEl.classList.add('hidden');
+    }
+
+    const hasMore = isCompactInline && (lines.length > 1 || Boolean(mine));
+    if (expandBtn) {
+      expandBtn.classList.toggle('hidden', !hasMore);
+      if (!expandBtn.dataset.bound) {
+        expandBtn.dataset.bound = 'true';
+        expandBtn.addEventListener('click', (event) => {
+          sound.playSwitchClick();
+          if (!IS_MOCK_MODE && this.webViewMode === 'inline' && this.requestExpandedModeFn) {
+            try {
+              window.localStorage.setItem(
+                STORAGE_OPEN_AFTER_EXPAND_KEY,
+                JSON.stringify({ target: 'results', ts: Date.now() })
+              );
+              this.requestExpandedModeFn(event, 'game');
+              return;
+            } catch {
+              // Fall back to modal
+            }
+          }
+          if (this.resultData) this.openWhyModal(this.resultData);
+        });
+      }
+    }
+
+    card.classList.remove('hidden');
+  }
+
+  private openWhyModal(result: RaceResult) {
+    const scrim = document.getElementById('steward-note-scrim');
+    const eyebrow = document.getElementById('steward-note-eyebrow');
+    const title = document.getElementById('steward-note-title');
+    const body = document.getElementById('steward-note-body');
+    const meta = document.getElementById('steward-note-meta');
+    const previewBox = document.getElementById('steward-track-preview');
+    if (!scrim || !eyebrow || !title || !body || !meta) return;
+
+    const lines = (result.why ?? []).filter((l) => Boolean(l?.trim()));
+    previewBox?.classList.add('hidden');
+    eyebrow.textContent = `DAY ${String(this.todayData.day).padStart(2, '0')} · RACE REPORT`;
+    title.textContent = 'Why It Happened';
+    body.textContent = lines.join(' ');
+    meta.textContent = result.whyMine?.trim() || 'Official race summary from the stewards.';
+    scrim.classList.remove('hidden');
+  }
+
   private renderOfficialResults() {
     if (!this.resultData) return;
     const result = this.resultData;
@@ -2051,9 +2301,10 @@ class DerbyApp {
     if (photoCard) {
       this.retriggerClass(photoCard, 'anim-develop');
     }
+    const marginText = this.formatResultMargin(result);
     if (photoPlateCode) photoPlateCode.textContent = `DAY ${dayStr} · OFFICIAL`;
     if (photoWinnerCap) photoWinnerCap.textContent = `#${winner.id} ${winner.name}`;
-    if (photoMarginCap) photoMarginCap.textContent = `Won ${result.margin} at the wire`;
+    if (photoMarginCap) photoMarginCap.textContent = `Won ${marginText} at the wire`;
 
     const eyebrow = document.getElementById('result-eyebrow');
     const headline = document.getElementById('verdict-headline');
@@ -2064,6 +2315,7 @@ class DerbyApp {
 
     this.renderCrowdImpactCallout(result);
     this.renderForecastCard();
+    this.renderWhyCard(result);
 
     const winnerCreditEl = document.getElementById('results-winner-credit');
     if (winnerCreditEl) {
@@ -2084,20 +2336,20 @@ class DerbyApp {
     if (sub) {
       if (!hasTip) {
         sound.playFinishCadence();
-        sub.textContent = `Won ${result.margin} · No tip placed today`;
+        sub.textContent = `Won ${marginText} · No tip placed today`;
       } else if (userWon) {
         sound.playVictoryFanfare();
-        animateCounter(sub, 0, ptsEarned, 650, (v) => `Won ${result.margin} · +${v} pts earned`);
+        animateCounter(sub, 0, ptsEarned, 650, (v) => `Won ${marginText} · +${v} pts earned`);
         const resultsCard = document.getElementById('results-card');
         if (resultsCard) {
           launchVictoryConfetti(resultsCard, [winnerPal.silk, winnerPal.silkAccent]);
         }
       } else if (ptsEarned > 0) {
         sound.playFinishCadence();
-        sub.textContent = `Won ${result.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'} (+${ptsEarned} pts)`;
+        sub.textContent = `Won ${marginText} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'} (+${ptsEarned} pts)`;
       } else {
         sound.playFinishCadence();
-        sub.textContent = `Won ${result.margin} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
+        sub.textContent = `Won ${marginText} · Your pick finished ${userRank}${suffix[userRank - 1] || 'th'}`;
       }
     }
 

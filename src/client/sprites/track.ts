@@ -4,9 +4,10 @@
 // opening starting gates, 6-lane textured dry/muddy/snow/night track, furlong poles, hoof particle system,
 // checkered finish wire, and bottom progress radar bar.
 
-import type { Horse, RaceCard } from '../../shared/types.js';
+import type { Horse, RaceCard, ReplayPhaseStarts } from '../../shared/types.js';
 import { drawHorseSprite, drawTinyDigit, HORSE_PALETTES, type HorseFrameKind } from './horses.js';
 import type { HorseOutfit } from './accessories.js';
+import { distancePostsFor } from '../replay/posts.js';
 
 export type VisualTrack = 'dry' | 'muddy' | 'snow' | 'night';
 
@@ -114,6 +115,7 @@ export class RaceTrackRenderer {
   private cameraX = 0;
   private viewW = CANVAS_W;
   private finishBurstFired = false;
+  private phasePositions: number[] = [];
 
   constructor(
     horses: Horse[],
@@ -139,6 +141,22 @@ export class RaceTrackRenderer {
 
   public setTipHorse(horseId: number | null) {
     this.tipHorseId = horseId;
+  }
+
+  public setPhaseTicks(phases?: ReplayPhaseStarts, frames?: number[][]) {
+    if (!phases || !frames || frames.length === 0) {
+      this.phasePositions = [];
+      return;
+    }
+    const ticks = [phases.order, phases.settle, phases.move, phases.stretch, phases.wire];
+    const out: number[] = [];
+    for (const t of ticks) {
+      if (t > 0 && t < frames.length) {
+        const leaderPos = Math.max(...frames[t]);
+        if (leaderPos > 20 && leaderPos < 980) out.push(leaderPos);
+      }
+    }
+    this.phasePositions = out;
   }
 
   public setOutfits(outfits: Record<number, HorseOutfit>) {
@@ -321,6 +339,8 @@ export class RaceTrackRenderer {
       crowdPopups?: Record<number, CrowdPopup>;
       winnerId?: number;
       showPhotoWire?: boolean;
+      snapCamera?: boolean;
+      cutIn?: { horseId: number; kind: 'carrot' | 'bell' };
     }
   ) {
     ctx.imageSmoothingEnabled = false;
@@ -342,7 +362,9 @@ export class RaceTrackRenderer {
     const maxCamX = FINISH_WORLD_X - this.viewW + finishPad;
     const targetCamX = Math.max(0, Math.min(maxCamX, focusWorldX - leadAnchor));
 
-    if (tick === 0 && !opts.isRacing && !opts.finished) {
+    if (opts.snapCamera) {
+      this.cameraX = targetCamX;
+    } else if (tick === 0 && !opts.isRacing && !opts.finished) {
       this.cameraX = 0;
     } else if (opts.finished && !opts.isRacing) {
       this.cameraX = maxCamX;
@@ -357,6 +379,20 @@ export class RaceTrackRenderer {
     const yCrop = Math.max(0, CANVAS_H - viewH);
 
     ctx.save();
+    if (opts.cutIn) {
+      // U4: 1.5x dramatic zoom centered on the crowd-moment horse, clamped inside the canvas frame
+      const targetIdx = this.horses.findIndex((h) => h.id === opts.cutIn!.horseId);
+      if (targetIdx >= 0) {
+        const pos = positions[targetIdx] || 0;
+        const hx = Math.round(START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST - camX) + 16;
+        const hy = TRACK_TOP + targetIdx * LANE_H + 8 - yCrop;
+        const zoom = 1.5;
+        const tx = Math.max(this.viewW - this.viewW * zoom, Math.min(0, this.viewW / 2 - hx * zoom));
+        const ty = Math.max(viewH - viewH * zoom, Math.min(0, viewH / 2 - hy * zoom));
+        ctx.translate(tx, ty);
+        ctx.scale(zoom, zoom);
+      }
+    }
     if (yCrop > 0) ctx.translate(0, -yCrop);
 
     // 2. Sky & Banded Horizon (Y = 0..34)
@@ -413,7 +449,8 @@ export class RaceTrackRenderer {
       const worldX = START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST;
       const screenX = Math.round(worldX - camX);
       // Slight vertical lift so horses sit nicely centered in each 23px lane with 2.5D depth
-      const screenY = TRACK_TOP + i * LANE_H - 3;
+      const isBellCutIn = opts.cutIn?.kind === 'bell' && opts.cutIn.horseId === horse.id;
+      const screenY = TRACK_TOP + i * LANE_H - 3 - (isBellCutIn ? 4 : 0);
 
       let kind: HorseFrameKind = 'idle';
       let frameIdx = 0;
@@ -481,26 +518,38 @@ export class RaceTrackRenderer {
         }
       }
 
-      // Crisp floating gold pixel pointer above the player's tipped horse
-      if (this.tipHorseId === horse.id && !isStumbling) {
-        const bob = Math.floor(tick / 8) % 2;
-        const px = screenX + 18;
-        const py = screenY - 4 + bob;
+      // Unmistakable high-contrast YOUR TIP marker inside the horse's own lane (never overlaps lane above)
+      if (this.tipHorseId !== null && this.tipHorseId > 0 && this.tipHorseId === horse.id) {
+        const px = Math.max(2, screenX - 21);
+        const py = screenY + 7;
+        // Compact crisp gold-on-ink "TIP" tag + right-pointing arrow toward the horse
         ctx.fillStyle = '#1B1411';
-        ctx.fillRect(px - 1, py - 1, 7, 3);
-        ctx.fillRect(px, py + 2, 5, 1);
-        ctx.fillRect(px + 1, py + 3, 3, 1);
+        ctx.fillRect(px - 1, py - 1, 21, 9);
+        ctx.fillRect(px + 20, py + 1, 2, 5);
         ctx.fillStyle = '#F2C94C';
-        ctx.fillRect(px, py, 5, 1);
-        ctx.fillRect(px + 1, py + 1, 3, 1);
-        ctx.fillRect(px + 2, py + 2, 1, 1);
+        ctx.fillRect(px, py, 19, 7);
+        ctx.fillRect(px + 19, py + 2, 2, 3);
+        // Tiny pixel letters "TIP" in dark ink
+        ctx.fillStyle = '#1B1411';
+        // T
+        ctx.fillRect(px + 2, py + 1, 5, 1);
+        ctx.fillRect(px + 4, py + 2, 1, 4);
+        // I
+        ctx.fillRect(px + 8, py + 1, 3, 1);
+        ctx.fillRect(px + 9, py + 2, 1, 3);
+        ctx.fillRect(px + 8, py + 5, 3, 1);
+        // P
+        ctx.fillRect(px + 12, py + 1, 1, 5);
+        ctx.fillRect(px + 13, py + 1, 3, 1);
+        ctx.fillRect(px + 15, py + 2, 1, 1);
+        ctx.fillRect(px + 13, py + 3, 3, 1);
       }
 
       // Stumble alert badge above jockey (suppressed if a bell popup is already showing on this horse)
       const activePopup = opts.isRacing ? opts.crowdPopups?.[horse.id] : undefined;
       const showPopup = Boolean(activePopup && activePopup.untilTick > tick);
 
-      if (isStumbling && !showPopup) {
+      if ((isStumbling && !showPopup) || isBellCutIn) {
         ctx.fillStyle = '#1B1411';
         ctx.fillRect(screenX + 20, screenY - 7, 5, 7);
         ctx.fillStyle = '#E9C46A';
@@ -566,14 +615,19 @@ export class RaceTrackRenderer {
       }
     }
 
-    // Off-screen lagging horse silk tags on left edge
+    // Off-screen lagging horse silk tags on left edge (tipped horse highlighted in gold)
     for (const lag of offscreenLeft) {
       const ly = TRACK_TOP + lag.lane * LANE_H + 6;
+      const isTip = this.tipHorseId !== null && this.tipHorseId > 0 && lag.id === this.tipHorseId;
+      if (isTip) {
+        ctx.fillStyle = '#F2C94C';
+        ctx.fillRect(1, ly - 1, 15, 11);
+      }
       ctx.fillStyle = '#1B1411';
-      ctx.fillRect(2, ly, 11, 9);
+      ctx.fillRect(2, ly, isTip ? 13 : 11, 9);
       ctx.fillStyle = lag.silk;
-      ctx.fillRect(3, ly + 1, 9, 7);
-      drawTinyDigit(ctx, lag.id, 6, ly + 2, '#FFFFFF', 1);
+      ctx.fillRect(3, ly + 1, isTip ? 11 : 9, 7);
+      drawTinyDigit(ctx, lag.id, isTip ? 7 : 6, ly + 2, '#FFFFFF', 1);
     }
 
     // 10. Foreground White Rail + Lush Turf / Snow / Night Verge (Parallax 1.05x, Y = 224..233)
@@ -1160,36 +1214,38 @@ export class RaceTrackRenderer {
       }
     }
 
-    // Furlong distance poles along the rail (1/4, 1/2, 3/4, Final Stretch)
-    const milestones = [
-      { frac: 0.25, label: '6' },
-      { frac: 0.5, label: '4' },
-      { frac: 0.75, label: '2' },
-      { frac: 0.9, label: '1' },
-    ];
+    // Small phase-start rail ticks when replay.phases is available (U5)
+    for (const pPos of this.phasePositions) {
+      const px = Math.round(START_WORLD_X + (pPos / 1000) * RUN_WORLD_DIST - camX);
+      if (px < -4 || px > this.viewW + 4) continue;
+      ctx.fillStyle = '#E2B448';
+      ctx.fillRect(px, 80, 2, 5);
+    }
 
-    for (const m of milestones) {
-      const mx = Math.round(START_WORLD_X + m.frac * RUN_WORLD_DIST - camX);
-      if (mx < -12 || mx > this.viewW + 12) continue;
-      // Red & white striped furlong pole
+    // Real distance posts (3f, 2f, 1f to go) above top rail so they never cover horse numbers (U5)
+    const posts = distancePostsFor(this.conditions.dist);
+    for (const post of posts) {
+      const mx = Math.round(START_WORLD_X + (post.position / 1000) * RUN_WORLD_DIST - camX);
+      if (mx < -16 || mx > this.viewW + 16) continue;
+      const isFinal = post.furlongsOut === 1;
+      // Red & white striped furlong pole (stops at rail Y=86, above TRACK_TOP=88)
       ctx.fillStyle = '#FAF6EC';
-      ctx.fillRect(mx, 72, 2, 16);
+      ctx.fillRect(mx, 72, 2, 14);
       ctx.fillStyle = '#C83232';
       ctx.fillRect(mx, 74, 2, 3);
       ctx.fillRect(mx, 80, 2, 3);
-      // Small classic round furlong disc on top
+      // Crisp lollipop board ("3F", "2F", "1F")
       ctx.fillStyle = '#1B1411';
-      ctx.fillRect(mx - 3, 66, 8, 7);
-      ctx.fillStyle = m.label === '1' ? '#C83232' : '#FAF6EC';
-      ctx.fillRect(mx - 2, 67, 6, 5);
-      drawTinyDigit(
-        ctx,
-        Number(m.label),
-        mx,
-        67,
-        m.label === '1' ? '#FFFFFF' : '#1B1411',
-        1
-      );
+      ctx.fillRect(mx - 5, 65, 13, 8);
+      ctx.fillStyle = isFinal ? '#C83232' : '#FAF6EC';
+      ctx.fillRect(mx - 4, 66, 11, 6);
+      const fg = isFinal ? '#FFFFFF' : '#1B1411';
+      drawTinyDigit(ctx, post.furlongsOut, mx - 3, 66, fg, 1);
+      // Tiny pixel letter "f" next to digit
+      ctx.fillStyle = fg;
+      ctx.fillRect(mx + 2, 67, 3, 1);
+      ctx.fillRect(mx + 2, 68, 1, 3);
+      ctx.fillRect(mx + 2, 69, 2, 1);
     }
   }
 
