@@ -60,6 +60,20 @@ Lady Zoom 16%, Bella Rose 11%, Sir Biscuit 10%. An even field would be about 17%
 **To decide:** keep a "star" horse (it gives the crowd a target to bell, and upsets feel bigger), or
 pull her and Duke down a little and lift Bella and Sir Biscuit. Form over days also moves this.
 
+### 4. Closers run out of track (27 Nov)
+**Seen in play:** King Midnight was catching Starlight Prism on carrots at the end of a marathon. "If the
+race was longer, he would have taken it."
+
+**Why:** sprint, mile and marathon are all the same length (1,000 units). Only the point where horses start
+to tire moves (80% / 55% / 35%). So a "marathon" isn't longer, and a late closer can run out of track.
+
+**Ideas to try:** make the distances really different (for example sprint 800, mile 1,000, marathon 1,400
+units), with the replay pace still aiming at 30–40 s, so stamina horses and carrot comebacks get time to
+arrive. Check with `npm run sim` (favourite rate, carrot underdog rate) and the margin table in point 1.
+
+For reference, real races: a sprint (5–6 furlongs) takes about 1 minute, a mile about 1 min 35 s, the
+Derby (1½ miles) about 2 min 35 s, the Grand National (about 4 miles, jumps) about 9 minutes.
+
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
