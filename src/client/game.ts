@@ -1760,10 +1760,10 @@ class DerbyApp {
 
     const isCinemaReplay = mode === 'replay';
     const replay = this.resultData.replay;
-    // Live post-time race: brisk, fluid full-speed gallop (~13-15s, no slow-mo or cut-ins).
-    // Replay ("Watch the race" / "Watch again"): full-speed gallop + smooth speed-ramps on cut-ins & finish wire!
+    // Live post-time race: brisk, natural normal speed (~15-18s, no slow-mo or cut-ins).
+    // Replay ("Watch the race" / "Watch again"): 30-40s cinema broadcast with brisk early gallop + clear stretch/wire slow-mo + cut-ins!
     const liveNormalPace =
-      frames.length > 0 ? [{ from: 0, to: frames.length, rate: 0.85 }] : undefined;
+      frames.length > 0 ? [{ from: 0, to: frames.length, rate: 0.58 }] : undefined;
     const activePace = isCinemaReplay
       ? buildCinematicPace(replay, frames.length) ?? liveNormalPace
       : liveNormalPace;
@@ -1903,14 +1903,14 @@ class DerbyApp {
       const { tick: exactTick } = exactTickAt(stepFloat, activePace, frames.length);
       const currentTick = Math.floor(exactTick);
 
-      // Sync leg gallop cadence proportionally to actual ground speed (zero treadmill/moonwalk effect)
+      // Sync leg gallop cadence proportionally to actual ground speed (natural gallop in normal pace, true slow-mo in stretch/cut-ins)
       const activePhaseNow = phaseAtTick(currentTick, replay?.phases);
       const effectiveRate = smoothedRate * smoothedCutInMult;
       const isSlowMoStretch =
         isCinemaReplay &&
-        activePhaseNow === 'wire' &&
-        smoothedRate <= 0.56;
-      const legSpeedMult = Math.max(0.28, Math.min(1.15, effectiveRate * 1.08));
+        (activePhaseNow === 'stretch' || activePhaseNow === 'wire') &&
+        smoothedRate <= 0.34;
+      const legSpeedMult = Math.max(0.24, Math.min(1.15, effectiveRate * 1.45));
       animTick += dt * 30 * legSpeedMult;
 
       // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
@@ -2135,7 +2135,7 @@ class DerbyApp {
         hudUpdateAccum = 0;
         const progressPct = Math.min(100, Math.floor((exactTick / Math.max(1, frames.length - 1)) * 100));
         sound.setGallopIntensity(progressPct / 100);
-        sound.setGallopSlowMo(isCinemaReplay && effectiveRate < 0.72 ? Math.max(0.35, effectiveRate * 1.1) : 1);
+        sound.setGallopSlowMo(isCinemaReplay && effectiveRate < 0.38 ? Math.max(0.32, effectiveRate * 1.45) : 1);
         sound.setCrowdCheerIntensity(Math.min(1, progressPct / 100 + (isSlowMoStretch ? 0.25 : 0)));
         if (hudPhase) {
           const activePhase = phaseAtTick(currentTick, replay?.phases);

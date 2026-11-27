@@ -136,19 +136,21 @@ test('fixture smoke test: _expect matches fixture data across all 9 fixtures', (
   }
 });
 
-test('buildCinematicPace keeps early/middle race brisk (>= 0.80) and only ramps to slow-mo at the wire', () => {
+test('buildCinematicPace keeps early/middle fluid (~0.5x), delivers unmistakable stretch/wire slow-mo, and hits 24-38s base duration', () => {
   for (const [name, fix] of loadFixtures()) {
     const replay = fix.result.replay;
     if (!replay) continue;
     const total = fix.result.frames.length;
     const pace = buildCinematicPace(replay, total);
     assert.ok(pace && pace.length >= 2, `${name}: builds cinematic pace`);
-    assert.ok(pace[0].rate >= 0.82 && pace[0].rate <= 1.0, `${name}: brisk early rate (${pace[0].rate})`);
+    assert.ok(pace[0].rate >= 0.46 && pace[0].rate <= 0.58, `${name}: fluid early rate (${pace[0].rate})`);
     const wireSeg = pace.find((s) => s.from === replay.phases.wire);
     if (wireSeg) {
-      assert.equal(wireSeg.rate, replay.photo ? 0.30 : 0.50, `${name}: wire slow-mo rate matches photo flag`);
+      assert.equal(wireSeg.rate, replay.photo ? 0.14 : 0.18, `${name}: wire slow-mo rate matches photo flag`);
     }
     const steps = totalStepsFor(pace, total);
+    const baseSecs = (steps * REPLAY_STEP_MS) / 1000;
+    assert.ok(baseSecs >= 21 && baseSecs <= 36, `${name}: base cinema duration ${baseSecs.toFixed(1)}s (30-40s with intro/cut-ins/photo)`);
     let prev = 0;
     for (let s = 0; s <= steps; s++) {
       const t = tickAt(s, pace, total);
