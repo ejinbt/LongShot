@@ -5568,17 +5568,39 @@ body {
   }
 }
 
-/* Live Pixel-Art Banners (Shown on tall/full-screen viewports; hidden on 512px inline) */
-.intro-gate-banner {
-  width: 100%;
-  flex: 1 1 120px;
-  min-height: 110px;
-  max-height: 210px;
-  border-radius: 9px;
-  overflow: hidden;
-  border: 2px solid var(--ink);
-  background: #1B1714;
-  box-shadow: 0 3px 0 var(--card-lip);
+/* Live Pixel-Art Banners (Shown ONLY on big desktop screens >= 640x680; hidden on phones & 512px inline) */
+.intro-gate-banner,
+.paddock-gallop-strip {
+  display: none;
+}
+
+@media (min-width: 640px) and (min-height: 680px) {
+  .intro-gate-banner {
+    display: block;
+    width: 100%;
+    flex: 1 1 130px;
+    min-height: 120px;
+    max-height: 220px;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    background: #1B1714;
+    box-shadow: 0 3px 0 var(--card-lip);
+  }
+
+  .paddock-gallop-strip {
+    display: block;
+    position: relative;
+    width: 100%;
+    flex: 1 1 104px;
+    min-height: 96px;
+    max-height: 152px;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1.5px solid var(--card-sub-border);
+    background: #1B1714;
+    margin-top: 2px;
+  }
 }
 
 #intro-gate-canvas {
@@ -5590,24 +5612,11 @@ body {
   image-rendering: crisp-edges;
 }
 
-.paddock-gallop-strip {
-  position: relative;
-  width: 100%;
-  flex: 1 1 78px;
-  min-height: 74px;
-  max-height: 128px;
-  border-radius: 9px;
-  overflow: hidden;
-  border: 1.5px solid var(--card-sub-border);
-  background: #1B1714;
-  margin-top: 2px;
-}
-
 #paddock-gallop-canvas {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
+  object-fit: fill;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
@@ -5615,23 +5624,16 @@ body {
 .paddock-gallop-tag {
   position: absolute;
   left: 7px;
-  bottom: 5px;
+  bottom: 8px;
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: #FAF6EC;
-  background: rgba(20, 17, 14, 0.72);
+  background: rgba(20, 17, 14, 0.76);
   padding: 2px 6px;
   border-radius: 4px;
   pointer-events: none;
-}
-
-@media (max-height: 579px) {
-  .intro-gate-banner,
-  .paddock-gallop-strip {
-    display: none;
-  }
 }
 
 /* Accessibility: Honor reduced motion */

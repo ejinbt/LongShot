@@ -3092,6 +3092,7 @@ class DerbyApp {
 
     const draw = () => {
       if (this.currentScreen !== 'intro') return;
+      if (canvas.offsetParent === null) return;
       renderSplashGateScene(
         ctx,
         this.todayData.horses,
@@ -3132,9 +3133,21 @@ class DerbyApp {
   }
 
   private renderPaddockGallopFrame() {
+    const strip = document.getElementById('paddock-gallop-strip');
     const canvas = document.getElementById('paddock-gallop-canvas') as HTMLCanvasElement | null;
     const tagEl = document.getElementById('paddock-gallop-tag');
-    if (!canvas || !this.todayData) return;
+    if (!strip || !canvas || !this.todayData) return;
+
+    const rect = strip.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+
+    const targetH = 96;
+    const targetW = Math.max(320, Math.min(640, Math.round(targetH * (rect.width / rect.height))));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -3142,6 +3155,9 @@ class DerbyApp {
     if (!horse) return;
 
     const track = this.activeVisualTrack;
+    const isNight = track === 'night';
+    const isSnow = track === 'snow';
+    const isMuddy = track === 'muddy';
     const trackWord = this.getTrackLabel(track).toUpperCase();
     if (tagEl) tagEl.textContent = `#${horse.id} ${horse.name.toUpperCase()} · ${trackWord} TURF`;
 
@@ -3150,91 +3166,225 @@ class DerbyApp {
     const h = canvas.height;
     const t = this.paddockGallopTick;
 
-    // Sky band
-    ctx.fillStyle =
-      track === 'night'
-        ? '#121B33'
-        : track === 'snow'
-          ? '#C8D9E8'
-          : track === 'muddy'
-            ? '#707D89'
-            : '#BDD4E4';
-    ctx.fillRect(0, 0, w, 26);
+    // 1. Multi-band vintage sky
+    const skyBands = isNight
+      ? ['#0A1024', '#111B36', '#192647']
+      : isSnow
+        ? ['#94A9BD', '#B3C5D6', '#D2DFE9']
+        : isMuddy
+          ? ['#4F5B67', '#677480', '#838F99']
+          : ['#7FA3BD', '#A4C1D4', '#D7DFCF'];
+    ctx.fillStyle = skyBands[0];
+    ctx.fillRect(0, 0, w, 10);
+    ctx.fillStyle = skyBands[1];
+    ctx.fillRect(0, 10, w, 10);
+    ctx.fillStyle = skyBands[2];
+    ctx.fillRect(0, 20, w, 12);
 
-    // Subtle stars on night sky
-    if (track === 'night') {
-      ctx.fillStyle = '#FFF3C4';
-      for (let i = 0; i < 16; i++) {
-        const sx = (i * 29 + 11) % w;
-        const sy = 3 + ((i * 7) % 16);
+    // Stars (night) or drifting clouds (day/muddy/snow)
+    if (isNight) {
+      for (let i = 0; i < 28; i++) {
+        const sx = (i * 29 + 13) % w;
+        const sy = 2 + ((i * 7) % 18);
+        const twinkle = (t + i) % 10 < 7;
+        ctx.fillStyle = twinkle ? '#FFF4C8' : '#7C8FB5';
         ctx.fillRect(sx, sy, 1, 1);
+      }
+    } else {
+      const cloudShift = Math.floor(t * 0.4);
+      ctx.fillStyle = isMuddy ? 'rgba(210, 218, 224, 0.35)' : 'rgba(255, 252, 242, 0.72)';
+      for (let i = 0; i < 6; i++) {
+        const cx = ((i * 118 - cloudShift) % (w + 90) + (w + 90)) % (w + 90) - 45;
+        const cy = 5 + (i % 2) * 5;
+        ctx.fillRect(cx, cy + 2, 24, 4);
+        ctx.fillRect(cx + 5, cy, 14, 3);
       }
     }
 
-    // Distant rolling turf hedge
-    ctx.fillStyle = track === 'night' ? '#172A1C' : track === 'snow' ? '#DCE8F2' : '#3C6B37';
-    ctx.fillRect(0, 22, w, 12);
+    // 2. Distant rolling countryside hills & cypress silhouettes (slow 0.25x parallax)
+    const hillShift = Math.floor(t * 1.2);
+    ctx.fillStyle = isNight ? '#131F2C' : isSnow ? '#A7BACB' : isMuddy ? '#4A5B50' : '#5F8456';
+    for (let x = 0; x < w; x += 4) {
+      const hillH = 4 + Math.round(Math.sin((x + hillShift) * 0.025) * 3);
+      ctx.fillRect(x, 27 - hillH, 4, hillH + 4);
+    }
+    ctx.fillStyle = isNight ? '#0D171F' : isSnow ? '#7C93A8' : '#355433';
+    for (let i = 0; i < Math.ceil(w / 68) + 2; i++) {
+      const tx = ((i * 68 - hillShift) % (w + 68) + (w + 68)) % (w + 68) - 20;
+      ctx.fillRect(tx, 19, 3, 9);
+      ctx.fillRect(tx + 1, 17, 1, 2);
+    }
 
-    // Scrolling white paddock rail + posts
+    // 3. Vintage Ascot striped grandstand awning, waving pennants & cheering crowd (0.55x parallax)
+    const standShift = Math.floor(t * 2.8);
+    // Awning stripes
+    const stripeW = 10;
+    const stripeOff = standShift % (stripeW * 2);
+    for (let x = -stripeOff; x < w + stripeW * 2; x += stripeW) {
+      const idx = Math.floor((x + stripeOff) / stripeW);
+      ctx.fillStyle =
+        idx % 2 === 0
+          ? isNight
+            ? '#1E3A2A'
+            : '#2C5C3E'
+          : isNight
+            ? '#C9BEA0'
+            : '#FAF4E4';
+      ctx.fillRect(x, 22, stripeW, 5);
+    }
+    ctx.fillStyle = '#1B1714';
+    ctx.fillRect(0, 27, w, 1);
+
+    // Waving pennants along roof
+    const flagColors = ['#C83232', '#E2B448', '#2E5B88', '#FAF6EC'];
+    const flagStep = 46;
+    const flagOff = standShift % flagStep;
+    for (let i = 0; i < Math.ceil(w / flagStep) + 2; i++) {
+      const fx = i * flagStep - flagOff;
+      ctx.fillStyle = '#3B342C';
+      ctx.fillRect(fx, 15, 1, 7);
+      ctx.fillStyle = flagColors[i % flagColors.length];
+      const wave = (t + i) % 4 < 2 ? 0 : 1;
+      ctx.fillRect(fx + 1, 15 + wave, 6, 3);
+    }
+
+    // Dark shaded grandstand interior + tiny spectator dots
+    ctx.fillStyle = isNight ? '#1A1614' : '#322922';
+    ctx.fillRect(0, 28, w, 12);
+    const crowdColors = ['#D9534F', '#E8B84B', '#5A8AB5', '#FAF6EC', '#D97B48'];
+    const crowdStep = 9;
+    const crowdOff = standShift % crowdStep;
+    for (let x = -crowdOff; x < w + crowdStep; x += crowdStep) {
+      const ci = Math.abs(Math.floor((x + standShift) / crowdStep));
+      const bob = (t + ci) % 6 < 3 ? 0 : 1;
+      ctx.fillStyle = crowdColors[ci % crowdColors.length];
+      ctx.fillRect(x + 2, 31 - bob, 4, 4);
+      ctx.fillStyle = '#E8C5A0';
+      ctx.fillRect(x + 3, 29 - bob, 2, 2);
+    }
+
+    // Night warm floodlight cones behind top rail
+    if (isNight) {
+      const lightStep = 140;
+      const lightOff = (t * 5) % lightStep;
+      for (let lx = -lightOff; lx < w + lightStep; lx += lightStep) {
+        ctx.fillStyle = '#2B3548';
+        ctx.fillRect(lx, 4, 3, 38);
+        ctx.fillStyle = '#FFF0B8';
+        ctx.fillRect(lx - 3, 3, 9, 3);
+        ctx.fillStyle = 'rgba(255, 214, 128, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(lx - 2, 6);
+        ctx.lineTo(lx + 5, 6);
+        ctx.lineTo(lx + 38, 86);
+        ctx.lineTo(lx - 34, 86);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // 4. Lush hedge with marigold blooms + scrolling white timber rail & furlong poles (1.0x parallax)
+    ctx.fillStyle = isNight ? '#192F1E' : isSnow ? '#D5E4F0' : '#3B6A36';
+    ctx.fillRect(0, 39, w, 6);
+    if (!isSnow) {
+      const bloomOff = (t * 6) % 18;
+      ctx.fillStyle = isNight ? '#E6B245' : '#E8B84B';
+      for (let bx = -bloomOff; bx < w + 18; bx += 18) {
+        ctx.fillRect(bx + 4, 41, 2, 1);
+      }
+    }
+
     const postStep = 28;
-    const scrollOffset = (t * 6) % postStep;
-    ctx.fillStyle = track === 'night' ? '#D6C8A9' : '#FAF6EC';
-    ctx.fillRect(0, 29, w, 2);
+    const scrollOffset = (t * 7) % postStep;
+    ctx.fillStyle = isNight ? '#D9CCB0' : '#FAF6EC';
+    ctx.fillRect(0, 44, w, 2);
     for (let x = -scrollOffset; x < w + postStep; x += postStep) {
-      ctx.fillRect(x, 26, 2, 10);
+      ctx.fillRect(x, 42, 2, 8);
     }
 
-    // Track dirt/mud/snow surface
-    ctx.fillStyle =
-      track === 'muddy'
-        ? '#674B32'
-        : track === 'snow'
-          ? '#E1ECF5'
-          : track === 'night'
-            ? '#4C3929'
-            : '#BC9261';
-    ctx.fillRect(0, 34, w, h - 34);
+    // Red-and-white furlong marker poles
+    const poleStep = 130;
+    const poleOff = (t * 7) % poleStep;
+    for (let px = -poleOff; px < w + poleStep; px += poleStep) {
+      ctx.fillStyle = '#FAF6EC';
+      ctx.fillRect(px, 32, 2, 14);
+      ctx.fillStyle = '#C83232';
+      ctx.fillRect(px, 34, 2, 3);
+      ctx.fillRect(px, 40, 2, 3);
+    }
 
-    // Scrolling turf specks & rail lines for crisp motion feel
-    ctx.fillStyle =
-      track === 'muddy'
-        ? '#4D3622'
-        : track === 'snow'
-          ? '#C3D6E6'
-          : track === 'night'
-            ? '#38291D'
-            : '#9F774B';
-    const speckStep = 36;
-    const speckOff = (t * 8) % speckStep;
+    // 5. Textured track surface + foreground turf verge
+    ctx.fillStyle = isMuddy ? '#6B4F35' : isSnow ? '#DFEBF5' : isNight ? '#4C3929' : '#BC9261';
+    ctx.fillRect(0, 48, w, h - 54);
+    // Subtle deeper upper & lower track bands for depth
+    ctx.fillStyle = isMuddy ? '#59402A' : isSnow ? '#CEDEEB' : isNight ? '#3E2E21' : '#AC8252';
+    ctx.fillRect(0, 48, w, 5);
+    ctx.fillRect(0, h - 13, w, 7);
+
+    // Scrolling turf specks & mud puddles
+    const speckStep = 34;
+    const speckOff = (t * 9) % speckStep;
+    ctx.fillStyle = isMuddy ? '#46311F' : isSnow ? '#B8CEE0' : isNight ? '#35261A' : '#9A7247';
     for (let x = -speckOff; x < w + speckStep; x += speckStep) {
-      ctx.fillRect(x, 42, 6, 1);
-      ctx.fillRect(x + 14, 56, 8, 1);
-      ctx.fillRect(x + 24, 64, 5, 1);
+      ctx.fillRect(x, 56, 6, 1);
+      ctx.fillRect(x + 15, 68, 8, 1);
+      ctx.fillRect(x + 25, 79, 5, 1);
+    }
+    if (isMuddy) {
+      const pudStep = 95;
+      const pudOff = (t * 9) % pudStep;
+      for (let x = -pudOff; x < w + pudStep; x += pudStep) {
+        ctx.fillStyle = '#4B5E6B';
+        ctx.fillRect(x + 12, 74, 16, 3);
+        ctx.fillStyle = 'rgba(200, 222, 236, 0.45)';
+        ctx.fillRect(x + 15, 75, 8, 1);
+      }
     }
 
-    // Selected horse galloping smoothly in the center with full equipped Stable Shop gear!
-    const scale = 2.2;
+    // Foreground lush verge & white rail strip at very bottom (y = 90..96)
+    ctx.fillStyle = isNight ? '#152719' : isSnow ? '#C5D6E6' : '#355D2F';
+    ctx.fillRect(0, h - 6, w, 6);
+    ctx.fillStyle = isNight ? '#C9BC9E' : '#FAF6EC';
+    ctx.fillRect(0, h - 7, w, 1);
+
+    // 6. Selected horse galloping cleanly in center — full hooves, shadow & headgear visible!
+    const scale = 2;
     const drawX = Math.round(w / 2 - (32 * scale) / 2);
-    const drawY = 16;
+    const drawY = 30;
     drawHorseSprite(ctx, horse.id, 'gallop', t % 6, drawX, drawY, scale, {
       showShadow: true,
       showNumber: true,
       outfit: this.getHorseOutfit(horse.id),
     });
 
-    // Subtle weather overlay (rain streaks or snowflakes)
-    if (track === 'muddy') {
-      ctx.fillStyle = 'rgba(205, 224, 240, 0.45)';
-      for (let i = 0; i < 18; i++) {
-        const rx = ((i * 27 - t * 9) % w + w) % w;
-        const ry = (i * 17 + t * 7) % h;
+    // 7. Animated hoof dust / mud splashes / unicorn starlight trail behind hooves
+    const isUnicorn = Boolean(HORSE_PALETTES[horse.id]?.isUnicorn);
+    for (let i = 0; i < 6; i++) {
+      const age = (t + i * 2) % 8;
+      const px = drawX + 6 - age * 4 - (i % 3) * 3;
+      const py = drawY + 46 - Math.sin((age / 8) * Math.PI) * 7 + (i % 2) * 3;
+      if (isUnicorn) {
+        const spark = ['#FFF4B8', '#FF94CC', '#8CC8FF', '#C79BFF'][i % 4];
+        ctx.fillStyle = spark;
+        ctx.fillRect(px, py - 10, 2, 2);
+      }
+      ctx.fillStyle = isMuddy ? '#4A3420' : isSnow ? '#FFFFFF' : '#E2C69B';
+      ctx.fillRect(px, py, age < 4 ? 3 : 2, age < 4 ? 2 : 1);
+    }
+
+    // 8. Subtle weather overlay (rain streaks or snowflakes)
+    if (isMuddy) {
+      ctx.fillStyle = 'rgba(205, 224, 240, 0.42)';
+      for (let i = 0; i < 22; i++) {
+        const rx = ((i * 29 - t * 10) % w + w) % w;
+        const ry = (i * 19 + t * 8) % h;
         ctx.fillRect(rx, ry, 1, 5);
       }
-    } else if (track === 'snow') {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      for (let i = 0; i < 20; i++) {
-        const sx = ((i * 23 - t * 3) % w + w) % w;
-        const sy = (i * 19 + t * 3) % h;
+    } else if (isSnow) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      for (let i = 0; i < 24; i++) {
+        const sx = ((i * 27 - t * 3) % w + w) % w;
+        const sy = (i * 17 + t * 3) % h;
         ctx.fillRect(sx, sy, 2, 2);
       }
     }
