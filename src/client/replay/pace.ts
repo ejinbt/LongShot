@@ -94,10 +94,11 @@ export function tickAt(
 }
 
 /**
- * Builds a punchy 2-gear cinematic pace curve:
- * - Normal energetic speed (~0.85x-1.0x) for the first ~75% of the race (~11-12 seconds)
- * - Smooth transition into true slow motion (~0.45x stretch -> 0.25x close wire) for the final ~8 seconds
- * Never alters positions, order, or finishTick.
+ * Builds a fluid, energetic broadcast pace curve for Replay mode:
+ * - Full-speed gallop (~0.82x-1.0x) from the gates through the backstretch so horses fly across the turf
+ * - Fast driving stretch (~0.72x-0.82x) building momentum into the final furlong
+ * - True slow-motion payoff strictly at the wire (0.30x on photo finish, 0.50x on clear win)
+ * Uses only real server ReplayScript phases/finishTick/photo and never alters positions or order.
  */
 export function buildCinematicPace(
   replay: ReplayScript | undefined,
@@ -117,22 +118,23 @@ export function buildCinematicPace(
   const stretchStart = Math.min(finishEnd, Math.max(0, phases.stretch));
   const wireStart = Math.min(finishEnd, Math.max(stretchStart, phases.wire));
 
-  // Gear 1 (0 .. stretchStart): brisk normal race speed (~10-12s)
+  // Gear 1 (0 .. stretchStart): full energetic gallop (~9-10.5s, zero sluggishness)
   const normalTicks = stretchStart;
-  const normalRate = normalTicks > 0 ? Math.max(0.65, Math.min(1.0, (normalTicks * REPLAY_STEP_MS) / 11500)) : 0.85;
+  const normalRate =
+    normalTicks > 0 ? Math.max(0.82, Math.min(1.0, (normalTicks * REPLAY_STEP_MS) / 9800)) : 0.9;
   pushSeg(0, stretchStart, Math.round(normalRate * 100) / 100);
 
-  // Gear 2 (stretchStart .. wireStart): building slow-mo tension (~4s)
-  const stretchRate = photo ? 0.42 : 0.52;
+  // Gear 2 (stretchStart .. wireStart): driving surge into the final furlong
+  const stretchRate = photo ? 0.72 : 0.82;
   pushSeg(stretchStart, wireStart, stretchRate);
 
-  // Gear 3 (wireStart .. finishEnd): dramatic slow-mo finish (0.25x on photo, 0.48x on clear win)
-  const wireRate = photo ? 0.25 : 0.48;
+  // Gear 3 (wireStart .. finishEnd): true slow-mo contrast right at the finish wire
+  const wireRate = photo ? 0.30 : 0.50;
   pushSeg(wireStart, finishEnd, wireRate);
 
-  // Cool-down tail after winner crosses
+  // Winner gallop past the wire
   if (finishEnd < totalTicks) {
-    pushSeg(finishEnd, totalTicks, 2.5);
+    pushSeg(finishEnd, totalTicks, 1.25);
   }
 
   return segs.length > 0 ? segs : replay.pace;

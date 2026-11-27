@@ -1760,12 +1760,12 @@ class DerbyApp {
 
     const isCinemaReplay = mode === 'replay';
     const replay = this.resultData.replay;
-    // Live post-time race: brisk normal speed (~18-20s, no slow-mo drag).
-    // Replay ("Watch the race" / "Watch again"): full server 30-40s cinema pace + slow-mo + cut-ins!
+    // Live post-time race: brisk, fluid full-speed gallop (~13-15s, no slow-mo or cut-ins).
+    // Replay ("Watch the race" / "Watch again"): full-speed gallop + smooth speed-ramps on cut-ins & finish wire!
     const liveNormalPace =
-      frames.length > 0 ? [{ from: 0, to: frames.length, rate: 0.65 }] : undefined;
+      frames.length > 0 ? [{ from: 0, to: frames.length, rate: 0.85 }] : undefined;
     const activePace = isCinemaReplay
-      ? replay?.pace ?? buildCinematicPace(replay, frames.length)
+      ? buildCinematicPace(replay, frames.length) ?? liveNormalPace
       : liveNormalPace;
     const cutInMoments = isCinemaReplay ? (replay?.moments ?? []).slice(0, 2) : [];
     const firedMoments = new Set<number>();
@@ -1802,11 +1802,12 @@ class DerbyApp {
     let stepFloat = 0;
     let animTick = 0;
     let smoothedRate = activePace?.[0]?.rate ?? 1;
+    let smoothedCutInMult = 1;
     let lastProcessedTick = -1;
     let lastFrameTime = performance.now();
     let hudUpdateAccum = 0;
     let currentDrama = 0;
-    let gateHoldMs = 350;
+    let gateHoldMs = isCinemaReplay ? 900 : 350;
     let gateBurstFired = false;
     let photoHoldState: {
       positions: number[];
@@ -1886,26 +1887,30 @@ class DerbyApp {
         return;
       }
 
-      // Smooth cinema time-ramp between pace segments (zero abrupt speed drops)
+      // Smooth cinema speed-ramp between pace segments and cut-ins (zero abrupt speed drops)
       const peek = exactTickAt(stepFloat, activePace, frames.length);
-      const rateAlpha = 1 - Math.exp(-3.6 * dt);
+      const rateAlpha = 1 - Math.exp(-5.0 * dt);
       smoothedRate += (peek.rate - smoothedRate) * rateAlpha;
 
-      // During a 1.7s U4 Broadcast Close-Up Cut-In, keep the main track gliding smoothly in 0.15x slow motion (never paused dead!)
-      const cutInMotionMult = activeCutIn ? 0.15 : 1;
+      // Smoothly ramp into 0.28x slow-mo during a Carrot/Bell cut-in and smoothly ramp back out
+      const targetCutInMult = activeCutIn ? 0.28 : 1;
+      const cutInAlpha = 1 - Math.exp(-6.5 * dt);
+      smoothedCutInMult += (targetCutInMult - smoothedCutInMult) * cutInAlpha;
+
       const rateRatio = smoothedRate / Math.max(0.05, peek.rate);
-      stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * rateRatio * cutInMotionMult;
+      stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * rateRatio * smoothedCutInMult;
 
       const { tick: exactTick } = exactTickAt(stepFloat, activePace, frames.length);
       const currentTick = Math.floor(exactTick);
 
-      // Energetic full-speed leg gallop during normal race; slows smoothly ONLY during cinema slow-mo stretch/cut-ins
+      // Sync leg gallop cadence proportionally to actual ground speed (zero treadmill/moonwalk effect)
       const activePhaseNow = phaseAtTick(currentTick, replay?.phases);
+      const effectiveRate = smoothedRate * smoothedCutInMult;
       const isSlowMoStretch =
         isCinemaReplay &&
-        (activePhaseNow === 'stretch' || activePhaseNow === 'wire') &&
-        smoothedRate <= 0.58;
-      const legSpeedMult = activeCutIn ? 0.25 : isSlowMoStretch ? Math.max(0.32, smoothedRate * 1.15) : 1.05;
+        activePhaseNow === 'wire' &&
+        smoothedRate <= 0.56;
+      const legSpeedMult = Math.max(0.28, Math.min(1.15, effectiveRate * 1.08));
       animTick += dt * 30 * legSpeedMult;
 
       // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
@@ -2108,7 +2113,7 @@ class DerbyApp {
         stumbleUntil: this.stumbleUntil,
         crowdPopups: this.crowdPopups,
         winnerId: atOrPastFinish ? winnerId : undefined,
-        timeScale: activeCutIn ? 0.15 : smoothedRate,
+        timeScale: effectiveRate,
         dt,
         dramaIntensity: currentDrama,
         dimOverlay,
@@ -2130,7 +2135,7 @@ class DerbyApp {
         hudUpdateAccum = 0;
         const progressPct = Math.min(100, Math.floor((exactTick / Math.max(1, frames.length - 1)) * 100));
         sound.setGallopIntensity(progressPct / 100);
-        sound.setGallopSlowMo(isSlowMoStretch ? Math.min(1, smoothedRate * 1.15) : 1);
+        sound.setGallopSlowMo(isCinemaReplay && effectiveRate < 0.72 ? Math.max(0.35, effectiveRate * 1.1) : 1);
         sound.setCrowdCheerIntensity(Math.min(1, progressPct / 100 + (isSlowMoStretch ? 0.25 : 0)));
         if (hudPhase) {
           const activePhase = phaseAtTick(currentTick, replay?.phases);

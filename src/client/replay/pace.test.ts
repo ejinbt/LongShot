@@ -2,7 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { tickAt, exactTickAt, interpolatePositions, totalStepsFor, phaseAtTick, REPLAY_STEP_MS, PHASE_ORDER } from './pace.ts';
+import {
+  buildCinematicPace,
+  tickAt,
+  exactTickAt,
+  interpolatePositions,
+  totalStepsFor,
+  phaseAtTick,
+  REPLAY_STEP_MS,
+  PHASE_ORDER,
+} from './pace.ts';
 import type { RaceCard, RaceResult, ReplayPhase } from '../../shared/types.ts';
 
 interface FixtureJson {
@@ -124,5 +133,28 @@ test('fixture smoke test: _expect matches fixture data across all 9 fixtures', (
       assert.equal(fix.result.replay.photo, fix._expect.photo, `${name}: replay.photo matches`);
       assert.equal(fix.result.replay.moments.length, fix._expect.moments, `${name}: moments count matches`);
     }
+  }
+});
+
+test('buildCinematicPace keeps early/middle race brisk (>= 0.80) and only ramps to slow-mo at the wire', () => {
+  for (const [name, fix] of loadFixtures()) {
+    const replay = fix.result.replay;
+    if (!replay) continue;
+    const total = fix.result.frames.length;
+    const pace = buildCinematicPace(replay, total);
+    assert.ok(pace && pace.length >= 2, `${name}: builds cinematic pace`);
+    assert.ok(pace[0].rate >= 0.82 && pace[0].rate <= 1.0, `${name}: brisk early rate (${pace[0].rate})`);
+    const wireSeg = pace.find((s) => s.from === replay.phases.wire);
+    if (wireSeg) {
+      assert.equal(wireSeg.rate, replay.photo ? 0.30 : 0.50, `${name}: wire slow-mo rate matches photo flag`);
+    }
+    const steps = totalStepsFor(pace, total);
+    let prev = 0;
+    for (let s = 0; s <= steps; s++) {
+      const t = tickAt(s, pace, total);
+      assert.ok(t >= prev, `${name}: monotonic at step ${s}`);
+      prev = t;
+    }
+    assert.equal(prev, total - 1, `${name}: reaches final frame`);
   }
 });
