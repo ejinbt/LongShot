@@ -59,12 +59,16 @@ type ScreenId = 'intro' | 'paddock' | 'race' | 'results';
 const SCREEN_ORDER: ScreenId[] = ['intro', 'paddock', 'race', 'results'];
 const STORAGE_THEME_KEY = 'daily_derby_theme_v1';
 const STORAGE_SKIP_INTRO_KEY = 'daily_derby_skip_intro_v1';
+const STORAGE_OPEN_AFTER_EXPAND_KEY = 'daily_derby_open_after_expand_v1';
 
 class DerbyApp {
   private todayData!: RaceCard;
   private crowdData: CrowdView | null = null;
   private resultData: RaceResult | null = null;
   private leaderboardData!: Leaderboard;
+
+  private webViewMode: 'inline' | 'expanded' = 'inline';
+  private requestExpandedModeFn: ((event: MouseEvent, entry: string) => void) | null = null;
 
   private currentScreen: ScreenId = 'intro';
   private selectedHorseId = 1;
@@ -103,6 +107,7 @@ class DerbyApp {
   async init() {
     this.startLoaderAnimation();
     this.applyPatternsAndIcons();
+    this.setupWebViewMode();
     this.setupTheme();
     this.setupSoundToggle();
     this.setupModalsAndNotes();
@@ -150,6 +155,9 @@ class DerbyApp {
     } else {
       this.showScreen('intro');
     }
+
+    // If the player tapped Stable Shop from inline mode to expand full screen, open it immediately
+    this.consumePendingExpandedAction();
   }
 
   private async tryLoadDataWithFallback(): Promise<boolean> {
@@ -223,6 +231,90 @@ class DerbyApp {
     setIcon('icon-masthead-trophy', ICONS.trophy);
     setIcon('icon-masthead-hay', ICONS.hay);
     setIcon('icon-stable-hay', ICONS.hay);
+    setIcon('expand-icon', ICONS.expand);
+  }
+
+  private applyWebViewMode(mode: 'inline' | 'expanded') {
+    this.webViewMode = mode;
+    document.documentElement.setAttribute('data-webview-mode', mode);
+    const expandBtn = document.getElementById('btn-expand-fullscreen');
+    if (expandBtn) {
+      const canExpand = mode === 'inline' && (this.requestExpandedModeFn !== null || IS_MOCK_MODE);
+      expandBtn.classList.toggle('hidden', !canExpand);
+    }
+    if (mode === 'expanded') {
+      this.consumePendingExpandedAction();
+    }
+  }
+
+  private consumePendingExpandedAction() {
+    if (this.webViewMode !== 'expanded' || !this.todayData) return;
+    try {
+      const raw = window.localStorage.getItem(STORAGE_OPEN_AFTER_EXPAND_KEY);
+      if (!raw) return;
+      window.localStorage.removeItem(STORAGE_OPEN_AFTER_EXPAND_KEY);
+      const parsed = JSON.parse(raw) as { target?: string; ts?: number };
+      if (parsed.ts && Date.now() - parsed.ts > 15000) return;
+      if (parsed.target === 'stable') {
+        this.openStableShopModal();
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private setupWebViewMode() {
+    const paramMode = IS_MOCK_MODE ? new URLSearchParams(window.location.search).get('mode') : null;
+    const initialMode: 'inline' | 'expanded' =
+      paramMode === 'expanded' ? 'expanded' : paramMode === 'inline' ? 'inline' : IS_MOCK_MODE ? 'inline' : 'inline';
+    this.applyWebViewMode(initialMode);
+
+    const expandBtn = document.getElementById('btn-expand-fullscreen');
+    expandBtn?.addEventListener('click', (event) => {
+      sound.playSwitchClick();
+      if (this.requestExpandedModeFn) {
+        this.requestExpandedModeFn(event, 'game');
+      } else if (IS_MOCK_MODE) {
+        this.applyWebViewMode('expanded');
+        this.showToast('Expanded full-screen mode (preview)');
+      }
+    });
+
+    void import('@devvit/web/client')
+      .then((mod) => {
+        const client = mod as {
+          getWebViewMode?: () => 'inline' | 'expanded';
+          addWebViewModeListener?: (cb: (mode: 'inline' | 'expanded') => void) => void;
+          requestExpandedMode?: (event: MouseEvent, entry: string) => void;
+        };
+        if (typeof client.requestExpandedMode === 'function') {
+          this.requestExpandedModeFn = client.requestExpandedMode;
+        }
+        if (typeof client.getWebViewMode === 'function') {
+          try {
+            const liveMode = client.getWebViewMode();
+            if (liveMode === 'inline' || liveMode === 'expanded') {
+              this.applyWebViewMode(liveMode);
+            }
+          } catch {
+            // Outside Devvit host
+          }
+        }
+        if (typeof client.addWebViewModeListener === 'function') {
+          try {
+            client.addWebViewModeListener((nextMode) => {
+              if (nextMode === 'inline' || nextMode === 'expanded') {
+                this.applyWebViewMode(nextMode);
+              }
+            });
+          } catch {
+            // Outside Devvit host
+          }
+        }
+      })
+      .catch(() => {
+        // Running outside Reddit Devvit host
+      });
   }
 
   /* ------------------------------------------------------------------------
@@ -1277,6 +1369,8 @@ class DerbyApp {
     };
     canvas.addEventListener('click', triggerLiveCheer);
     document.addEventListener('keydown', (e) => {
+      // Never intercept Spacebar in inline Reddit feed mode (avoids scroll traps)
+      if (this.webViewMode !== 'expanded') return;
       if (e.code === 'Space' && this.isRacing && this.currentScreen === 'race') {
         e.preventDefault();
         triggerLiveCheer();
@@ -1311,6 +1405,7 @@ class DerbyApp {
 
     ticketStrip?.classList.toggle('hidden', (isUnwatchedFinished || isClosed) && this.lockedTip === null);
     preraceBar?.classList.toggle('hidden', isUnwatchedFinished);
+    preraceBar?.classList.toggle('is-closed', isClosed);
     liveBar?.classList.add('hidden');
     orderTicker?.classList.add('hidden');
     postBadge?.classList.toggle('hidden', isUnwatchedFinished);
@@ -1443,9 +1538,11 @@ class DerbyApp {
           this.startLiveRace();
         } else {
           this.todayData.status = 'closed';
+          const preraceBar = document.getElementById('prerace-controls-bar');
           const preraceBadge = document.getElementById('prerace-call-badge');
           const bigTimer = document.getElementById('big-timer-display');
           const preraceHint = document.getElementById('prerace-hint');
+          preraceBar?.classList.add('is-closed');
           if (preraceBadge) preraceBadge.textContent = 'TIPS CLOSED';
           bigTimer?.classList.add('hidden');
           if (preraceHint) preraceHint.textContent = 'Tips closed, race starting';
@@ -2198,9 +2295,21 @@ class DerbyApp {
     });
 
     // Stable Shop modal trigger, category tabs & claim CTA
-    document.getElementById('btn-open-stable')?.addEventListener('click', () => {
+    document.getElementById('btn-open-stable')?.addEventListener('click', (event) => {
       if (!this.todayData) return;
       sound.playCardFlip();
+      if (this.webViewMode === 'inline' && this.requestExpandedModeFn) {
+        try {
+          window.localStorage.setItem(
+            STORAGE_OPEN_AFTER_EXPAND_KEY,
+            JSON.stringify({ target: 'stable', ts: Date.now() })
+          );
+        } catch {
+          // Ignore storage errors
+        }
+        this.requestExpandedModeFn(event, 'game');
+        return;
+      }
       this.openStableShopModal();
     });
 

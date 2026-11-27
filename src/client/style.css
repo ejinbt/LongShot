@@ -1344,9 +1344,12 @@ body {
 .stable-content {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   padding: 8px 12px;
+}
+
+[data-webview-mode="expanded"] .stable-content {
+  overflow-y: auto;
 }
 
 .stable-acc-grid {
@@ -1863,12 +1866,12 @@ body {
 .intro-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 14px 18px;
+  overflow: hidden;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .intro-heading {
@@ -2071,8 +2074,8 @@ body {
 .portrait-tile.is-locked-pick::after {
   content: 'PICK';
   position: absolute;
-  top: -5px;
-  right: -3px;
+  top: 2px;
+  right: 2px;
   font-family: var(--font-mono);
   font-size: 8px;
   font-weight: 700;
@@ -2222,8 +2225,7 @@ body {
   justify-content: flex-start;
   gap: 6px;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
 }
 
 .spot-crowd-right {
@@ -2709,14 +2711,9 @@ body {
   background: var(--card-soft);
   border: 1px solid var(--card-sub-border);
   border-radius: 8px;
-  padding: 5px 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  padding: 4px 7px;
+  overflow: hidden;
   animation: staggerSlideUp 0.2s var(--spring-snappy) both;
-}
-
-.bell-target-row::-webkit-scrollbar {
-  display: none;
 }
 
 .bell-target-label {
@@ -2728,26 +2725,29 @@ body {
 }
 
 .bell-target-chips {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  flex: 1;
   min-width: 0;
 }
 
 .rival-chip {
   white-space: nowrap;
-  flex-shrink: 0;
-  min-height: 28px;
+  min-width: 0;
+  min-height: 26px;
   background: var(--card-bg);
   border: 1px solid var(--card-lip);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 4px 7px;
+  padding: 3px 5px;
   border-radius: 5px;
   cursor: pointer;
   display: inline-flex;
+  justify-content: center;
+  overflow: hidden;
   align-items: center;
   gap: 5px;
   transition: transform 0.12s var(--spring-snappy), background-color 0.12s ease;
@@ -3363,16 +3363,14 @@ body {
   animation: ribbonFlutterRight 2.1s ease-in-out 0.42s 2;
 }
 
-/* Scrollable Results Middle Body (Zero overlap between impact, photo, podium & forecast) */
+/* Zero-Scroll Results Middle Body (Fits inline 512px Reddit posts with zero scroll traps) */
 .results-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   padding: 1px 0 2px;
   width: 100%;
 }
@@ -4880,6 +4878,11 @@ body {
     display: none;
   }
 
+  .prerace-bar.is-closed .prerace-hint {
+    display: inline;
+    font-size: 11px;
+  }
+
   .track-countdown-clock {
     font-size: 17px;
   }
@@ -5141,38 +5144,295 @@ body {
   }
 }
 
-@media (max-height: 550px) {
+/* Compact Inline-Tall Height Fit (Reddit inline tall post is ~512px high) */
+@media (max-height: 560px) {
   .app-stage {
-    padding-top: 6px;
-    padding-bottom: 6px;
+    padding-top: 5px;
+    padding-bottom: 4px;
   }
 
   .club-header {
-    margin-bottom: 6px;
+    margin-bottom: 5px;
   }
 
+  .club-footer {
+    margin-top: 3px;
+    font-size: 10px;
+  }
+
+  /* Screen 1: How to Play — fits all 4 steps inside 512px with zero scroll */
+  .intro-body {
+    padding: 8px 12px;
+    gap: 4px;
+  }
+
+  .intro-heading {
+    font-size: clamp(17px, 4vw, 21px);
+    margin: 1px 0 2px;
+  }
+
+  .intro-lead {
+    font-size: 11px;
+  }
+
+  .rules-stack {
+    gap: 4px;
+    margin: 2px 0;
+  }
+
+  .rule-row {
+    padding: 5px 8px;
+    gap: 8px;
+  }
+
+  .rule-num {
+    font-size: 11px;
+  }
+
+  .rule-text strong {
+    font-size: 11.5px;
+  }
+
+  .rule-text span {
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+
+  .intro-footer {
+    padding-top: 4px;
+  }
+
+  /* Screen 2: Paddock — fits rail + spotlight + traits + Carrot/Bell + rival chips + CTA inside 512px */
   .selector-rail {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
+    gap: 4px;
+  }
+
+  .portrait-tile {
+    padding: 3px 3px 2px;
+    gap: 1px;
   }
 
   .tile-canvas {
-    max-width: 42px;
+    max-width: 34px;
+  }
+
+  .tile-name {
+    font-size: 9px;
+  }
+
+  .tile-crowd-pct {
+    font-size: 8.5px;
+  }
+
+  .tile-crowd-actions {
+    display: none;
+  }
+
+  .spotlight-silk-bar {
+    height: 7px;
+  }
+
+  .spotlight-body {
+    padding: 5px 10px;
+    gap: 4px;
+  }
+
+  .spotlight-hero {
+    gap: 8px;
   }
 
   .spotlight-portrait {
-    width: 54px;
-    height: 54px;
+    width: 46px;
+    height: 46px;
+  }
+
+  .jockey-portrait {
+    width: 34px;
+    height: 34px;
+  }
+
+  .spot-name {
+    font-size: clamp(16px, 4vw, 20px);
+    line-height: 1.05;
+  }
+
+  .spot-weather-note {
+    font-size: 10.5px;
+  }
+
+  .spot-stable-credit {
+    font-size: 9.5px;
+  }
+
+  .spot-bio {
+    font-size: 10px;
+    line-height: 1.25;
+    padding: 3px 7px;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .spot-crowd-bar {
+    padding: 4px 8px;
+    gap: 3px;
+  }
+
+  .spot-crowd-text {
+    font-size: 10px;
+  }
+
+  .spot-crowd-badge {
+    font-size: 8.5px;
+    padding: 1px 5px;
+  }
+
+  .spot-traits-grid {
+    gap: 4px;
+  }
+
+  .spot-trait-box {
+    padding: 4px 7px;
+    gap: 2px;
+  }
+
+  .trait-k {
+    font-size: 8.5px;
+  }
+
+  .trait-num,
+  .trait-tag {
+    font-size: 11px;
+  }
+
+  .spot-action-panel {
+    padding: 5px 10px 7px;
+    gap: 4px;
+  }
+
+  .action-chip {
+    min-height: 28px;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .bell-target-row {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+
+  .rival-chip {
+    min-height: 24px;
+    padding: 2px 4px;
+    font-size: 9.5px;
   }
 
   .btn-crimson,
   .btn-turf,
   .btn-outline {
-    min-height: 38px;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  /* Screen 4: Results — fits banner + impact + photo + 6-horse podium + forecast + 4 buttons inside 512px */
+  .results-card {
     padding: 7px 10px;
+    gap: 4px;
+  }
+
+  .winner-banner {
+    gap: 7px;
+    padding-bottom: 4px;
+  }
+
+  .winner-portrait {
+    width: 36px;
+    height: 36px;
+  }
+
+  .winner-headline {
+    font-size: clamp(15px, 4vw, 19px);
+    line-height: 1.08;
+  }
+
+  .winner-sub {
+    font-size: 10.5px;
+  }
+
+  .winner-stable-credit {
+    font-size: 9.5px;
+  }
+
+  .winner-rosette svg {
+    width: 28px;
+    height: 34px;
+  }
+
+  .results-body {
+    gap: 4px;
+  }
+
+  .crowd-impact-strip {
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+
+  .forecast-strip {
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+
+  .results-spread {
+    gap: 7px;
+  }
+
+  .photo-print-card {
+    padding: 4px 5px;
+    gap: 2px;
   }
 
   .photo-canvas-frame {
-    max-height: 108px;
+    max-height: 116px;
+  }
+
+  .podium-list {
+    gap: 3px;
+  }
+
+  .podium-row {
+    padding: 3px 6px;
+    font-size: 10.5px;
+  }
+
+  .results-actions {
+    gap: 4px;
+    padding-top: 4px;
+  }
+
+  .results-actions button {
+    min-height: 31px;
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 540px) and (max-height: 560px) {
+  .photo-canvas-frame {
+    max-height: 76px;
+  }
+
+  .podium-row {
+    padding: 2.5px 5px;
+    font-size: 9.5px;
+  }
+
+  .results-actions button {
+    min-height: 29px;
+    padding: 3px 6px;
+    font-size: 10.5px;
   }
 }
 
