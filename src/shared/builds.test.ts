@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUILDS, COATS, SILKS, DEFAULT_BUILD, cleanName, fieldWinRates, minimalSetup, setUpField, setUpHorse } from './builds.ts';
+import { BUILDS, COATS, SILKS, DEFAULT_BUILD, cleanName, fieldWinRates, minimalSetup, pendingHorses, setUpField, setUpHorse } from './builds.ts';
 import { ROSTER } from './roster.ts';
 
 const race = (setups: Parameters<typeof setUpField>[0]) => setUpField(setups).map(({ startForm: _s, ...h }) => ({ ...h, form: [] as number[] }));
@@ -68,4 +68,20 @@ test('mod studio: only what differs from the default is stored', () => {
     coat: '#B81D24',
     eyeStyle: 'starry',
   });
+});
+
+test('mod studio: pending horses are the saved changes not on the card yet', () => {
+  const today = race({});
+  assert.deepEqual(pendingHorses(today, {}), [], 'nothing saved');
+  // Old cards have no coat/type: not a change.
+  assert.deepEqual(pendingHorses(today.map(({ coat: _c, type: _t, ...h }) => h), {}), []);
+  const saved = { 5: { name: 'Doctor Doom', build: 'sprinter' }, 2: { eyeStyle: 'glowing' as const } };
+  const pending = pendingHorses(today, saved);
+  assert.deepEqual(pending.map((h) => h.id), [2, 5]);
+  assert.equal(pending[1].name, 'Doctor Doom');
+  assert.equal(pending[1].speed, 5);
+  // Next day the card has it: nothing waiting.
+  assert.deepEqual(pendingHorses(race(saved), saved), []);
+  // A reset that hasn't raced yet is still waiting (back to the default).
+  assert.deepEqual(pendingHorses(race(saved), {}).map((h) => h.id), [2, 5]);
 });

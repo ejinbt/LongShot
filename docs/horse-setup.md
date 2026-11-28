@@ -38,8 +38,12 @@ eyes and boots. It shows only when `/api/today` returns `isMod: true` (checked w
 
 - `coat` / `silk`: a preset id or any `#RRGGBB`. `eyeColor` / `bootColor`: `#RRGGBB`. `eyeStyle`: classic, glowing, starry, fierce.
 - A bad name, build, colour or eye style is refused (400, `error` says which), never dropped silently.
-- Reply: `{ ok, appliedImmediately: false, winRates: [6 numbers], message }`. The message says it starts next race
+- Reply: `{ ok, appliedImmediately: false, pendingHorses, winRates: [6 numbers], message }`. The message says it starts next race
   day and carries the 35% / 5% warning.
+- **Waiting changes:** for mods, `/api/today` (and the save reply) has `pendingHorses`: each horse whose saved
+  setup differs from today's card, as it will race from the next race day (full horse: name, coat, silk, type,
+  eyes, boots, stats; no form). Empty = nothing waiting. Use it for the "🕒 Tomorrow" badge; it survives a reload.
+  A reset that hasn't raced yet also shows (back to the default).
 - Same storage as the menu form. The menu form keeps the studio's custom colours, eyes and boots.
 
 ## Builds

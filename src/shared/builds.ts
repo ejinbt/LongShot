@@ -2,7 +2,7 @@
 // colour, eyes and boots (looks only), and the horse's build (its stats), picked from fixed templates. Only whole templates, never free
 // numbers, so every build is one we have balanced. Pure: used by the server (card, menu) and the tests.
 
-import type { Horse } from './types.ts';
+import type { Horse, PendingHorse } from './types.ts';
 import { ROSTER, type RosterHorse } from './roster.ts';
 import { winChances } from './engine.ts';
 
@@ -179,4 +179,26 @@ export function fieldWinRates(horses: readonly Horse[], runsPerCondition = 60): 
     winChances(horses, { track, dist, crowd }, null, 4242 + 7919 * k++, runsPerCondition).forEach((p, i) => (total[i] += p * w));
   }
   return total;
+}
+
+const LOOK_KEYS = ['name', 'coat', 'silk', 'type', 'eyeColor', 'eyeStyle', 'bootColor', 'speed', 'stamina', 'mud', 'snow', 'night', 'nerves'] as const;
+
+/**
+ * Horses whose saved setup differs from how they race today: what the Mod Studio shows as "from tomorrow".
+ * Colour hex compared case-insensitively; a field missing on an old card counts as different only if set now.
+ */
+export function pendingHorses(today: readonly Partial<Horse>[], setups: Readonly<Record<number, HorseSetup | undefined>>): PendingHorse[] {
+  return setUpField(setups)
+    .map(({ startForm: _s, ...next }) => next)
+    .filter((next) => {
+      const now = today.find((h) => h.id === next.id);
+      if (!now) return false;
+      return LOOK_KEYS.some((k) => {
+        const a = next[k];
+        const b = now[k];
+        if (a === undefined) return b !== undefined && k !== 'coat' && k !== 'type';
+        if (b === undefined) return !(k === 'coat' || k === 'type'); // old cards had no coat/type: not a change
+        return String(a).toLowerCase() !== String(b).toLowerCase();
+      });
+    });
 }

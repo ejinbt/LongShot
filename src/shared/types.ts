@@ -52,7 +52,15 @@ export interface RaceCard {
   headlines?: string[];
   /** /api/today only: true when the viewer moderates this subreddit (shows the Mod Studio button). */
   isMod?: boolean;
+  /**
+   * /api/today, moderators only: horses whose saved setup differs from today's card, as they will race from the
+   * next race day (name, colours, eyes, boots, build). Empty or absent = nothing waiting.
+   */
+  pendingHorses?: PendingHorse[];
 }
+
+/** A horse as a moderator's saved setup will make it (no form: a renamed horse starts fresh). */
+export type PendingHorse = Omit<Horse, 'form' | 'mood'>;
 
 export interface Tip {
   horseId: number;

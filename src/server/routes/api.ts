@@ -14,7 +14,7 @@ import { claimStable, displayNames, getStable, isSlot, onTipped } from '../core/
 import { explainTip } from '../../shared/why.ts';
 import { ROSTER } from '../../shared/roster.ts';
 import { isModerator } from '../core/mods.ts';
-import { BUILDS, COATS, SILKS, cleanName, fieldWinRates, isEyeStyle, isHex, minimalSetup, setUpField, type HorseSetup } from '../../shared/builds.ts';
+import { BUILDS, COATS, SILKS, cleanName, fieldWinRates, isEyeStyle, isHex, minimalSetup, pendingHorses, setUpField, type HorseSetup } from '../../shared/builds.ts';
 import { getSetups, saveSetup } from '../core/horseSetup.ts';
 
 export const api = new Hono();
@@ -42,12 +42,14 @@ api.get('/today', async (c) => {
   // Spoiler guard: for a finished race, tell the UI whether this player has seen the replay yet.
   const watched = hasResult ? Boolean(watchedAt) : undefined;
   const forecast = forecastFor(day + 1, nextSeed.seed);
+  // Mods: the saved horse changes that start next race day, so the Mod Studio can show them as waiting.
+  const pending = isMod ? pendingHorses(card.horses, await getSetups()) : [];
   return c.json({
     ...publicCard(card, cardStatus(card, hasResult, now)),
     ...(myTip ? { myTip } : {}),
     ...(watched !== undefined ? { watched } : {}),
     forecast,
-    ...(isMod ? { isMod: true } : {}),
+    ...(isMod ? { isMod: true, pendingHorses: pending } : {}),
   });
 });
 
@@ -101,9 +103,12 @@ api.post('/mod/horse-setup', async (c) => {
         ? ` Warning: ${field[winRates.indexOf(low)].name} would almost never win (${Math.round(low * 100)}%).`
         : '';
   console.log(`[horses] studio: slot ${id} saved ${JSON.stringify(setups[id] ?? 'default')}`);
+  const day = await resolveDay(Date.now());
+  const todayCard = await ensureCard(day, Date.now());
   return c.json({
     ok: true,
     appliedImmediately: false,
+    pendingHorses: pendingHorses(todayCard.horses, setups),
     winRates,
     message: `${body.reset === true ? `Horse ${id} reset to ${base.name}.` : `Saved ${field[id - 1].name}.`} Starts from the next race day.${note}`,
   });
