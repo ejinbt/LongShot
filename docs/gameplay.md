@@ -189,6 +189,18 @@ Notes to check when we decide:
 **Work:** small backend (form, stored names, used in card, race call, why lines, comments); moderate UI
 (Alen: use the card's names everywhere, no hardcoded names, show the type label).
 
+### 6. Feels too complex for a feed game (29 Nov), idea
+
+Ejin: the top Reddit games are dead simple (one tap, Play Store style); ours shows a lot at once.
+The core is already one tap ("pick today's winner"), the depth is on top. Proposal: keep the game, simplify
+the **first visit**:
+1. Open on the six horses, one line: "Who wins today's race? Tap to tip." No rules page (rules behind "Rules?").
+2. After the tip: "Locked in! Race at midnight." plus one optional 🥕 / 🔔 prompt.
+3. Next day: replay (skippable), points + streak + Join button.
+4. Hay, Stable Shop and stats appear only after the first race.
+Backend: `/api/today` returns how many races the player has tipped, so the UI picks the simple or full view.
+Matches judging points 1 (onboarding) and 4 (focus). **Decide later.**
+
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
