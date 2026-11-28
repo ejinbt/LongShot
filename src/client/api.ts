@@ -1,6 +1,6 @@
 // Client data adapter - uses mock JSON until backend integration (Nov 30)
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
-import { simulateRace } from '../shared/engine.js';
+import { conditionsFromSeed, crowdShares, mulberry32, simulateRace, type Tuning } from '../shared/engine.js';
 import { explainRace } from '../shared/why.js';
 import { forecastFor } from '../shared/forecast.js';
 import { BUILDS } from '../shared/builds.js';
@@ -23,6 +23,94 @@ export const IS_MOCK_MODE = USE_MOCK;
 
 const STORAGE_MOCK_WATCHED_PREFIX = 'daily_derby_mock_watched_v1_day_';
 const STORAGE_MOCK_MOD_SETUP_KEY = 'daily_derby_mock_mod_setup_v1';
+const STORAGE_MOCK_SEED_KEY = 'daily_derby_mock_seed_v1';
+
+// Local dev only (USE_MOCK = import.meta.env.DEV): high-variance tuning so local test races
+// feature constant lead changes, late surges, and unpredictable winners. Never used on Reddit.
+const LOCAL_UNPREDICTABLE_TUNING: Tuning = {
+  luck: 1.85,
+  damping: 8,
+  carrot: 4.0,
+  bell: 0.011,
+};
+
+function buildLocalSeedCrowd(seed: number): CrowdView {
+  const rand = mulberry32((seed ^ 0x9e3779b9) >>> 0);
+  const picks = Array.from({ length: 6 }, () => 8 + Math.floor(rand() * 36));
+  const players = picks.reduce((sum, n) => sum + n, 0);
+  const carrots = Array.from({ length: 6 }, () => 4 + Math.floor(rand() * 28));
+  const bells = Array.from({ length: 6 }, () => 3 + Math.floor(rand() * 24));
+  return {
+    players,
+    share: crowdShares(picks),
+    carrots,
+    bells,
+  };
+}
+
+function getOrCreateLocalMockSeed(horses: RaceCard['horses']): number {
+  const urlSeed = Number(new URLSearchParams(window.location.search).get('seed'));
+  if (Number.isInteger(urlSeed) && urlSeed > 0) return urlSeed >>> 0;
+
+  try {
+    const saved = Number(window.localStorage.getItem(STORAGE_MOCK_SEED_KEY));
+    if (Number.isInteger(saved) && saved > 0) return saved >>> 0;
+  } catch {
+    // Ignore storage errors
+  }
+
+  const base = ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 20261207;
+  let bestSeed = base;
+  let bestScore = -1;
+
+  for (let i = 0; i < 18; i++) {
+    const candidate = (base + i * 7919) >>> 0;
+    const cond = conditionsFromSeed(candidate);
+    const crowd = buildLocalSeedCrowd(candidate);
+    const sim = simulateRace(
+      horses,
+      cond,
+      { carrots: crowd.carrots, bells: crowd.bells, players: crowd.players },
+      candidate,
+      LOCAL_UNPREDICTABLE_TUNING
+    );
+
+    const endTick = sim.replay?.finishTick ?? sim.frames.length - 1;
+    const leaders = new Set<number>();
+    let earlyLeader = -1;
+    for (const frac of [0.22, 0.4, 0.58, 0.75, 0.9, 1]) {
+      const tick = Math.min(sim.frames.length - 1, Math.max(0, Math.round(endTick * frac)));
+      const row = sim.frames[tick];
+      if (!row) continue;
+      let leadIdx = 0;
+      for (let h = 1; h < row.length; h++) {
+        if ((row[h] ?? 0) > (row[leadIdx] ?? 0)) leadIdx = h;
+      }
+      const leadId = horses[leadIdx]?.id ?? leadIdx + 1;
+      if (frac === 0.22) earlyLeader = leadId;
+      leaders.add(leadId);
+    }
+
+    const winnerId = sim.order[0];
+    const marginLengths = sim.replay?.margin?.lengths ?? 2;
+    let score = leaders.size * 4;
+    if (earlyLeader !== -1 && earlyLeader !== winnerId) score += 3;
+    if (marginLengths <= 1.2) score += 2;
+    if (sim.events.filter((e) => e.horseId).length >= 3) score += 1;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestSeed = candidate;
+    }
+  }
+
+  try {
+    window.localStorage.setItem(STORAGE_MOCK_SEED_KEY, String(bestSeed));
+  } catch {
+    // Ignore storage errors
+  }
+  return bestSeed;
+}
 
 export interface ModHorseSetupEntry {
   name?: string;
@@ -142,14 +230,17 @@ export async function fetchToday(): Promise<RaceCard> {
       return applyMockModSetupsToCard(card);
     }
     const card = upgradeLegacyTodayMockNames(structuredClone(todayMock) as unknown as RaceCard);
+    const withModSetup = applyMockModSetupsToCard(card);
+    const localSeed = getOrCreateLocalMockSeed(withModSetup.horses);
+    withModSetup.conditions = conditionsFromSeed(localSeed);
     const statusParam = params.get('status');
     if (statusParam === 'finished' || statusParam === 'closed') {
-      card.status = statusParam;
+      withModSetup.status = statusParam;
     }
-    if (card.status === 'closed') {
-      card.closesAt = Date.now() - 1000;
+    if (withModSetup.status === 'closed') {
+      withModSetup.closesAt = Date.now() - 1000;
     }
-    const watchedKey = `${STORAGE_MOCK_WATCHED_PREFIX}${card.day}`;
+    const watchedKey = `${STORAGE_MOCK_WATCHED_PREFIX}${withModSetup.day}`;
     if (params.get('watched') === 'false') {
       try {
         window.localStorage.removeItem(watchedKey);
@@ -157,15 +248,15 @@ export async function fetchToday(): Promise<RaceCard> {
         // Ignore storage errors
       }
     }
-    if (card.status === 'finished') {
+    if (withModSetup.status === 'finished') {
       try {
-        card.watched = window.localStorage.getItem(watchedKey) === 'true';
+        withModSetup.watched = window.localStorage.getItem(watchedKey) === 'true';
       } catch {
-        card.watched = false;
+        withModSetup.watched = false;
       }
     }
-    card.forecast = forecastFor(card.day + 1, 20261201 + card.day + 1);
-    return applyMockModSetupsToCard(card);
+    withModSetup.forecast = forecastFor(withModSetup.day + 1, (localSeed + 1) >>> 0);
+    return withModSetup;
   }
   const res = await fetch('/api/today');
   if (!res.ok) throw new Error('Failed to load today race card');
@@ -216,7 +307,9 @@ export async function fetchCrowd(day: number): Promise<CrowdView | null> {
   if (USE_MOCK) {
     const fixture = await loadActiveFixture();
     if (fixture) return structuredClone(fixture.crowd);
-    return structuredClone(crowdMock) as CrowdView;
+    const defaultHorses = upgradeLegacyTodayMockNames(structuredClone(todayMock) as unknown as RaceCard).horses;
+    const localSeed = getOrCreateLocalMockSeed(defaultHorses);
+    return buildLocalSeedCrowd(localSeed);
   }
   const res = await fetch(`/api/crowd/${day}`);
   if (res.status === 403) return null;
@@ -264,13 +357,20 @@ export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdVie
     // Generate full ~280-tick deterministic frames from the shared engine so the mock replay
     // renders real gallops, stumbles, and commentary synced to today's conditions.
     if (card) {
+      const seed = getOrCreateLocalMockSeed(card.horses);
       const effects = {
         carrots: crowd?.carrots ?? [0, 0, 0, 0, 0, 0],
         bells: crowd?.bells ?? [0, 0, 0, 0, 0, 0],
+        players: crowd?.players,
       };
-      const seed = 20261201 + day;
-      const sim = simulateRace(card.horses, card.conditions, effects, seed);
-      const why = explainRace(sim, { horses: card.horses, conditions: card.conditions, effects, seed });
+      const sim = simulateRace(card.horses, card.conditions, effects, seed, LOCAL_UNPREDICTABLE_TUNING);
+      const why = explainRace(sim, {
+        horses: card.horses,
+        conditions: card.conditions,
+        effects,
+        seed,
+        tuning: LOCAL_UNPREDICTABLE_TUNING,
+      });
       return {
         ...sim,
         day,
