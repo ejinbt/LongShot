@@ -1771,10 +1771,6 @@ class DerbyApp {
     const cutInMoments = isCinemaReplay ? (replay?.moments ?? []).slice(0, 2) : [];
     const firedMoments = new Set<number>();
     const cutInCard = document.getElementById('cutin-card');
-    const cutInIcon = document.getElementById('cutin-icon');
-    const cutInLabel = document.getElementById('cutin-label');
-    const cutInCount = document.getElementById('cutin-count-badge');
-    const cutInText = document.getElementById('cutin-text');
     cutInCard?.classList.add('hidden');
     const totalSteps = totalStepsFor(activePace, frames.length);
     const finishTick = replay?.finishTick ?? frames.findIndex((f) => f.some((p) => p >= 1000));
@@ -1804,7 +1800,6 @@ class DerbyApp {
     let stepFloat = 0;
     let animTick = 0;
     let smoothedRate = activePace?.[0]?.rate ?? 1;
-    let smoothedCutInMult = 1;
     let lastProcessedTick = -1;
     let lastFrameTime = performance.now();
     let hudUpdateAccum = 0;
@@ -1816,13 +1811,6 @@ class DerbyApp {
       tick: number;
       elapsedMs: number;
       holdMs: number;
-    } | null = null;
-    let activeCutIn: {
-      horseId: number;
-      kind: 'carrot' | 'bell';
-      elapsedMs: number;
-      totalMs: number;
-      exiting: boolean;
     } | null = null;
 
     const loop = (now: number) => {
@@ -1897,25 +1885,20 @@ class DerbyApp {
         return;
       }
 
-      // Smooth cinema speed-ramp between pace segments and cut-ins (zero abrupt speed drops)
+      // Smooth cinema speed-ramp between pace segments (zero abrupt speed drops)
       const peek = exactTickAt(stepFloat, activePace, frames.length);
       const rateAlpha = 1 - Math.exp(-5.0 * dt);
       smoothedRate += (peek.rate - smoothedRate) * rateAlpha;
 
-      // Smoothly ramp into 0.28x slow-mo during a Carrot/Bell cut-in and smoothly ramp back out
-      const targetCutInMult = activeCutIn ? 0.28 : 1;
-      const cutInAlpha = 1 - Math.exp(-6.5 * dt);
-      smoothedCutInMult += (targetCutInMult - smoothedCutInMult) * cutInAlpha;
-
       const rateRatio = smoothedRate / Math.max(0.05, peek.rate);
-      stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * rateRatio * smoothedCutInMult;
+      stepFloat += ((dt * 1000) / REPLAY_STEP_MS) * rateRatio;
 
       const { tick: exactTick } = exactTickAt(stepFloat, activePace, frames.length);
       const currentTick = Math.floor(exactTick);
 
-      // Sync leg gallop cadence proportionally to actual ground speed (quick start, fast middle, true slow-mo stretch/wire/cut-ins)
+      // Sync leg gallop cadence proportionally to actual ground speed (quick start, fast middle, true slow-mo stretch/wire)
       const activePhaseNow = phaseAtTick(currentTick, replay?.phases);
-      const effectiveRate = smoothedRate * smoothedCutInMult;
+      const effectiveRate = smoothedRate;
       const isSlowMoStretch =
         isCinemaReplay &&
         (activePhaseNow === 'stretch' || activePhaseNow === 'wire') &&
@@ -2000,65 +1983,20 @@ class DerbyApp {
       const currentPositions = interpolatePositions(frames, exactTick);
       const atOrPastFinish = (finishTick >= 0 && currentTick >= finishTick) || currentPositions.some((p) => p >= 1000);
 
-      // U4: Crisp 3x HD Broadcast Close-Up Inset Card (max 2 per race; main track stays razor-sharp 1:1!)
-      if (!activeCutIn && !atOrPastFinish) {
+      // Big crowd moments trigger a grandstand cheer burst only (no floating toast blocking the track; horses show their clean ~1s icon popups!)
+      if (!atOrPastFinish) {
         for (let mIdx = 0; mIdx < cutInMoments.length; mIdx++) {
           if (firedMoments.has(mIdx)) continue;
           const m = cutInMoments[mIdx];
           if (currentTick >= m.t) {
             firedMoments.add(mIdx);
-            const horseName =
-              this.todayData.horses.find((h) => h.id === m.horseId)?.name ?? `Horse #${m.horseId}`;
             this.trackRenderer.triggerCheerBurst(m.horseId);
-            if (cutInCount) cutInCount.textContent = `×${m.count}`;
-            if (m.kind === 'carrot') {
-              sound.playCarrotSurge();
-              if (cutInIcon) cutInIcon.innerHTML = ICONS.carrot;
-              if (cutInLabel) cutInLabel.textContent = 'CROWD CARROT';
-              if (cutInText) cutInText.textContent = `The crowd's carrots kick in for ${horseName}!`;
-            } else {
-              sound.playBrassBell();
-              if (cutInIcon) cutInIcon.innerHTML = ICONS.bell;
-              if (cutInLabel) cutInLabel.textContent = 'CROWD BELL';
-              if (cutInText) cutInText.textContent = `${horseName} is rattled!`;
-            }
-            cutInCard?.classList.remove('is-exiting');
-            cutInCard?.classList.toggle('is-bell', m.kind === 'bell');
-            cutInCard?.classList.remove('hidden');
-            activeCutIn = { horseId: m.horseId, kind: m.kind, elapsedMs: 0, totalMs: 1700, exiting: false };
-            this.renderCutInCloseUpCanvas(m.horseId, m.kind, 0);
-            break;
           }
         }
       }
 
-      // Main track stays razor-sharp 1.0x (2x2 pixels); Broadcast Close-Up Inset animates at crisp 3x HD!
       let targetDrama = 0;
-      let dimOverlay = 0;
-      let bellCutInHorseId: number | null = null;
-
-      if (activeCutIn) {
-        activeCutIn.elapsedMs += dt * 1000;
-        targetDrama = 0.8;
-        dimOverlay = 0.34;
-        if (activeCutIn.kind === 'bell') {
-          bellCutInHorseId = activeCutIn.horseId;
-        }
-        this.renderCutInCloseUpCanvas(
-          activeCutIn.horseId,
-          activeCutIn.kind,
-          Math.floor(activeCutIn.elapsedMs / 90)
-        );
-        if (!activeCutIn.exiting && activeCutIn.elapsedMs >= activeCutIn.totalMs - 170) {
-          activeCutIn.exiting = true;
-          cutInCard?.classList.add('is-exiting');
-        }
-        if (activeCutIn.elapsedMs >= activeCutIn.totalMs) {
-          cutInCard?.classList.add('hidden');
-          cutInCard?.classList.remove('is-exiting');
-          activeCutIn = null;
-        }
-      } else if (isCinemaReplay) {
+      if (isCinemaReplay) {
         const activePhase = phaseAtTick(currentTick, replay?.phases);
         if (activePhase === 'wire') {
           targetDrama = replay?.photo ? 0.9 : 0.55;
@@ -2074,7 +2012,6 @@ class DerbyApp {
       if (atOrPastFinish && !flashFired) {
         flashFired = true;
         cutInCard?.classList.add('hidden');
-        activeCutIn = null;
         const finishPositions = frames[Math.min(frames.length - 1, Math.max(0, finishTick >= 0 ? finishTick : currentTick))];
         this.photoFinishPositions = [...finishPositions];
         this.photoFinishTick = finishTick >= 0 ? finishTick : currentTick;
@@ -2134,10 +2071,8 @@ class DerbyApp {
         timeScale: effectiveRate,
         dt,
         dramaIntensity: currentDrama,
-        dimOverlay,
-        bellCutInHorseId,
         animTick,
-        showSlowMoBug: isSlowMoStretch && !activeCutIn && !atOrPastFinish,
+        showSlowMoBug: isSlowMoStretch && !atOrPastFinish,
       });
 
       // Update 6-horse running-order strip smoothly on live interpolated positions (U1)
