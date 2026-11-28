@@ -221,6 +221,7 @@
                     <span class="lane-stamp" id="hero-lane">#1</span>
                     <span class="pronoun-stamp" id="hero-pronouns">he/him</span>
                     <div class="form-row" id="hero-form"></div>
+                    <button id="btn-open-mod-studio" class="btn-link-mod hidden" type="button" title="Moderator Horse Studio">Mod Studio</button>
                     <button id="btn-back-to-rules" class="btn-link-rules" type="button">Rules?</button>
                   </div>
                   <h2 class="spot-name" id="hero-name">Duke Thunder</h2>
@@ -779,6 +780,90 @@
             <button id="btn-stable-claim" class="btn-crimson btn-stable-claim" type="button">
               Equip · 120 Hay
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================
+           MODERATOR HORSE STUDIO MODAL (IMAGE-TO-PALETTE)
+           ============================================== -->
+      <div class="modal-backdrop hidden" id="mod-studio-modal" role="dialog" aria-modal="true" aria-label="Moderator Horse Studio">
+        <div class="modal-card mod-studio-card">
+          <div class="modal-header">
+            <div class="mod-studio-title-wrap">
+              <h3>Mod Horse Studio</h3>
+              <span class="mod-studio-sub">Style your subreddit's 6 runners</span>
+            </div>
+            <button id="btn-close-mod-studio" class="modal-close" type="button" aria-label="Close">×</button>
+          </div>
+
+          <div class="mod-slot-bar" id="mod-studio-slots" role="tablist" aria-label="Choose horse slot 1 to 6"></div>
+
+          <div class="mod-studio-body">
+            <!-- Left: Live 3x Galloping Preview + Image-to-Palette Dropzone -->
+            <div class="mod-studio-left">
+              <div class="mod-preview-stage">
+                <canvas id="mod-studio-preview" width="160" height="96" aria-label="Live horse preview"></canvas>
+                <span class="mod-preview-tag" id="mod-studio-preview-tag">#1 · LIVE PREVIEW</span>
+              </div>
+
+              <label class="mod-dropzone" id="mod-studio-dropzone" for="mod-studio-image-input">
+                <input type="file" id="mod-studio-image-input" accept="image/*" class="sr-only" />
+                <strong class="mod-dropzone-title">Match Colors from Image</strong>
+                <span class="mod-dropzone-hint">Drop or pick any character pic (Iron Man, Cap, etc.)</span>
+              </label>
+
+              <div class="mod-extracted-row hidden" id="mod-studio-extracted-row">
+                <div class="mod-extracted-chips" id="mod-studio-extracted-chips"></div>
+                <div class="mod-extracted-actions">
+                  <button type="button" class="btn-mod-mini" id="btn-mod-swap-colors">Swap Coat / Rider</button>
+                  <button type="button" class="btn-mod-mini" id="btn-mod-next-combo">Next Combo</button>
+                </div>
+              </div>
+              <p class="mod-privacy-note">Colors are extracted locally in your browser. No image is uploaded or stored.</p>
+            </div>
+
+            <!-- Right: Name, Coat Swatches, Rider Swatches, Build Presets -->
+            <div class="mod-studio-right">
+              <div class="mod-field">
+                <label class="mod-label" for="mod-studio-name">HORSE NAME (2-20 CHARS)</label>
+                <input type="text" id="mod-studio-name" class="mod-input" maxlength="20" placeholder="e.g. Iron Gallop" autocomplete="off" />
+                <span class="mod-error hidden" id="mod-studio-name-error"></span>
+              </div>
+
+              <div class="mod-field">
+                <div class="mod-label-row">
+                  <span class="mod-label">COAT COLOR</span>
+                  <label class="mod-hex-pick">
+                    <input type="color" id="mod-studio-coat-custom" value="#943F24" aria-label="Custom coat hex color" />
+                    <span id="mod-studio-coat-hex">#943F24</span>
+                  </label>
+                </div>
+                <div class="mod-swatch-grid" id="mod-studio-coat-swatches"></div>
+              </div>
+
+              <div class="mod-field">
+                <div class="mod-label-row">
+                  <span class="mod-label">RIDER SILK COLOR</span>
+                  <label class="mod-hex-pick">
+                    <input type="color" id="mod-studio-silk-custom" value="#C83232" aria-label="Custom rider silk hex color" />
+                    <span id="mod-studio-silk-hex">#C83232</span>
+                  </label>
+                </div>
+                <div class="mod-swatch-grid" id="mod-studio-silk-swatches"></div>
+              </div>
+
+              <div class="mod-field">
+                <span class="mod-label">BUILD TEMPLATE</span>
+                <div class="mod-build-grid" id="mod-studio-builds"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mod-studio-footer">
+            <button type="button" class="btn-outline mod-btn-reset" id="btn-mod-reset-slot">Reset Slot</button>
+            <span class="mod-footer-note" id="mod-studio-status">Changes apply immediately in local preview</span>
+            <button type="button" class="btn-crimson mod-btn-save" id="btn-mod-save-slot">Save Horse</button>
           </div>
         </div>
       </div>

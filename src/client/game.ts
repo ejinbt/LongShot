@@ -1,6 +1,7 @@
 import type { RaceCard, CrowdView, RaceResult, RaceEvent, Leaderboard, Tip } from '../shared/types.js';
 import { pointsFor } from '../shared/engine.js';
 import { podiumHay, TIP_HAY } from '../shared/stable.js';
+import { BUILDS, COATS, SILKS, DEFAULT_BUILD, cleanName } from '../shared/builds.js';
 import {
   IS_MOCK_MODE,
   fetchToday,
@@ -16,9 +17,11 @@ import {
   claimStableItem,
   awardMockHay,
   extractOutfitsFromStable,
+  saveModHorseSetup,
   type StableState,
   type StableClaimSlot,
 } from './api.js';
+import { extractPaletteFromFile } from './sprites/colorExtract.js';
 import {
   drawHorseSprite,
   renderHorsePortraitToCanvas,
@@ -98,6 +101,17 @@ class DerbyApp {
   private stablePreviewAccId: AccessoryId | null = null;
   private stablePreviewTimer: number | null = null;
   private stablePreviewTick = 0;
+  private modStudioSlotId = 1;
+  private modStudioDraft: { name: string; coat: string; silk: string; build: string } = {
+    name: '',
+    coat: '#943F24',
+    silk: '#C83232',
+    build: 'sprinter',
+  };
+  private modExtractedPalette: string[] = [];
+  private modComboIndex = 0;
+  private modPreviewTimer: number | null = null;
+  private modPreviewTick = 0;
   private introGateTimer: number | null = null;
   private introGateTick = 0;
   private paddockGallopTimer: number | null = null;
@@ -178,6 +192,7 @@ class DerbyApp {
     }
 
     // If the player tapped Stable Shop from inline mode to expand full screen, open it immediately
+    this.bindModStudioUI();
     this.consumePendingExpandedAction();
   }
 
@@ -1113,6 +1128,12 @@ class DerbyApp {
     const mudVal = document.getElementById('hero-mud-val');
     const nervesBox = document.getElementById('hero-nerves-box');
     const nervesVal = document.getElementById('hero-nerves-val');
+
+    const modBtn = document.getElementById('btn-open-mod-studio');
+    if (modBtn) {
+      const canEdit = IS_MOCK_MODE || Boolean((this.todayData as RaceCard & { isMod?: boolean }).isMod);
+      modBtn.classList.toggle('hidden', !canEdit);
+    }
 
     const defaultName = HORSE_PALETTES[horse.id]?.name;
     const isDefaultHorse =
@@ -4199,6 +4220,446 @@ class DerbyApp {
       this.showToast(msg);
       this.renderStableShop();
     }
+  }
+
+  /* ------------------------------------------------------------------------
+     MODERATOR HORSE STUDIO (IMAGE-TO-PALETTE + LIVE PREVIEW)
+     ------------------------------------------------------------------------ */
+  private bindModStudioUI() {
+    const openBtn = document.getElementById('btn-open-mod-studio');
+    const closeBtn = document.getElementById('btn-close-mod-studio');
+    const modal = document.getElementById('mod-studio-modal');
+    const nameInput = document.getElementById('mod-studio-name') as HTMLInputElement | null;
+    const coatCustom = document.getElementById('mod-studio-coat-custom') as HTMLInputElement | null;
+    const silkCustom = document.getElementById('mod-studio-silk-custom') as HTMLInputElement | null;
+    const fileInput = document.getElementById('mod-studio-image-input') as HTMLInputElement | null;
+    const dropzone = document.getElementById('mod-studio-dropzone');
+    const swapBtn = document.getElementById('btn-mod-swap-colors');
+    const nextComboBtn = document.getElementById('btn-mod-next-combo');
+    const resetBtn = document.getElementById('btn-mod-reset-slot');
+    const saveBtn = document.getElementById('btn-mod-save-slot');
+
+    openBtn?.addEventListener('click', () => {
+      sound.playButtonTap();
+      this.openModStudio(this.selectedHorseId || 1);
+    });
+
+    closeBtn?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      this.closeModStudio();
+    });
+
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) this.closeModStudio();
+    });
+
+    nameInput?.addEventListener('input', () => {
+      this.modStudioDraft.name = nameInput.value;
+      const errEl = document.getElementById('mod-studio-name-error');
+      if (errEl) errEl.classList.add('hidden');
+    });
+
+    coatCustom?.addEventListener('input', () => {
+      this.modStudioDraft.coat = coatCustom.value.toUpperCase();
+      this.syncModStudioControls();
+    });
+
+    silkCustom?.addEventListener('input', () => {
+      this.modStudioDraft.silk = silkCustom.value.toUpperCase();
+      this.syncModStudioControls();
+    });
+
+    const handleImageFile = async (file: File | undefined) => {
+      if (!file || !file.type.startsWith('image/')) {
+        this.showToast('Please select an image file.');
+        return;
+      }
+      try {
+        const colors = await extractPaletteFromFile(file, 4);
+        this.modExtractedPalette = colors;
+        this.modComboIndex = 0;
+        if (colors[0]) this.modStudioDraft.coat = colors[0];
+        if (colors[1]) this.modStudioDraft.silk = colors[1];
+        sound.playCardFlip();
+        this.renderModExtractedChips();
+        this.syncModStudioControls();
+        const statusEl = document.getElementById('mod-studio-status');
+        if (statusEl) {
+          statusEl.textContent = `Extracted ${colors.length} colors from ${file.name}!`;
+        }
+      } catch {
+        this.showToast('Could not read that image file.');
+      }
+    };
+
+    fileInput?.addEventListener('change', () => {
+      void handleImageFile(fileInput.files?.[0]);
+      fileInput.value = '';
+    });
+
+    dropzone?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('is-dragover');
+    });
+    dropzone?.addEventListener('dragleave', () => {
+      dropzone.classList.remove('is-dragover');
+    });
+    dropzone?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('is-dragover');
+      void handleImageFile(e.dataTransfer?.files?.[0]);
+    });
+
+    swapBtn?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      const prevCoat = this.modStudioDraft.coat;
+      this.modStudioDraft.coat = this.modStudioDraft.silk;
+      this.modStudioDraft.silk = prevCoat;
+      this.syncModStudioControls();
+    });
+
+    nextComboBtn?.addEventListener('click', () => {
+      if (this.modExtractedPalette.length < 2) return;
+      sound.playSwitchClick();
+      const pairs: [string, string][] = [];
+      for (let i = 0; i < this.modExtractedPalette.length; i++) {
+        for (let j = 0; j < this.modExtractedPalette.length; j++) {
+          if (i !== j) pairs.push([this.modExtractedPalette[i], this.modExtractedPalette[j]]);
+        }
+      }
+      this.modComboIndex = (this.modComboIndex + 1) % pairs.length;
+      const [c, s] = pairs[this.modComboIndex];
+      this.modStudioDraft.coat = c;
+      this.modStudioDraft.silk = s;
+      this.syncModStudioControls();
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      void this.handleModStudioReset();
+    });
+
+    saveBtn?.addEventListener('click', () => {
+      void this.handleModStudioSave();
+    });
+  }
+
+  private openModStudio(slotId: number) {
+    this.modStudioSlotId = slotId;
+    this.modExtractedPalette = [];
+    this.loadModStudioSlot(slotId);
+    const modal = document.getElementById('mod-studio-modal');
+    modal?.classList.remove('hidden');
+    this.startModPreviewLoop();
+  }
+
+  private closeModStudio() {
+    if (this.modPreviewTimer !== null) {
+      window.clearInterval(this.modPreviewTimer);
+      this.modPreviewTimer = null;
+    }
+    // Restore active card colors in case user previewed unsaved draft colors
+    setHorseColorOverrides(this.todayData.horses);
+    document.getElementById('mod-studio-modal')?.classList.add('hidden');
+  }
+
+  private loadModStudioSlot(slotId: number) {
+    this.modStudioSlotId = slotId;
+    const horse = this.todayData.horses.find((h) => h.id === slotId) ?? this.todayData.horses[0];
+    const pal = resolveHorsePalette(horse.id);
+    const matchedBuild =
+      BUILDS.find((b) => b.label === horse.type) ??
+      BUILDS.find((b) => b.speed === horse.speed && b.stamina === horse.stamina && b.nerves === horse.nerves) ??
+      BUILDS.find((b) => b.id === DEFAULT_BUILD[horse.id]) ??
+      BUILDS[0];
+
+    this.modStudioDraft = {
+      name: horse.name,
+      coat: (horse.coat || pal.coat).toUpperCase(),
+      silk: (horse.silk || pal.silk).toUpperCase(),
+      build: matchedBuild.id,
+    };
+
+    const nameInput = document.getElementById('mod-studio-name') as HTMLInputElement | null;
+    if (nameInput) nameInput.value = this.modStudioDraft.name;
+    document.getElementById('mod-studio-name-error')?.classList.add('hidden');
+
+    this.renderModSlotBar();
+    this.renderModSwatchGrids();
+    this.renderModBuildGrid();
+    this.renderModExtractedChips();
+    this.syncModStudioControls();
+  }
+
+  private renderModSlotBar() {
+    const bar = document.getElementById('mod-studio-slots');
+    if (!bar) return;
+    bar.innerHTML = '';
+    for (const h of this.todayData.horses) {
+      const pal = resolveHorsePalette(h.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mod-slot-btn ${h.id === this.modStudioSlotId ? 'active' : ''}`;
+      btn.innerHTML = `<span class="mod-slot-dot" style="background:${pal.silk}"></span><span class="mod-slot-name">#${h.id} ${this.getShortHorseLabel(h.name)}</span>`;
+      btn.addEventListener('click', () => {
+        sound.playCardFlip();
+        this.loadModStudioSlot(h.id);
+      });
+      bar.appendChild(btn);
+    }
+  }
+
+  private renderModSwatchGrids() {
+    const coatGrid = document.getElementById('mod-studio-coat-swatches');
+    const silkGrid = document.getElementById('mod-studio-silk-swatches');
+    if (coatGrid) {
+      coatGrid.innerHTML = '';
+      for (const c of COATS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `mod-swatch ${this.modStudioDraft.coat.toUpperCase() === c.hex.toUpperCase() ? 'active' : ''}`;
+        b.style.background = c.hex;
+        b.title = c.label;
+        b.setAttribute('aria-label', `Coat ${c.label}`);
+        b.addEventListener('click', () => {
+          sound.playSwitchClick();
+          this.modStudioDraft.coat = c.hex.toUpperCase();
+          this.syncModStudioControls();
+        });
+        coatGrid.appendChild(b);
+      }
+    }
+    if (silkGrid) {
+      silkGrid.innerHTML = '';
+      for (const s of SILKS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `mod-swatch ${this.modStudioDraft.silk.toUpperCase() === s.hex.toUpperCase() ? 'active' : ''}`;
+        b.style.background = s.hex;
+        b.title = s.label;
+        b.setAttribute('aria-label', `Rider ${s.label}`);
+        b.addEventListener('click', () => {
+          sound.playSwitchClick();
+          this.modStudioDraft.silk = s.hex.toUpperCase();
+          this.syncModStudioControls();
+        });
+        silkGrid.appendChild(b);
+      }
+    }
+  }
+
+  private renderModBuildGrid() {
+    const grid = document.getElementById('mod-studio-builds');
+    if (!grid) return;
+    grid.innerHTML = '';
+    for (const b of BUILDS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mod-build-btn ${this.modStudioDraft.build === b.id ? 'active' : ''}`;
+      btn.innerHTML = `<strong>${b.label}</strong><span>SPD ${b.speed} · STA ${b.stamina} · ${b.nerves}</span>`;
+      btn.addEventListener('click', () => {
+        sound.playSwitchClick();
+        this.modStudioDraft.build = b.id;
+        this.renderModBuildGrid();
+      });
+      grid.appendChild(btn);
+    }
+  }
+
+  private renderModExtractedChips() {
+    const row = document.getElementById('mod-studio-extracted-row');
+    const chips = document.getElementById('mod-studio-extracted-chips');
+    if (!row || !chips) return;
+    if (this.modExtractedPalette.length === 0) {
+      row.classList.add('hidden');
+      return;
+    }
+    row.classList.remove('hidden');
+    chips.innerHTML = '';
+    for (const hex of this.modExtractedPalette) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mod-extracted-chip';
+      btn.style.background = hex;
+      btn.title = `Click for Coat (${hex}), Shift+Click for Rider`;
+      btn.addEventListener('click', (e) => {
+        sound.playSwitchClick();
+        if (e.shiftKey) this.modStudioDraft.silk = hex;
+        else this.modStudioDraft.coat = hex;
+        this.syncModStudioControls();
+      });
+      chips.appendChild(btn);
+    }
+  }
+
+  private syncModStudioControls() {
+    const coatHexEl = document.getElementById('mod-studio-coat-hex');
+    const silkHexEl = document.getElementById('mod-studio-silk-hex');
+    const coatInput = document.getElementById('mod-studio-coat-custom') as HTMLInputElement | null;
+    const silkInput = document.getElementById('mod-studio-silk-custom') as HTMLInputElement | null;
+    const tagEl = document.getElementById('mod-studio-preview-tag');
+
+    if (coatHexEl) coatHexEl.textContent = this.modStudioDraft.coat;
+    if (silkHexEl) silkHexEl.textContent = this.modStudioDraft.silk;
+    if (coatInput) coatInput.value = this.modStudioDraft.coat;
+    if (silkInput) silkInput.value = this.modStudioDraft.silk;
+    if (tagEl) tagEl.textContent = `#${this.modStudioSlotId} · LIVE PREVIEW`;
+
+    this.renderModSwatchGrids();
+    this.drawModPreviewFrame();
+  }
+
+  private startModPreviewLoop() {
+    if (this.modPreviewTimer !== null) window.clearInterval(this.modPreviewTimer);
+    this.modPreviewTick = 0;
+    this.drawModPreviewFrame();
+    this.modPreviewTimer = window.setInterval(() => {
+      this.modPreviewTick++;
+      this.drawModPreviewFrame();
+    }, 95);
+  }
+
+  private drawModPreviewFrame() {
+    const canvas = document.getElementById('mod-studio-preview') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Temporarily preview draft coat & silk on this slot
+    const previewHorses = this.todayData.horses.map((h) =>
+      h.id === this.modStudioSlotId
+        ? { ...h, coat: this.modStudioDraft.coat, silk: this.modStudioDraft.silk }
+        : h
+    );
+    setHorseColorOverrides(previewHorses);
+
+    ctx.imageSmoothingEnabled = false;
+    const w = canvas.width;
+    const h = canvas.height;
+    // Crisp sky + rail + scrolling turf backdrop
+    ctx.fillStyle = '#C9E1EE';
+    ctx.fillRect(0, 0, w, 28);
+    ctx.fillStyle = '#2D5939';
+    ctx.fillRect(0, 24, w, 6);
+    ctx.fillStyle = '#FAF6EC';
+    ctx.fillRect(0, 29, w, 3);
+    ctx.fillStyle = '#B88C5A';
+    ctx.fillRect(0, 32, w, h - 32);
+    // Scrolling dirt dashes so the horse looks like it is flying down the track
+    ctx.fillStyle = '#9D7243';
+    const offset = (this.modPreviewTick * 8) % 28;
+    for (let x = -offset; x < w + 28; x += 28) {
+      ctx.fillRect(x, 48, 10, 2);
+      ctx.fillRect(x + 14, 72, 12, 2);
+    }
+
+    drawHorseSprite(ctx, this.modStudioSlotId, 'gallop', this.modPreviewTick % 6, 20, 14, 3, {
+      showShadow: true,
+      showNumber: true,
+      outfit: this.getHorseOutfit(this.modStudioSlotId),
+    });
+  }
+
+  private async handleModStudioSave() {
+    const otherNames = this.todayData.horses
+      .filter((h) => h.id !== this.modStudioSlotId)
+      .map((h) => h.name);
+    const cleaned = cleanName(this.modStudioDraft.name, otherNames);
+    const errEl = document.getElementById('mod-studio-name-error');
+    if ('error' in cleaned) {
+      if (errEl) {
+        errEl.textContent = cleaned.error;
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+    errEl?.classList.add('hidden');
+
+    const res = await saveModHorseSetup({
+      horseId: this.modStudioSlotId,
+      name: cleaned.name,
+      coat: this.modStudioDraft.coat,
+      silk: this.modStudioDraft.silk,
+      build: this.modStudioDraft.build,
+    });
+
+    if (res.appliedImmediately) {
+      const build = BUILDS.find((b) => b.id === this.modStudioDraft.build);
+      this.todayData.horses = this.todayData.horses.map((h) =>
+        h.id === this.modStudioSlotId
+          ? {
+              ...h,
+              name: cleaned.name,
+              coat: this.modStudioDraft.coat,
+              silk: this.modStudioDraft.silk,
+              ...(build
+                ? {
+                    speed: build.speed,
+                    stamina: build.stamina,
+                    mud: build.mud,
+                    snow: build.snow,
+                    night: build.night,
+                    nerves: build.nerves,
+                    type: build.label,
+                  }
+                : {}),
+            }
+          : h
+      );
+      this.baseHorseNames[this.modStudioSlotId] = cleaned.name;
+      setHorseColorOverrides(this.todayData.horses);
+      this.trackRenderer = new RaceTrackRenderer(
+        this.todayData.horses,
+        this.todayData.conditions,
+        this.todayData.day,
+        this.activeVisualTrack
+      );
+      this.trackRenderer.setOutfits(extractOutfitsFromStable(this.stableState.horses));
+      this.buildPortraitRail();
+      this.renderSpotlightHero(false);
+    }
+
+    sound.playTicketStamp();
+    this.renderModSlotBar();
+    this.showToast(res.message || `Saved #${this.modStudioSlotId} ${cleaned.name}!`);
+  }
+
+  private async handleModStudioReset() {
+    const res = await saveModHorseSetup({ horseId: this.modStudioSlotId, reset: true });
+    if (res.appliedImmediately) {
+      const pal = HORSE_PALETTES[this.modStudioSlotId] || HORSE_PALETTES[1];
+      const defBuild = BUILDS.find((b) => b.id === DEFAULT_BUILD[this.modStudioSlotId]) ?? BUILDS[0];
+      this.todayData.horses = this.todayData.horses.map((h) =>
+        h.id === this.modStudioSlotId
+          ? {
+              ...h,
+              name: pal.name,
+              coat: pal.coat,
+              silk: pal.silk,
+              speed: defBuild.speed,
+              stamina: defBuild.stamina,
+              mud: defBuild.mud,
+              snow: defBuild.snow,
+              night: defBuild.night,
+              nerves: defBuild.nerves,
+              type: defBuild.label,
+            }
+          : h
+      );
+      this.baseHorseNames[this.modStudioSlotId] = pal.name;
+      setHorseColorOverrides(this.todayData.horses);
+      this.trackRenderer = new RaceTrackRenderer(
+        this.todayData.horses,
+        this.todayData.conditions,
+        this.todayData.day,
+        this.activeVisualTrack
+      );
+      this.trackRenderer.setOutfits(extractOutfitsFromStable(this.stableState.horses));
+      this.buildPortraitRail();
+      this.renderSpotlightHero(false);
+      this.loadModStudioSlot(this.modStudioSlotId);
+    }
+    sound.playSwitchClick();
+    this.showToast(res.message || `Reset slot #${this.modStudioSlotId} to default.`);
   }
 
   /* ------------------------------------------------------------------------

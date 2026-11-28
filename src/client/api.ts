@@ -2,6 +2,7 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
 import { simulateRace } from '../shared/engine.js';
 import { forecastFor } from '../shared/forecast.js';
+import { BUILDS } from '../shared/builds.js';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
@@ -19,6 +20,53 @@ const USE_MOCK = import.meta.env.DEV;
 export const IS_MOCK_MODE = USE_MOCK;
 
 const STORAGE_MOCK_WATCHED_PREFIX = 'daily_derby_mock_watched_v1_day_';
+const STORAGE_MOCK_MOD_SETUP_KEY = 'daily_derby_mock_mod_setup_v1';
+
+export interface ModHorseSetupEntry {
+  name?: string;
+  coat?: string;
+  silk?: string;
+  build?: string;
+}
+
+export function loadMockModHorseSetups(): Record<number, ModHorseSetupEntry> {
+  if (!USE_MOCK) return {};
+  try {
+    const raw = window.localStorage.getItem(STORAGE_MOCK_MOD_SETUP_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as Record<number, ModHorseSetupEntry>;
+  } catch {
+    return {};
+  }
+}
+
+function applyMockModSetupsToCard(card: RaceCard): RaceCard {
+  const setups = loadMockModHorseSetups();
+  if (Object.keys(setups).length === 0) return card;
+  card.horses = card.horses.map((h) => {
+    const s = setups[h.id];
+    if (!s) return h;
+    const b = s.build ? BUILDS.find((x) => x.id === s.build) : undefined;
+    return {
+      ...h,
+      ...(s.name ? { name: s.name } : {}),
+      ...(s.coat ? { coat: s.coat } : {}),
+      ...(s.silk ? { silk: s.silk } : {}),
+      ...(b
+        ? {
+            speed: b.speed,
+            stamina: b.stamina,
+            mud: b.mud,
+            snow: b.snow,
+            night: b.night,
+            nerves: b.nerves,
+            type: b.label,
+          }
+        : {}),
+    };
+  });
+  return card;
+}
 
 interface MockFixtureFile {
   _about?: string;
@@ -68,7 +116,7 @@ export async function fetchToday(): Promise<RaceCard> {
       } else if (params.get('watched') === 'false') {
         card.watched = false;
       }
-      return card;
+      return applyMockModSetupsToCard(card);
     }
     const card = structuredClone(todayMock) as unknown as RaceCard;
     const statusParam = params.get('status');
@@ -94,7 +142,7 @@ export async function fetchToday(): Promise<RaceCard> {
       }
     }
     card.forecast = forecastFor(card.day + 1, 20261201 + card.day + 1);
-    return card;
+    return applyMockModSetupsToCard(card);
   }
   const res = await fetch('/api/today');
   if (!res.ok) throw new Error('Failed to load today race card');
@@ -567,4 +615,59 @@ export async function claimStableItem(payload: {
     streak: typeof data.streak === 'number' ? data.streak : undefined,
     available: true,
   };
+}
+
+export interface SaveModHorseSetupPayload {
+  horseId: number;
+  reset?: boolean;
+  name?: string;
+  coat?: string;
+  silk?: string;
+  build?: string;
+}
+
+export interface SaveModHorseSetupResult {
+  ok: boolean;
+  appliedImmediately?: boolean;
+  winRates?: number[];
+  message?: string;
+}
+
+export async function saveModHorseSetup(
+  payload: SaveModHorseSetupPayload
+): Promise<SaveModHorseSetupResult> {
+  if (USE_MOCK) {
+    const all = loadMockModHorseSetups();
+    if (payload.reset) {
+      delete all[payload.horseId];
+    } else {
+      all[payload.horseId] = {
+        name: payload.name,
+        coat: payload.coat,
+        silk: payload.silk,
+        build: payload.build,
+      };
+    }
+    try {
+      window.localStorage.setItem(STORAGE_MOCK_MOD_SETUP_KEY, JSON.stringify(all));
+    } catch {
+      // Ignore storage errors
+    }
+    return {
+      ok: true,
+      appliedImmediately: true,
+      message: payload.reset ? 'Reset to default horse.' : 'Saved! Applied live in local preview.',
+    };
+  }
+
+  const res = await fetch('/api/mod/horse-setup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not save horse setup');
+  }
+  return res.json();
 }
