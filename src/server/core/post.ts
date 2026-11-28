@@ -1,7 +1,7 @@
 // src/server/core/post.ts — One race post per day, created safely even if the menu, the install
 // trigger and (step 3) the daily job all ask at once.
 
-import { redis, reddit } from '@devvit/web/server';
+import { context, redis, reddit } from '@devvit/web/server';
 import type { T3 } from '@devvit/web/shared';
 import type { Post } from '@devvit/web/server';
 import type { RaceCard } from '../../shared/types.ts';
@@ -68,17 +68,43 @@ export async function featurePost(post: Post, day: number, newest: boolean): Pro
   }
   if (!newest) return;
   try {
-    const previous = await redis.get(keys.pinnedPost);
-    if (previous && previous !== post.id) {
-      await (await reddit.getPostById(previous as T3)).unsticky().catch(() => {}); // may already be gone
+    // Unpin every older race post of ours: the one we remember, plus any still pinned (e.g. after a restart
+    // forgot it), so old races never fill the subreddit's pin slots. A moderator's own pins are left alone.
+    for (const old of await ourPinnedRaces(post.id)) {
+      await old.unsticky().catch((error) => console.log(`[post] could not unpin old race ${old.id}: ${String(error)}`));
     }
-    await post.sticky();
+    if (!post.isStickied()) await post.sticky();
     await redis.set(keys.pinnedPost, post.id);
   } catch (error) {
-    // 409 = already pinned, or the subreddit's 2 pin slots are busy for a moment: not worth a stack trace.
-    if (String(error).includes('409')) console.log(`[post] day ${day}: pin skipped for ${post.id} (409: already pinned or slots full)`);
-    else console.error(`[post] day ${day}: could not pin ${post.id}`, error);
+    // 409 from Reddit: already pinned, or both pin slots hold a moderator's own posts.
+    if (String(error).includes('409')) {
+      const fresh = await reddit.getPostById(post.id).catch(() => null);
+      if (fresh?.isStickied()) {
+        await redis.set(keys.pinnedPost, post.id);
+        return; // already pinned: fine
+      }
+      console.log(`[post] day ${day}: could not pin ${post.id}: both pin slots are taken by other posts. Unpin one to show the race on top.`);
+    } else console.error(`[post] day ${day}: could not pin ${post.id}`, error);
   }
+}
+
+/** Our race posts that are pinned right now, except `keep`. */
+async function ourPinnedRaces(keep: string): Promise<Post[]> {
+  const found = new Map<string, Post>();
+  const remembered = await redis.get(keys.pinnedPost);
+  if (remembered && remembered !== keep) {
+    const p = await reddit.getPostById(remembered as T3).catch(() => null); // may be gone
+    if (p?.isStickied()) found.set(p.id, p);
+  }
+  const subredditName = context.subredditName;
+  if (subredditName) {
+    // Pinned posts are at the top of Hot.
+    const hot = await reddit.getHotPosts({ subredditName, limit: 4, pageSize: 4 }).all().catch(() => [] as Post[]);
+    for (const p of hot) {
+      if (p.id !== keep && p.isStickied() && (await dayOfPost(p.id))) found.set(p.id, p);
+    }
+  }
+  return [...found.values()];
 }
 
 /** Highest race day that has a post (0 if none yet). */
