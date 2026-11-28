@@ -6,6 +6,8 @@ import { closesAt, dateForDay, dayNumber, utcDate } from '../../shared/day.ts';
 import { conditionsFromSeed, hashString } from '../../shared/engine.ts';
 import { FORM_LENGTH, ROSTER } from '../../shared/roster.ts';
 import { headlines, moods } from '../../shared/paddock.ts';
+import { setUpField } from '../../shared/builds.ts';
+import { getSetups, startNewHorses } from './horseSetup.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 
 /** Card as stored in Redis. `seed` never leaves the server before the race. */
@@ -67,11 +69,15 @@ export async function ensureCard(day: number, now: number): Promise<StoredCard> 
 }
 
 /** Horses with their shown form, plus the REAL results only, aligned by race (for storylines). */
+// The field is the moderator's setup (names, colours, builds), read when the card is made.
 async function horsesWithForm(): Promise<{ horses: Horse[]; history: number[][] }> {
+  const setups = await getSetups();
+  const fresh = await startNewHorses(setups);
+  if (fresh.length) console.log(`[card] new horses in slots ${fresh.join(',')}: form starts again`);
   const raw = await redis.mGet(ROSTER.map((h) => keys.form(h.id)));
   const real = ROSTER.map((_, i) => parseForm(raw[i]));
   const len = Math.min(...real.map((r) => r.length));
-  const horses = ROSTER.map(({ startForm, ...horse }, i) => ({ ...horse, form: [...startForm, ...real[i]].slice(-FORM_LENGTH) }));
+  const horses = setUpField(setups).map(({ startForm, ...horse }, i) => ({ ...horse, form: [...startForm, ...real[i]].slice(-FORM_LENGTH) }));
   return { horses, history: real.map((r) => r.slice(r.length - len)) };
 }
 

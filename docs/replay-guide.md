@@ -202,6 +202,36 @@ Crowd cut-ins (`replay.moments`) keep their short hold and zoom, at normal leg s
 - [ ] It triggers on the real margin only, never because of the player's tip.
 - [ ] 🥕/🔔: small icon popping over the horse (as before), not a toast.
 
+Engine 1.4 (28 Nov): closer races, so `closeFinish` is now set in about **1 race in 5** (was 1 in 7).
+
+### U10. Moderator horses: names, coat, rider colour, build come from the card
+**Why:** moderators can now set up the six horses (subreddit menu "Set up the horses"): a name, a coat colour,
+a rider colour and a build (stats from 6 templates). It starts from the next race day. So **nothing about a
+horse may be hardcoded by id any more**: everything comes from `card.horses[i]`.
+
+**New / changed fields on each horse in `/api/card`:**
+- `name`: the moderator's name (2-20 characters). Today `src/client/api.ts:78` replaces it with
+  `HORSE_PALETTES[h.id].name`: please use `h.name` instead.
+- `coat` (new, hex): coat colour. Derive `coatDark` / `coatLight` / mane shades from it (darken/lighten),
+  keep markings, unicorn horn etc. from your palette. Absent on old cards: use your palette as now.
+- `silk` (hex): rider colour. Now the same hex as your palettes for the default horses. Derive `silkDark`,
+  keep your `silkPattern` per slot.
+- `type` (new): short build label ("Sprinter", "Mud & snow stayer", "Nervy mudder", "Night flyer",
+  "Marathon stayer", "Dry-track star"). Show it under the name on the card / horse detail.
+- `speed`, `stamina`, `mud`, `snow`, `night`, `nerves` can change with the build. Use them from the card,
+  not `HORSE_TRACK_FIT` (game.ts:873 falls back to it by id).
+- Bios (`HORSE_BIOS`) and pronouns are per slot: if `name` differs from your default name, hide the bio
+  (or show a short line from `type`), and use "they".
+
+**Colour lists** (ids and hex) are in `src/shared/builds.ts` (`COATS`, `SILKS`): 12 each, the first six are
+the default horses' colours.
+
+**Done when:**
+- [ ] A renamed horse shows its new name everywhere: paddock, tip button, replay labels, running order, results.
+- [ ] Changing coat or rider colour changes the sprite and portrait, still readable at 320 px.
+- [ ] Stats pips, track-fit icons and `type` follow the card (try a fixture with an edited `horses` array).
+- [ ] Default horses look exactly as now.
+
 ---
 
 ## 4. Test fixtures (how you test without waiting for real races)

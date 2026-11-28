@@ -18,7 +18,11 @@ export interface Horse {
   snow: Fit;
   night: Fit;
   nerves: "calm" | "nervous";
-  silk: string; // jockey colour, hex
+  silk: string; // jockey (rider) colour, hex
+  /** Coat colour, hex (moderator-chosen or the default). Older cards don't have it: use the pixel-art default. */
+  coat?: string;
+  /** Short build type for the card ("Sprinter", "Mud & snow stayer"). Older cards don't have it. */
+  type?: string;
   form: number[]; // last finishing positions, newest last
   /** Paddock Report line for today (truthful flavour from track/distance fit). */
   mood?: string;

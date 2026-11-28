@@ -15,6 +15,12 @@ import { dateForDay, startOfUtcDate, utcDate } from '../../shared/day.ts';
 import { dailyTick } from '../core/daily.ts';
 import { restartDerby } from '../core/restart.ts';
 import { grantTestHay } from '../core/stable.ts';
+import { getSetups, saveSetup } from '../core/horseSetup.ts';
+import { ROSTER } from '../../shared/roster.ts';
+import {
+  BUILDS, COATS, SILKS, DEFAULT_BUILD, DEFAULT_COAT, DEFAULT_SILK, NAME_MAX, NAME_MIN,
+  buildOf, cleanName, coatOf, fieldWinRates, setUpField, silkOf, type HorseSetup,
+} from '../../shared/builds.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -324,3 +330,125 @@ async function findDayOfPost(postId: string): Promise<number | null> {
   }
   return null;
 }
+
+// ---- Moderator: "Set up the horses". Name, coat, rider colour and build (from fixed templates) per horse. ----
+// Step 1 picks a horse, step 2 edits it, step 3 shows how the next field would race. Used from the next race day.
+
+const horseLine = (h: { name: string; type?: string }) => `${h.name}${h.type ? ` (${h.type})` : ''}`;
+const one = (v: string[] | string | undefined) => (Array.isArray(v) ? v[0] : v);
+
+menu.post('/horses', async (c) => {
+  const field = setUpField(await getSetups());
+  return c.json<UiResponse>({
+    showForm: {
+      name: 'horsePickForm',
+      form: {
+        title: 'Set up the horses',
+        description: "Name each horse, pick its coat, rider colour and build. Changes start from the next race day; today's race is not affected.",
+        acceptLabel: 'Next',
+        fields: [
+          {
+            type: 'select',
+            name: 'horseId',
+            label: 'Horse',
+            options: field.map((h) => ({ label: horseLine(h), value: String(h.id) })),
+            defaultValue: [String(field[0].id)],
+            required: true,
+          },
+        ],
+      },
+    },
+  });
+});
+
+menu.post('/horses-pick', async (c) => {
+  const values = await c.req.json<{ horseId?: string[] | string }>();
+  const id = Number(one(values.horseId));
+  if (!ROSTER.some((h) => h.id === id)) return c.json<UiResponse>({ showToast: { text: 'Pick a horse first.' } });
+  return c.json<UiResponse>(horseEditForm(id, (await getSetups())[id]));
+});
+
+function horseEditForm(id: number, setup: HorseSetup | undefined, error?: string, typedName?: string): UiResponse {
+  const base = ROSTER.find((h) => h.id === id)!;
+  return {
+    showForm: {
+      name: 'horseEditForm',
+      form: {
+        title: `Horse ${id}: ${setup?.name ?? base.name}`,
+        description: error
+          ? `⚠ ${error}`
+          : `Default: ${base.name}. The build sets the stats: each build is one of the six balanced horses.`,
+        acceptLabel: 'Save',
+        fields: [
+          { type: 'select', name: 'horseId', label: 'Horse slot', options: [{ label: `Horse ${id}`, value: String(id) }], defaultValue: [String(id)], required: true },
+          { type: 'string', name: 'name', label: `Name (${NAME_MIN}-${NAME_MAX} characters)`, defaultValue: typedName ?? setup?.name ?? base.name },
+          { type: 'select', name: 'build', label: 'Build (stats)', options: BUILDS.map((b) => ({ label: `${b.label}: ${b.about}`, value: b.id })), defaultValue: [buildOf(id, setup).id] },
+          { type: 'select', name: 'coat', label: 'Coat colour', options: COATS.map((x) => ({ label: x.label, value: x.id })), defaultValue: [coatOf(id, setup).id] },
+          { type: 'select', name: 'silk', label: 'Rider colour', options: SILKS.map((x) => ({ label: x.label, value: x.id })), defaultValue: [silkOf(id, setup).id] },
+          { type: 'boolean', name: 'reset', label: 'Reset this horse to its default', defaultValue: false },
+        ],
+      },
+    },
+  };
+}
+
+menu.post('/horses-save', async (c) => {
+  try {
+    type Values = { horseId?: string[] | string; name?: string; build?: string[] | string; coat?: string[] | string; silk?: string[] | string; reset?: boolean };
+    const values = await c.req.json<Values>();
+    const id = Number(one(values.horseId));
+    const base = ROSTER.find((h) => h.id === id);
+    if (!base) return c.json<UiResponse>({ showToast: { text: 'Unknown horse.' } });
+    const setups = await getSetups();
+
+    if (values.reset) {
+      await saveSetup(id, null);
+      setups[id] = undefined;
+    } else {
+      const others = setUpField(setups).filter((h) => h.id !== id).map((h) => h.name);
+      const named = cleanName(String(values.name ?? ''), others);
+      const draft: HorseSetup = { build: one(values.build), coat: one(values.coat), silk: one(values.silk) };
+      if ('error' in named) return c.json<UiResponse>(horseEditForm(id, { ...setups[id], ...draft }, named.error, String(values.name ?? '')));
+      // Store only what differs from the default, so a default horse stays default if we retune a build later.
+      const setup: HorseSetup = {
+        ...(named.name !== base.name ? { name: named.name } : {}),
+        ...(draft.build && draft.build !== DEFAULT_BUILD[id] && BUILDS.some((b) => b.id === draft.build) ? { build: draft.build } : {}),
+        ...(draft.coat && draft.coat !== DEFAULT_COAT[id] && COATS.some((x) => x.id === draft.coat) ? { coat: draft.coat } : {}),
+        ...(draft.silk && draft.silk !== DEFAULT_SILK[id] && SILKS.some((x) => x.id === draft.silk) ? { silk: draft.silk } : {}),
+      };
+      const empty = Object.keys(setup).length === 0;
+      await saveSetup(id, empty ? null : setup);
+      setups[id] = empty ? undefined : setup;
+    }
+
+    // How the next field would race, so a lopsided field is visible before it goes live (a warning, not a block).
+    const field = setUpField(setups).map(({ startForm: _s, ...h }) => ({ ...h, form: [] as number[] }));
+    const rates = fieldWinRates(field);
+    const lines = field.map((h, i) => `${horseLine(h)}: wins ${Math.round(rates[i] * 100)}%`);
+    const top = Math.max(...rates);
+    const low = Math.min(...rates);
+    const note =
+      top > 0.35
+        ? `⚠ ${field[rates.indexOf(top)].name} would win ${Math.round(top * 100)}% of races: predictable. Give another horse a build that can beat it.`
+        : low < 0.05
+          ? `⚠ ${field[rates.indexOf(low)].name} would almost never win (${Math.round(low * 100)}%).`
+          : 'Balanced: every horse has days it can win.';
+    console.log(`[horses] slot ${id} saved: ${JSON.stringify(setups[id] ?? 'default')}; field ${lines.join(' · ')}`);
+    return c.json<UiResponse>({
+      showForm: {
+        name: 'horseSavedForm',
+        form: {
+          title: values.reset ? `Horse ${id} reset to ${base.name}` : `Saved horse ${id}`,
+          description: `Used from the next race day. ${note}`,
+          acceptLabel: 'Close',
+          fields: [{ type: 'paragraph', name: 'field', label: 'Win chances over all tracks and distances, no crowd', defaultValue: lines.join('\n'), lineHeight: 8 }],
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Error saving horse setup:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Failed to save the horse.', appearance: 'neutral' } }, 400);
+  }
+});
+
+menu.post('/horses-close', (c) => c.json<UiResponse>({}));

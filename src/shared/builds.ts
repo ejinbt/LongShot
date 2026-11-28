@@ -1,0 +1,139 @@
+// src/shared/builds.ts — What a moderator can change about the six horses: name, coat colour, rider (silk)
+// colour, and the horse's build (its stats), picked from fixed templates. Only whole templates, never free
+// numbers, so every build is one we have balanced. Pure: used by the server (card, menu) and the tests.
+
+import type { Horse } from './types.ts';
+import { ROSTER, type RosterHorse } from './roster.ts';
+import { winChances } from './engine.ts';
+
+type Stats = Pick<Horse, 'speed' | 'stamina' | 'mud' | 'snow' | 'night' | 'nerves'>;
+
+export interface Build extends Stats {
+  id: string;
+  /** Short type shown on the card ("Sprinter"). */
+  label: string;
+  /** One line for the moderator form and the card. */
+  about: string;
+}
+
+/** The six builds. Each one is a default horse's stats, so a field of all six is the balanced default field. */
+export const BUILDS: readonly Build[] = [
+  { id: 'sprinter', label: 'Sprinter', about: 'speed 5, stamina 2; loves night, hates mud and snow', speed: 5, stamina: 2, mud: 'hates', snow: 'hates', night: 'loves', nerves: 'calm' },
+  { id: 'mudlark', label: 'Mud & snow stayer', about: 'speed 2, stamina 4; loves mud and snow', speed: 2, stamina: 4, mud: 'loves', snow: 'loves', night: 'neutral', nerves: 'calm' },
+  { id: 'scrapper', label: 'Nervy mudder', about: 'speed 3, stamina 3; loves mud and snow, hates night, nervous', speed: 3, stamina: 3, mud: 'loves', snow: 'loves', night: 'hates', nerves: 'nervous' },
+  { id: 'nightflyer', label: 'Night flyer', about: 'speed 4, stamina 3; loves night', speed: 4, stamina: 3, mud: 'neutral', snow: 'neutral', night: 'loves', nerves: 'calm' },
+  { id: 'stayer', label: 'Marathon stayer', about: 'speed 2, stamina 5; loves night', speed: 2, stamina: 5, mud: 'neutral', snow: 'neutral', night: 'loves', nerves: 'calm' },
+  { id: 'star', label: 'Dry-track star', about: 'speed 4, stamina 4; hates mud, nervous', speed: 4, stamina: 4, mud: 'hates', snow: 'neutral', night: 'neutral', nerves: 'nervous' },
+];
+
+/** Default build of each horse slot (horse id -> build id). */
+export const DEFAULT_BUILD: Record<number, string> = { 1: 'sprinter', 2: 'mudlark', 3: 'scrapper', 4: 'nightflyer', 5: 'stayer', 6: 'star' };
+
+export interface Colour {
+  id: string;
+  label: string;
+  hex: string;
+}
+
+/** Coat colours. The first six are the default horses' coats (same hex as the pixel art). */
+export const COATS: readonly Colour[] = [
+  { id: 'bay', label: 'Bay', hex: '#943F24' },
+  { id: 'grey', label: 'Grey', hex: '#959DA4' },
+  { id: 'palomino', label: 'Palomino', hex: '#CC8D44' },
+  { id: 'chestnut', label: 'Chestnut', hex: '#A65332' },
+  { id: 'black', label: 'Black', hex: '#16161C' },
+  { id: 'pink', label: 'Pink', hex: '#FCD6EC' },
+  { id: 'white', label: 'White', hex: '#EDEAE4' },
+  { id: 'brown', label: 'Dark brown', hex: '#5A3A28' },
+  { id: 'dun', label: 'Dun', hex: '#B89A6A' },
+  { id: 'cream', label: 'Cream', hex: '#E8D7B0' },
+  { id: 'blue', label: 'Blue (fantasy)', hex: '#5B7FD6' },
+  { id: 'green', label: 'Green (fantasy)', hex: '#4E9A5B' },
+];
+
+/** Rider (silk) colours. The first six are the default riders' silks (same hex as the pixel art). */
+export const SILKS: readonly Colour[] = [
+  { id: 'red', label: 'Red', hex: '#C83232' },
+  { id: 'blue', label: 'Blue', hex: '#3B6E94' },
+  { id: 'gold', label: 'Gold', hex: '#D9A638' },
+  { id: 'orange', label: 'Orange', hex: '#E37C34' },
+  { id: 'teal', label: 'Teal', hex: '#238073' },
+  { id: 'purple', label: 'Purple', hex: '#B048D6' },
+  { id: 'green', label: 'Green', hex: '#2F8A3E' },
+  { id: 'black', label: 'Black', hex: '#1E1E24' },
+  { id: 'white', label: 'White', hex: '#F2F0EA' },
+  { id: 'pink', label: 'Pink', hex: '#E85A9B' },
+  { id: 'navy', label: 'Navy', hex: '#1F2F5C' },
+  { id: 'yellow', label: 'Yellow', hex: '#F2D13A' },
+];
+
+/** Default coat and silk of each horse slot. */
+export const DEFAULT_COAT: Record<number, string> = { 1: 'bay', 2: 'grey', 3: 'palomino', 4: 'chestnut', 5: 'black', 6: 'pink' };
+export const DEFAULT_SILK: Record<number, string> = { 1: 'red', 2: 'blue', 3: 'gold', 4: 'orange', 5: 'teal', 6: 'purple' };
+
+/** What a moderator saved for one horse slot. Every field optional: missing = the default. */
+export interface HorseSetup {
+  name?: string;
+  coat?: string; // Colour id from COATS
+  silk?: string; // Colour id from SILKS
+  build?: string; // Build id from BUILDS
+}
+
+export const NAME_MIN = 2;
+export const NAME_MAX = 20;
+
+/** Trimmed, single-spaced name, or an error for the moderator. */
+export function cleanName(raw: string, takenByOthers: readonly string[]): { name: string } | { error: string } {
+  const name = raw.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  if (name.length < NAME_MIN || name.length > NAME_MAX) return { error: `Names are ${NAME_MIN}-${NAME_MAX} characters.` };
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} '.\-&!?]*$/u.test(name)) return { error: 'Use letters, numbers, spaces and simple punctuation only.' };
+  if (/https?:|www\.|\/r\/|\bu\/|@/i.test(name)) return { error: 'No links, subreddits or usernames in horse names.' };
+  if (takenByOthers.some((n) => n.toLowerCase() === name.toLowerCase())) return { error: `Another horse is already called ${name}.` };
+  return { name };
+}
+
+const byId = <T extends { id: string }>(list: readonly T[], id: string | undefined, fallback: string): T =>
+  list.find((x) => x.id === id) ?? list.find((x) => x.id === fallback)!;
+
+export const buildOf = (horseId: number, setup?: HorseSetup): Build => byId(BUILDS, setup?.build, DEFAULT_BUILD[horseId]);
+export const coatOf = (horseId: number, setup?: HorseSetup): Colour => byId(COATS, setup?.coat, DEFAULT_COAT[horseId]);
+export const silkOf = (horseId: number, setup?: HorseSetup): Colour => byId(SILKS, setup?.silk, DEFAULT_SILK[horseId]);
+
+/** A roster horse as the moderator set it up (form is added by the caller). */
+export function setUpHorse(base: RosterHorse, setup?: HorseSetup): Omit<Horse, 'form'> & { startForm: number[] } {
+  const build = buildOf(base.id, setup);
+  const { id: _id, label, about: _about, ...stats } = build;
+  return {
+    ...base,
+    ...stats,
+    name: setup?.name ?? base.name,
+    coat: coatOf(base.id, setup).hex,
+    silk: silkOf(base.id, setup).hex,
+    type: label,
+    // A horse with a moderator's name or build is a new horse: no made-up backstory form.
+    startForm: setup?.name || (setup?.build && setup.build !== DEFAULT_BUILD[base.id]) ? [] : base.startForm,
+  };
+}
+
+/** The whole field as set up (index-aligned with ROSTER). */
+export function setUpField(setups: Readonly<Record<number, HorseSetup | undefined>>) {
+  return ROSTER.map((h) => setUpHorse(h, setups[h.id]));
+}
+
+/**
+ * Each horse's win chance over every track, distance and crowd (no crowd actions), for the moderator to see
+ * before a lopsided field goes live. ~1,400 quick races.
+ */
+export function fieldWinRates(horses: readonly Horse[], runsPerCondition = 60): number[] {
+  const tracks = ['dry', 'muddy', 'snow', 'night'] as const;
+  const dists = ['sprint', 'mile', 'marathon'] as const;
+  const crowds = ['loud', 'quiet'] as const;
+  const total = horses.map(() => 0);
+  let k = 0;
+  for (const track of tracks) for (const dist of dists) for (const crowd of crowds) {
+    // Weighted like real days: track 40/25/15/20%.
+    const w = { dry: 0.4, muddy: 0.25, snow: 0.15, night: 0.2 }[track] / 6;
+    winChances(horses, { track, dist, crowd }, null, 4242 + 7919 * k++, runsPerCondition).forEach((p, i) => (total[i] += p * w));
+  }
+  return total;
+}

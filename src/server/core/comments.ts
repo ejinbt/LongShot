@@ -14,11 +14,12 @@ import { displayNames } from './stable.ts';
 const CLAIM_TIMEOUT_MS = 2 * 60 * 1000;
 const PLACE = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
-const baseName = (id: number) => ROSTER.find((h) => h.id === id)?.name ?? `Horse ${id}`;
-/** Horse names as raced that day (claimed names from the Stable Shop win). */
+/** Horse names as raced that day: the card's names (the moderator's setup), claimed Stable Shop names win. */
 async function namesFor(day: number): Promise<(id: number) => string> {
   const claimed = await displayNames(day);
-  return (id) => claimed.get(id) ?? baseName(id);
+  const card = await redis.get(keys.card(day));
+  const onCard = new Map<number, string>(card ? (JSON.parse(card) as { horses: { id: number; name: string }[] }).horses.map((h) => [h.id, h.name]) : []);
+  return (id) => claimed.get(id) ?? onCard.get(id) ?? ROSTER.find((h) => h.id === id)?.name ?? `Horse ${id}`;
 }
 
 /**

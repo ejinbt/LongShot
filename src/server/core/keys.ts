@@ -55,6 +55,8 @@ export const keys = {
   sweepCursor: 'derby:sweepCursor',
   /** TEST TOOL: active game tuning (JSON ActiveTuning). Absent = the engine's DEFAULT_TUNING. */
   tuning: 'derby:tuning',
+  /** horseId -> HorseSetup JSON: the moderator's name, coat, rider colour and build. Used from the next race day. */
+  horseSetup: 'derby:horseSetup',
   /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */
   flairOptIn: 'derby:flairOptIn',
   /** userId -> Hay balance. Separate from season points: spending Hay never changes the leaderboard. */

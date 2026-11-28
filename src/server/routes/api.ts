@@ -117,7 +117,9 @@ api.get('/result/:day', async (c) => {
     const tip = parseStoredTip(tipRaw);
     if (tip) {
       const myPoints = Number(pointsRaw) || 0;
-      const name = (await displayNames(day)).get(tip.horseId) ?? ROSTER.find((h) => h.id === tip.horseId)?.name ?? `#${tip.horseId}`;
+      const cardJson = await redis.get(keys.card(day));
+      const onCard = cardJson ? (JSON.parse(cardJson) as { horses: { id: number; name: string }[] }).horses.find((h) => h.id === tip.horseId)?.name : undefined;
+      const name = (await displayNames(day)).get(tip.horseId) ?? onCard ?? ROSTER.find((h) => h.id === tip.horseId)?.name ?? `#${tip.horseId}`;
       const whyMine = result.replay ? explainTip(result, name, tip.horseId, myPoints) : '';
       return c.json({ ...result, myPlace: result.order.indexOf(tip.horseId) + 1, myPoints, ...(whyMine ? { whyMine } : {}) });
     }
