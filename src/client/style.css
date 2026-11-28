@@ -3075,9 +3075,10 @@ body {
   transition: filter 0.08s ease;
 }
 
-/* Crisp Full-Color Telephoto Broadcast Freeze Frame on Photo Finish */
+/* High-Contrast Slit-Camera Photo-Print Freeze Frame on Photo Finish */
 .canvas-stage.photo-freeze #raceCanvas {
-  filter: contrast(1.12) saturate(1.08) brightness(1.03);
+  filter: grayscale(0.84) contrast(1.48) sepia(0.18) brightness(1.04);
+  transform: scale(1.012);
 }
 
 .photo-freeze-hud {
@@ -3085,11 +3086,14 @@ body {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.1s ease;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(0, 0, 0, 0) 56%,
-    rgba(12, 10, 8, 0.34) 100%
+  transition: opacity 0.08s ease;
+  box-shadow: inset 0 0 0 2px rgba(250, 246, 236, 0.35), inset 0 0 32px rgba(10, 8, 6, 0.42);
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(16, 13, 10, 0.24) 2px,
+    rgba(16, 13, 10, 0.24) 3px
   );
 }
 
