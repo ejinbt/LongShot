@@ -3075,9 +3075,9 @@ body {
   transition: filter 0.08s ease;
 }
 
-/* High-Contrast Monochrome Scanline Freeze Frame on Photo Finish */
+/* Crisp Full-Color Telephoto Broadcast Freeze Frame on Photo Finish */
 .canvas-stage.photo-freeze #raceCanvas {
-  filter: grayscale(0.84) contrast(1.48) sepia(0.18) brightness(1.04);
+  filter: contrast(1.12) saturate(1.08) brightness(1.03);
 }
 
 .photo-freeze-hud {
@@ -3085,13 +3085,11 @@ body {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.08s ease;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0) 0px,
-    rgba(0, 0, 0, 0) 2px,
-    rgba(16, 13, 10, 0.24) 2px,
-    rgba(16, 13, 10, 0.24) 3px
+  transition: opacity 0.1s ease;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(12, 10, 8, 0.34) 100%
   );
 }
 
@@ -3101,37 +3099,37 @@ body {
 
 .freeze-corner {
   position: absolute;
-  width: 16px;
-  height: 16px;
-  border-color: #FAF6EC;
+  width: 18px;
+  height: 18px;
+  border-color: rgba(250, 246, 236, 0.92);
   border-style: solid;
   border-width: 0;
 }
 
 .freeze-corner.tl {
-  top: 10px;
-  left: 10px;
+  top: 12px;
+  left: 12px;
   border-top-width: 2px;
   border-left-width: 2px;
 }
 
 .freeze-corner.tr {
-  top: 10px;
-  right: 10px;
+  top: 12px;
+  right: 12px;
   border-top-width: 2px;
   border-right-width: 2px;
 }
 
 .freeze-corner.bl {
-  bottom: 10px;
-  left: 10px;
+  bottom: 14px;
+  left: 12px;
   border-bottom-width: 2px;
   border-left-width: 2px;
 }
 
 .freeze-corner.br {
-  bottom: 10px;
-  right: 10px;
+  bottom: 14px;
+  right: 12px;
   border-bottom-width: 2px;
   border-right-width: 2px;
 }
@@ -3148,17 +3146,30 @@ body {
 
 .freeze-badge {
   position: absolute;
-  top: 14px;
-  left: 18px;
-  background: rgba(20, 17, 14, 0.88);
-  color: #DFB04C;
-  border: 1px solid #DFB04C;
+  top: 16px;
+  left: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(18, 14, 11, 0.92);
+  color: #FAF6EC;
+  border: 1.5px solid #E63946;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 4px 10px;
   border-radius: 3px;
+}
+
+.freeze-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #E63946;
+  box-shadow: 0 0 6px rgba(230, 57, 70, 0.9);
 }
 
 .photo-flash {

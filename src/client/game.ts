@@ -1845,10 +1845,13 @@ class DerbyApp {
       // Animate dramatic red optical mirror wire sweep during the 1.2s PHOTO freeze!
       if (this.isFreezeHold && photoHoldState) {
         photoHoldState.elapsedMs += dt * 1000;
-        const wireSweep = Math.min(1, photoHoldState.elapsedMs / 180);
+        const wireSweep = Math.min(1, photoHoldState.elapsedMs / 240);
+        const holdZoom = Math.max(closeZoomAmount, 0.96);
+        closeZoomAmount = holdZoom;
         this.trackRenderer.render(this.canvasCtx, photoHoldState.positions, photoHoldState.tick, {
           isRacing: true,
           finished: true,
+          isFrozenStill: true,
           stumbleUntil: this.stumbleUntil,
           hesitateUntil: this.hesitateUntil,
           crowdPopups: this.crowdPopups,
@@ -1856,9 +1859,11 @@ class DerbyApp {
           showPhotoWire: true,
           wireSweepProgress: wireSweep,
           dramaIntensity: 0.9,
-          closeFinishZoom: closeFinish ? { amount: Math.max(closeZoomAmount, 0.95), horseIds: closeFinish.horseIds } : undefined,
+          closeFinishZoom: closeFinish
+            ? { amount: holdZoom, horseIds: closeFinish.horseIds, lockWire: true }
+            : undefined,
           dt,
-          timeScale: 0.25,
+          timeScale: 0,
           animTick,
         });
         if (photoHoldState.elapsedMs >= photoHoldState.holdMs) {
@@ -2028,13 +2033,13 @@ class DerbyApp {
           );
         }
 
-        sound.playPhotoShutter();
-        if (photoFlash) this.retriggerClass(photoFlash, 'fire');
-
         const isPhotoFreeze = replay ? replay.photo : true;
         const holdMs = replay?.photo ? 1200 : 450;
 
         if (isPhotoFreeze) {
+          // Camera shutter + optical white flash ONLY on actual PHOTO finishes (never on runaways!)
+          sound.playPhotoShutter();
+          if (photoFlash) this.retriggerClass(photoFlash, 'fire');
           // Pause hoofbeats only during the frozen PHOTO still frame (resumes when the freeze releases!)
           sound.stopGallop();
           const freezeBadge = document.querySelector('#photo-freeze-hud .freeze-badge');

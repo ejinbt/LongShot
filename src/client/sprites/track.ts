@@ -398,7 +398,9 @@ export class RaceTrackRenderer {
       /** Shows a tiny broadcast SLOW-MO bug inside the top cinema letterbox bar */
       showSlowMoBug?: boolean;
       /** U9: Smooth telephoto zoom on the legs of the two battling horses at a close finish */
-      closeFinishZoom?: { amount: number; horseIds: [number, number] };
+      closeFinishZoom?: { amount: number; horseIds: [number, number]; lockWire?: boolean };
+      /** True during the 1.2s PHOTO still freeze so particles and stride hold razor-still */
+      isFrozenStill?: boolean;
     }
   ) {
     ctx.imageSmoothingEnabled = false;
@@ -475,7 +477,8 @@ export class RaceTrackRenderer {
         // Focus right on the pounding legs & hooves of the two horses meeting the finish wire
         const avgLegX = (s0x + 20 + (s1x + 20)) / 2;
         const finishScreenX = FINISH_WORLD_X - camX;
-        const rawFocalX = avgLegX * 0.65 + finishScreenX * 0.35;
+        const wireWeight = cfZoom.lockWire ? 0.72 : 0.35;
+        const rawFocalX = avgLegX * (1 - wireWeight) + finishScreenX * wireWeight;
         const rawFocalY = (s0y + 16 + (s1y + 16)) / 2 - yCrop;
 
         // Fit both horses' legs cleanly inside the frame even if they are in lanes 1 and 6
@@ -524,7 +527,7 @@ export class RaceTrackRenderer {
     this.drawFinishLine(ctx, camX);
 
     // 9. Update & Draw Horses + Hoof Particles (sorted top-to-bottom lane for natural 2.5D overlap)
-    if (opts.isRacing) {
+    if (opts.isRacing && !opts.isFrozenStill) {
       this.updateParticles(timeScale * (dt * 30));
     }
 
@@ -766,10 +769,17 @@ export class RaceTrackRenderer {
       const fx = Math.round(FINISH_WORLD_X - camX);
       const sweep = Math.max(0, Math.min(1, opts.wireSweepProgress ?? 1));
       const wireH = Math.round(CANVAS_H * sweep);
-      ctx.fillStyle = 'rgba(214, 40, 40, 0.94)';
+      // Soft crimson glow halo + crisp 1.5px slit-camera mirror wire + white specular edge
+      ctx.fillStyle = 'rgba(230, 46, 46, 0.28)';
+      ctx.fillRect(fx - 1, 0, 5, wireH);
+      ctx.fillStyle = 'rgba(230, 40, 40, 0.96)';
       ctx.fillRect(fx, 0, 2, wireH);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.fillRect(fx + 2, 0, 1, wireH);
+      if (sweep < 0.99) {
+        ctx.fillStyle = 'rgba(255, 240, 220, 0.95)';
+        ctx.fillRect(fx - 3, Math.max(0, wireH - 2), 9, 2);
+      }
     }
 
     ctx.restore();
