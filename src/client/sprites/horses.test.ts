@@ -32,12 +32,25 @@ test('resolveHorsePalette derives distinct shades for all 12 COATS and 12 SILKS 
       assert.equal(pal.silkPattern, HORSE_PALETTES[5].silkPattern, 'slot silkPattern preserved');
     }
   }
-  // Verify registered card overrides work and clear cleanly
-  setHorseColorOverrides([{ id: 5, coat: '#4E9A5B', silk: '#1E1E24' }]);
+  // Verify registered card overrides work (including independent eyeColor, eyeStyle, bootColor) and clear cleanly
+  setHorseColorOverrides([
+    {
+      id: 5,
+      coat: '#4E9A5B',
+      silk: '#1E1E24',
+      eyeColor: '#3CE8FF',
+      eyeStyle: 'fierce',
+      bootColor: '#D9A638',
+    },
+  ]);
   const doctorDoom = resolveHorsePalette(5);
   assert.equal(doctorDoom.coat, '#4E9A5B');
   assert.equal(doctorDoom.silk, '#1E1E24');
   assert.equal(doctorDoom.silkAccent, '#FBF7EE');
+  assert.equal(doctorDoom.eye, '#3CE8FF');
+  assert.equal(doctorDoom.eyeStyle, 'fierce');
+  assert.equal(doctorDoom.boot, '#D9A638');
+  assert.equal(doctorDoom.hoof, '#D9A638');
   setHorseColorOverrides([]);
   assert.deepEqual(resolveHorsePalette(5), HORSE_PALETTES[5]);
 });

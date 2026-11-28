@@ -8,6 +8,36 @@ import {
 } from './accessories.ts';
 
 export type SilkPattern = 'sash' | 'hoops' | 'chevron' | 'diamond' | 'stripes' | 'star';
+export type HorseEyeStyle = 'classic' | 'glowing' | 'starry' | 'fierce';
+
+export const EYE_COLOR_PRESETS: readonly { id: string; label: string; hex: string }[] = [
+  { id: 'ink', label: 'Classic Ink', hex: '#140F0D' },
+  { id: 'crimson', label: 'Crimson', hex: '#FF2638' },
+  { id: 'cyan', label: 'Arc Cyan', hex: '#3CE8FF' },
+  { id: 'gold', label: 'Gold', hex: '#FFD23F' },
+  { id: 'emerald', label: 'Emerald', hex: '#3DDC97' },
+  { id: 'violet', label: 'Violet', hex: '#B048D6' },
+  { id: 'white', label: 'Ice White', hex: '#FFFFFF' },
+  { id: 'amber', label: 'Amber', hex: '#FF8826' },
+];
+
+export const BOOT_COLOR_PRESETS: readonly { id: string; label: string; hex: string }[] = [
+  { id: 'leather', label: 'Classic Leather', hex: '#261912' },
+  { id: 'black', label: 'Jet Black', hex: '#141418' },
+  { id: 'crimson', label: 'Crimson', hex: '#B82828' },
+  { id: 'gold', label: 'Gold', hex: '#D9A638' },
+  { id: 'blue', label: 'Royal Blue', hex: '#2B5DA8' },
+  { id: 'white', label: 'White', hex: '#F2F0EA' },
+  { id: 'forest', label: 'Forest', hex: '#2E6F40' },
+  { id: 'silver', label: 'Silver', hex: '#959DA4' },
+];
+
+export const EYE_STYLE_PRESETS: readonly { id: HorseEyeStyle; label: string }[] = [
+  { id: 'classic', label: 'Classic' },
+  { id: 'glowing', label: 'Glowing' },
+  { id: 'starry', label: 'Starry' },
+  { id: 'fierce', label: 'Fierce' },
+];
 
 export interface HorsePalette {
   id: number;
@@ -41,6 +71,7 @@ export interface HorsePalette {
   hasRoanMuzzle: boolean;
   isNervous: boolean;
   hasGlowingRedEyes?: boolean;
+  eyeStyle?: HorseEyeStyle;
   isUnicorn?: boolean;
 }
 
@@ -92,6 +123,9 @@ const UNICORN_MANE_BANDS = [
 export interface HorseColorOverride {
   coat?: string;
   silk?: string;
+  eyeColor?: string;
+  eyeStyle?: HorseEyeStyle;
+  bootColor?: string;
 }
 
 const activeHorseColorOverrides: Record<number, HorseColorOverride> = {};
@@ -103,6 +137,12 @@ function parseHexRgb(hex: string | undefined): [number, number, number] | null {
   if (!m) return null;
   const n = parseInt(m[1], 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return `rgba(255, 38, 56, ${alpha})`;
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
 }
 
 function rgbToHex(r: number, g: number, b: number): string {
@@ -127,25 +167,38 @@ function relativeLum([r, g, b]: [number, number, number]): number {
 }
 
 /**
- * Registers the live card's moderator-configured coat and silk colors for slots 1-6.
+ * Registers the live card's moderator-configured coat, silk, eye, and boot colors for slots 1-6.
  * Missing or default hex values preserve the exact built-in pixel-art palettes.
  */
 export function setHorseColorOverrides(
-  horses: readonly { id: number; coat?: string; silk?: string }[]
+  horses: readonly {
+    id: number;
+    coat?: string;
+    silk?: string;
+    eyeColor?: string;
+    eyeStyle?: HorseEyeStyle;
+    bootColor?: string;
+  }[]
 ): void {
   for (const k of Object.keys(activeHorseColorOverrides)) {
     delete activeHorseColorOverrides[Number(k)];
   }
   for (const h of horses) {
-    if (h.coat || h.silk) {
-      activeHorseColorOverrides[h.id] = { coat: h.coat, silk: h.silk };
+    if (h.coat || h.silk || h.eyeColor || h.eyeStyle || h.bootColor) {
+      activeHorseColorOverrides[h.id] = {
+        coat: h.coat,
+        silk: h.silk,
+        eyeColor: h.eyeColor,
+        eyeStyle: h.eyeStyle,
+        bootColor: h.bootColor,
+      };
     }
   }
 }
 
 /**
- * Resolves the effective HorsePalette for a slot, applying dynamic coat & silk colors from
- * the card while deriving crisp highlight/shadow/mane shades and preserving default horses 1:1.
+ * Resolves the effective HorsePalette for a slot, applying dynamic coat, silk, eye, and boot
+ * overrides while keeping default horses 1:1 identical when unchanged.
  */
 export function resolveHorsePalette(
   horseId: number,
@@ -155,10 +208,17 @@ export function resolveHorsePalette(
   const reg = activeHorseColorOverrides[horseId];
   const coatHex = override?.coat ?? reg?.coat;
   const silkHex = override?.silk ?? reg?.silk;
+  const eyeHex = override?.eyeColor ?? reg?.eyeColor;
+  const eyeStyle = override?.eyeStyle ?? reg?.eyeStyle;
+  const bootHex = override?.bootColor ?? reg?.bootColor;
 
   const coatChanged = Boolean(coatHex && coatHex.trim().toLowerCase() !== base.coat.toLowerCase());
   const silkChanged = Boolean(silkHex && silkHex.trim().toLowerCase() !== base.silk.toLowerCase());
-  if (!coatChanged && !silkChanged) return base;
+  const eyeColorChanged = Boolean(eyeHex && eyeHex.trim().toLowerCase() !== base.eye.toLowerCase());
+  const eyeStyleChanged = Boolean(eyeStyle && eyeStyle !== (base.hasGlowingRedEyes ? 'glowing' : 'classic'));
+  const bootChanged = Boolean(bootHex && bootHex.trim().toLowerCase() !== base.boot.toLowerCase());
+
+  if (!coatChanged && !silkChanged && !eyeColorChanged && !eyeStyleChanged && !bootChanged) return base;
 
   const next: HorsePalette = { ...base };
 
@@ -194,6 +254,24 @@ export function resolveHorsePalette(
       next.silkDark = lum < 0.18 ? mixRgb(rgb, [0, 0, 0], 0.45) : mixRgb(rgb, [12, 10, 10], 0.34);
       next.silkAccent = lum > 0.72 ? '#1F1B18' : '#FBF7EE';
     }
+  }
+
+  if (eyeColorChanged && eyeHex && parseHexRgb(eyeHex)) {
+    next.eye = eyeHex.trim().toUpperCase();
+  }
+
+  if (eyeStyle) {
+    next.eyeStyle = eyeStyle;
+    next.hasGlowingRedEyes = false;
+  } else if (eyeColorChanged && base.hasGlowingRedEyes) {
+    next.eyeStyle = 'glowing';
+    next.hasGlowingRedEyes = false;
+  }
+
+  if (bootChanged && bootHex && parseHexRgb(bootHex)) {
+    const cleanBoot = bootHex.trim().toUpperCase();
+    next.boot = cleanBoot;
+    next.hoof = cleanBoot;
   }
 
   return next;
@@ -970,16 +1048,33 @@ export function drawHorseSprite(
     ctx.fillRect(px(2), py(0), sz, sz);
   }
 
-  // Pure Black stallion: piercing glowing crimson eye accent
-  if (pal.hasGlowingRedEyes && eyeRow >= 0 && eyeCol >= 0) {
+  // Custom Eye Styles (Glowing / Starry / Fierce) + default King Midnight glowing crimson eye
+  const activeEyeStyle: HorseEyeStyle | undefined = pal.eyeStyle ?? (pal.hasGlowingRedEyes ? 'glowing' : undefined);
+  if (activeEyeStyle && activeEyeStyle !== 'classic' && eyeRow >= 0 && eyeCol >= 0) {
     const ex = Math.round(x + eyeCol * scale);
     const ey = Math.round(y + eyeRow * scale);
-    ctx.fillStyle = 'rgba(255, 32, 48, 0.35)';
-    ctx.fillRect(ex - Math.ceil(scale), ey - Math.ceil(scale), Math.ceil(scale * 3), Math.ceil(scale * 3));
-    ctx.fillStyle = '#FF2638';
-    ctx.fillRect(ex, ey, Math.ceil(scale), Math.ceil(scale));
-    ctx.fillStyle = '#FFD1D6';
-    ctx.fillRect(ex - Math.round(scale * 0.5), ey, Math.max(1, Math.floor(scale * 0.7)), Math.max(1, Math.floor(scale * 0.7)));
+    const eyeHex = pal.hasGlowingRedEyes ? '#FF2638' : pal.eye;
+    if (activeEyeStyle === 'glowing') {
+      ctx.fillStyle = hexToRgba(eyeHex, 0.36);
+      ctx.fillRect(ex - Math.ceil(scale), ey - Math.ceil(scale), Math.ceil(scale * 3), Math.ceil(scale * 3));
+      ctx.fillStyle = eyeHex;
+      ctx.fillRect(ex, ey, Math.ceil(scale), Math.ceil(scale));
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(ex - Math.round(scale * 0.5), ey, Math.max(1, Math.floor(scale * 0.7)), Math.max(1, Math.floor(scale * 0.7)));
+    } else if (activeEyeStyle === 'starry') {
+      ctx.fillStyle = eyeHex;
+      ctx.fillRect(ex, ey, Math.ceil(scale), Math.ceil(scale));
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(ex, ey - Math.ceil(scale), Math.max(1, Math.floor(scale * 0.7)), Math.max(1, Math.floor(scale * 0.7)));
+      ctx.fillRect(ex + Math.ceil(scale), ey, Math.max(1, Math.floor(scale * 0.6)), Math.max(1, Math.floor(scale * 0.6)));
+    } else if (activeEyeStyle === 'fierce') {
+      ctx.fillStyle = '#140F0D';
+      ctx.fillRect(ex - Math.ceil(scale), ey - Math.ceil(scale), Math.ceil(scale * 3), Math.max(1, Math.ceil(scale * 0.85)));
+      ctx.fillStyle = eyeHex;
+      ctx.fillRect(ex, ey, Math.ceil(scale), Math.ceil(scale));
+      ctx.fillStyle = hexToRgba(eyeHex, 0.45);
+      ctx.fillRect(ex + Math.ceil(scale), ey, Math.max(1, Math.floor(scale * 0.8)), Math.ceil(scale));
+    }
   }
 
   // Unicorn: gleaming angled golden-iridescent horn rising gracefully from forehead
@@ -1066,16 +1161,34 @@ export function renderHorsePortraitToCanvas(
     }
   }
 
-  // Pure Black stallion: dramatic glowing crimson-ruby eye detail
-  if (pal.hasGlowingRedEyes) {
-    ctx.fillStyle = 'rgba(255, 30, 46, 0.32)';
+  // Custom Eye Styles (Glowing / Starry / Fierce) + default King Midnight glowing crimson eye
+  const portraitEyeStyle: HorseEyeStyle | undefined =
+    pal.eyeStyle ?? (pal.hasGlowingRedEyes ? 'glowing' : undefined);
+  if (portraitEyeStyle === 'glowing') {
+    const eyeHex = pal.hasGlowingRedEyes ? '#E61726' : pal.eye;
+    ctx.fillStyle = hexToRgba(eyeHex, 0.34);
     ctx.fillRect(19 * scale, 9 * scale, 4 * scale, 4 * scale);
-    ctx.fillStyle = '#E61726';
+    ctx.fillStyle = eyeHex;
     ctx.fillRect(20 * scale, 10 * scale, 2 * scale, 2 * scale);
-    ctx.fillStyle = '#FF5967';
-    ctx.fillRect(20 * scale, 10 * scale, scale, scale);
-    ctx.fillStyle = '#FFE0E3';
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(19 * scale, 10 * scale, scale, scale);
+  } else if (portraitEyeStyle === 'starry') {
+    ctx.fillStyle = pal.eye;
+    ctx.fillRect(20 * scale, 10 * scale, 2 * scale, 2 * scale);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(19 * scale, 10 * scale, scale, scale);
+    ctx.fillRect(21 * scale, 11 * scale, scale, scale);
+    ctx.fillStyle = hexToRgba(pal.eye, 0.45);
+    ctx.fillRect(20 * scale, 8 * scale, scale, scale);
+  } else if (portraitEyeStyle === 'fierce') {
+    // Angled heroic dark brow ridge + intense iris
+    ctx.fillStyle = '#140F0D';
+    ctx.fillRect(19 * scale, 9 * scale, 3 * scale, scale);
+    ctx.fillRect(21 * scale, 10 * scale, scale, scale);
+    ctx.fillStyle = pal.eye;
+    ctx.fillRect(20 * scale, 10 * scale, 2 * scale, 2 * scale);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(20 * scale, 10 * scale, scale, scale);
   } else if (pal.isNervous && !pal.isUnicorn) {
     // Nervous horses get a subtle wide-eyed sclera pixel
     ctx.fillStyle = '#FFFFFF';

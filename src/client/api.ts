@@ -26,6 +26,9 @@ export interface ModHorseSetupEntry {
   name?: string;
   coat?: string;
   silk?: string;
+  eyeColor?: string;
+  eyeStyle?: 'classic' | 'glowing' | 'starry' | 'fierce';
+  bootColor?: string;
   build?: string;
 }
 
@@ -52,6 +55,9 @@ function applyMockModSetupsToCard(card: RaceCard): RaceCard {
       ...(s.name ? { name: s.name } : {}),
       ...(s.coat ? { coat: s.coat } : {}),
       ...(s.silk ? { silk: s.silk } : {}),
+      ...(s.eyeColor ? { eyeColor: s.eyeColor } : {}),
+      ...(s.eyeStyle ? { eyeStyle: s.eyeStyle } : {}),
+      ...(s.bootColor ? { bootColor: s.bootColor } : {}),
       ...(b
         ? {
             speed: b.speed,
@@ -623,6 +629,9 @@ export interface SaveModHorseSetupPayload {
   name?: string;
   coat?: string;
   silk?: string;
+  eyeColor?: string;
+  eyeStyle?: 'classic' | 'glowing' | 'starry' | 'fierce';
+  bootColor?: string;
   build?: string;
 }
 
@@ -645,6 +654,9 @@ export async function saveModHorseSetup(
         name: payload.name,
         coat: payload.coat,
         silk: payload.silk,
+        eyeColor: payload.eyeColor,
+        eyeStyle: payload.eyeStyle,
+        bootColor: payload.bootColor,
         build: payload.build,
       };
     }

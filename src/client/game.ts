@@ -27,10 +27,14 @@ import {
   renderHorsePortraitToCanvas,
   renderJockeyPortraitToCanvas,
   HORSE_PALETTES,
+  EYE_COLOR_PRESETS,
+  BOOT_COLOR_PRESETS,
+  EYE_STYLE_PRESETS,
   resolveHorsePalette,
   setHorseColorOverrides,
   HORSE_BIOS,
   HORSE_PRONOUNS,
+  type HorseEyeStyle,
   type TrackFitLevel,
 } from './sprites/horses.js';
 import {
@@ -102,10 +106,21 @@ class DerbyApp {
   private stablePreviewTimer: number | null = null;
   private stablePreviewTick = 0;
   private modStudioSlotId = 1;
-  private modStudioDraft: { name: string; coat: string; silk: string; build: string } = {
+  private modStudioDraft: {
+    name: string;
+    coat: string;
+    silk: string;
+    eyeColor: string;
+    eyeStyle: HorseEyeStyle;
+    bootColor: string;
+    build: string;
+  } = {
     name: '',
     coat: '#943F24',
     silk: '#C83232',
+    eyeColor: '#140F0D',
+    eyeStyle: 'classic',
+    bootColor: '#261912',
     build: 'sprinter',
   };
   private modExtractedPalette: string[] = [];
@@ -4232,6 +4247,8 @@ class DerbyApp {
     const nameInput = document.getElementById('mod-studio-name') as HTMLInputElement | null;
     const coatCustom = document.getElementById('mod-studio-coat-custom') as HTMLInputElement | null;
     const silkCustom = document.getElementById('mod-studio-silk-custom') as HTMLInputElement | null;
+    const eyeCustom = document.getElementById('mod-studio-eye-custom') as HTMLInputElement | null;
+    const bootCustom = document.getElementById('mod-studio-boot-custom') as HTMLInputElement | null;
     const fileInput = document.getElementById('mod-studio-image-input') as HTMLInputElement | null;
     const dropzone = document.getElementById('mod-studio-dropzone');
     const swapBtn = document.getElementById('btn-mod-swap-colors');
@@ -4266,6 +4283,16 @@ class DerbyApp {
 
     silkCustom?.addEventListener('input', () => {
       this.modStudioDraft.silk = silkCustom.value.toUpperCase();
+      this.syncModStudioControls();
+    });
+
+    eyeCustom?.addEventListener('input', () => {
+      this.modStudioDraft.eyeColor = eyeCustom.value.toUpperCase();
+      this.syncModStudioControls();
+    });
+
+    bootCustom?.addEventListener('input', () => {
+      this.modStudioDraft.bootColor = bootCustom.value.toUpperCase();
       this.syncModStudioControls();
     });
 
@@ -4372,10 +4399,19 @@ class DerbyApp {
       BUILDS.find((b) => b.id === DEFAULT_BUILD[horse.id]) ??
       BUILDS[0];
 
+    const extHorse = horse as RaceCard['horses'][number] & {
+      eyeColor?: string;
+      eyeStyle?: HorseEyeStyle;
+      bootColor?: string;
+    };
+
     this.modStudioDraft = {
       name: horse.name,
       coat: (horse.coat || pal.coat).toUpperCase(),
       silk: (horse.silk || pal.silk).toUpperCase(),
+      eyeColor: (extHorse.eyeColor || (pal.hasGlowingRedEyes ? '#FF2638' : pal.eye)).toUpperCase(),
+      eyeStyle: extHorse.eyeStyle || pal.eyeStyle || (pal.hasGlowingRedEyes ? 'glowing' : 'classic'),
+      bootColor: (extHorse.bootColor || pal.boot).toUpperCase(),
       build: matchedBuild.id,
     };
 
@@ -4445,6 +4481,58 @@ class DerbyApp {
         silkGrid.appendChild(b);
       }
     }
+    const eyeStyleGrid = document.getElementById('mod-studio-eye-styles');
+    if (eyeStyleGrid) {
+      eyeStyleGrid.innerHTML = '';
+      for (const st of EYE_STYLE_PRESETS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `mod-eyestyle-btn ${this.modStudioDraft.eyeStyle === st.id ? 'active' : ''}`;
+        b.textContent = st.label;
+        b.addEventListener('click', () => {
+          sound.playSwitchClick();
+          this.modStudioDraft.eyeStyle = st.id;
+          this.syncModStudioControls();
+        });
+        eyeStyleGrid.appendChild(b);
+      }
+    }
+    const eyeGrid = document.getElementById('mod-studio-eye-swatches');
+    if (eyeGrid) {
+      eyeGrid.innerHTML = '';
+      for (const eCol of EYE_COLOR_PRESETS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `mod-swatch ${this.modStudioDraft.eyeColor.toUpperCase() === eCol.hex.toUpperCase() ? 'active' : ''}`;
+        b.style.background = eCol.hex;
+        b.title = eCol.label;
+        b.setAttribute('aria-label', `Eye ${eCol.label}`);
+        b.addEventListener('click', () => {
+          sound.playSwitchClick();
+          this.modStudioDraft.eyeColor = eCol.hex.toUpperCase();
+          this.syncModStudioControls();
+        });
+        eyeGrid.appendChild(b);
+      }
+    }
+    const bootGrid = document.getElementById('mod-studio-boot-swatches');
+    if (bootGrid) {
+      bootGrid.innerHTML = '';
+      for (const bt of BOOT_COLOR_PRESETS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `mod-swatch ${this.modStudioDraft.bootColor.toUpperCase() === bt.hex.toUpperCase() ? 'active' : ''}`;
+        b.style.background = bt.hex;
+        b.title = bt.label;
+        b.setAttribute('aria-label', `Boot ${bt.label}`);
+        b.addEventListener('click', () => {
+          sound.playSwitchClick();
+          this.modStudioDraft.bootColor = bt.hex.toUpperCase();
+          this.syncModStudioControls();
+        });
+        bootGrid.appendChild(b);
+      }
+    }
   }
 
   private renderModBuildGrid() {
@@ -4494,14 +4582,22 @@ class DerbyApp {
   private syncModStudioControls() {
     const coatHexEl = document.getElementById('mod-studio-coat-hex');
     const silkHexEl = document.getElementById('mod-studio-silk-hex');
+    const eyeHexEl = document.getElementById('mod-studio-eye-hex');
+    const bootHexEl = document.getElementById('mod-studio-boot-hex');
     const coatInput = document.getElementById('mod-studio-coat-custom') as HTMLInputElement | null;
     const silkInput = document.getElementById('mod-studio-silk-custom') as HTMLInputElement | null;
+    const eyeInput = document.getElementById('mod-studio-eye-custom') as HTMLInputElement | null;
+    const bootInput = document.getElementById('mod-studio-boot-custom') as HTMLInputElement | null;
     const tagEl = document.getElementById('mod-studio-preview-tag');
 
     if (coatHexEl) coatHexEl.textContent = this.modStudioDraft.coat;
     if (silkHexEl) silkHexEl.textContent = this.modStudioDraft.silk;
+    if (eyeHexEl) eyeHexEl.textContent = this.modStudioDraft.eyeColor;
+    if (bootHexEl) bootHexEl.textContent = this.modStudioDraft.bootColor;
     if (coatInput) coatInput.value = this.modStudioDraft.coat;
     if (silkInput) silkInput.value = this.modStudioDraft.silk;
+    if (eyeInput) eyeInput.value = this.modStudioDraft.eyeColor;
+    if (bootInput) bootInput.value = this.modStudioDraft.bootColor;
     if (tagEl) tagEl.textContent = `#${this.modStudioSlotId} · LIVE PREVIEW`;
 
     this.renderModSwatchGrids();
@@ -4524,10 +4620,17 @@ class DerbyApp {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Temporarily preview draft coat & silk on this slot
+    // Temporarily preview draft coat, silk, eye, and boot on this slot
     const previewHorses = this.todayData.horses.map((h) =>
       h.id === this.modStudioSlotId
-        ? { ...h, coat: this.modStudioDraft.coat, silk: this.modStudioDraft.silk }
+        ? {
+            ...h,
+            coat: this.modStudioDraft.coat,
+            silk: this.modStudioDraft.silk,
+            eyeColor: this.modStudioDraft.eyeColor,
+            eyeStyle: this.modStudioDraft.eyeStyle,
+            bootColor: this.modStudioDraft.bootColor,
+          }
         : h
     );
     setHorseColorOverrides(previewHorses);
@@ -4579,6 +4682,9 @@ class DerbyApp {
       name: cleaned.name,
       coat: this.modStudioDraft.coat,
       silk: this.modStudioDraft.silk,
+      eyeColor: this.modStudioDraft.eyeColor,
+      eyeStyle: this.modStudioDraft.eyeStyle,
+      bootColor: this.modStudioDraft.bootColor,
       build: this.modStudioDraft.build,
     });
 
@@ -4591,6 +4697,9 @@ class DerbyApp {
               name: cleaned.name,
               coat: this.modStudioDraft.coat,
               silk: this.modStudioDraft.silk,
+              eyeColor: this.modStudioDraft.eyeColor,
+              eyeStyle: this.modStudioDraft.eyeStyle,
+              bootColor: this.modStudioDraft.bootColor,
               ...(build
                 ? {
                     speed: build.speed,
@@ -4635,6 +4744,9 @@ class DerbyApp {
               name: pal.name,
               coat: pal.coat,
               silk: pal.silk,
+              eyeColor: undefined,
+              eyeStyle: undefined,
+              bootColor: undefined,
               speed: defBuild.speed,
               stamina: defBuild.stamina,
               mud: defBuild.mud,

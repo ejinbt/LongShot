@@ -6317,6 +6317,52 @@ body {
   gap: 5px;
 }
 
+.mod-swatch-grid-8 {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.mod-independent-box {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--card-soft);
+}
+
+.mod-independent-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--crimson);
+}
+
+.mod-eyestyle-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.mod-eyestyle-btn {
+  padding: 5px 4px;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mod-eyestyle-btn.active {
+  border-color: var(--crimson);
+  background: var(--crimson);
+  color: #FAF6EC;
+}
+
 .mod-swatch {
   aspect-ratio: 1;
   border-radius: 5px;
