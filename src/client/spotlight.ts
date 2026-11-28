@@ -1,6 +1,6 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard } from '../shared/types.js';
 import { fetchToday, submitTip, fetchCrowd, fetchResult, fetchLeaderboard } from './api.js';
-import { renderHorsePortraitToCanvas, HORSE_PALETTES } from './sprites/horses.js';
+import { renderHorsePortraitToCanvas, HORSE_PALETTES, setHorseColorOverrides } from './sprites/horses.js';
 import { RaceTrackRenderer, CANVAS_W, CANVAS_H } from './sprites/track.js';
 import {
   getSignatureRibbonCss,
@@ -182,6 +182,7 @@ class SpotlightDerby {
 
   private async loadData() {
     this.todayData = await fetchToday();
+    setHorseColorOverrides(this.todayData.horses);
     const crowd = await fetchCrowd(this.todayData.day);
     this.crowdData = crowd ?? {
       players: 0,

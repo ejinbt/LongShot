@@ -1,7 +1,7 @@
 // Bespoke Mid-Century / Jockey-Silk Geometric SVG Pattern Accents
 // Crisp, lightweight inline SVG patterns inspired by vintage equestrian silks & Royal Ascot programs
 
-import { HORSE_PALETTES } from './horses.js';
+import { HORSE_PALETTES, resolveHorsePalette } from './horses.js';
 
 function toSvgDataUri(svg: string): string {
   return `url("data:image/svg+xml,${encodeURIComponent(svg.replace(/\s+/g, ' ').trim())}")`;
@@ -35,7 +35,9 @@ export function getSignatureRibbonCss(): string {
 
 // Per-horse geometric jockey-silk pattern strip for the top of each horse card
 export function getHorseSilkStripCss(horseId: number): string {
-  const pal = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  const basePal = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  const pal = resolveHorsePalette(horseId);
+  const isCustomSilk = pal.silk.toLowerCase() !== basePal.silk.toLowerCase();
   let svg = '';
 
   switch (pal.silkPattern) {
@@ -80,7 +82,7 @@ export function getHorseSilkStripCss(horseId: number): string {
       </svg>`;
       break;
     case 'star':
-      if (pal.isUnicorn) {
+      if (pal.isUnicorn && !isCustomSilk) {
         // Handcrafted 6-band rainbow prism silk ribbon with subtle starlight diamond accents
         svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="12" viewBox="0 0 48 12">
           <rect x="0" y="0" width="48" height="2" fill="#E40303"/>

@@ -5,7 +5,7 @@
 // checkered finish wire, and bottom progress radar bar.
 
 import type { Horse, RaceCard, ReplayPhaseStarts } from '../../shared/types.js';
-import { drawHorseSprite, drawTinyDigit, HORSE_PALETTES, type HorseFrameKind } from './horses.js';
+import { drawHorseSprite, drawTinyDigit, HORSE_PALETTES, resolveHorsePalette, type HorseFrameKind } from './horses.js';
 import type { HorseOutfit } from './accessories.js';
 import { distancePostsFor } from '../replay/posts.js';
 
@@ -170,7 +170,7 @@ export class RaceTrackRenderer {
 
   /** Interactive tap-to-cheer burst during live race (purely visual, never alters race outcome) */
   public triggerCheerBurst(horseId?: number) {
-    const pal = (horseId ? HORSE_PALETTES[horseId] : undefined) || HORSE_PALETTES[1];
+    const pal = resolveHorsePalette(horseId || 1);
     const colors = [pal.silk, pal.silkAccent, '#FFE27A', '#FAF6EC'];
     const baseX = this.cameraX + 18;
     const spanW = Math.max(80, this.viewW - 36);
@@ -332,7 +332,7 @@ export class RaceTrackRenderer {
   }
 
   private spawnFinishConfetti(winnerId: number) {
-    const pal = HORSE_PALETTES[winnerId] || HORSE_PALETTES[1];
+    const pal = resolveHorsePalette(winnerId);
     const colors = [pal.silk, pal.silkAccent, '#E9C46A', '#FAF6EC', '#C83232'];
     for (let i = 0; i < 36; i++) {
       this.particles.push({
@@ -602,7 +602,7 @@ export class RaceTrackRenderer {
       }
 
       if (screenX < -38) {
-        offscreenLeft.push({ id: horse.id, silk: HORSE_PALETTES[horse.id]?.silk || horse.silk, lane: i });
+        offscreenLeft.push({ id: horse.id, silk: resolveHorsePalette(horse.id).silk || horse.silk, lane: i });
         continue;
       }
 
@@ -1790,7 +1790,7 @@ export class RaceTrackRenderer {
     for (let i = 0; i < 6; i++) {
       const horse = this.horses[i];
       if (!horse) continue;
-      const pal = HORSE_PALETTES[horse.id];
+      const pal = resolveHorsePalette(horse.id);
       const frac = Math.min(1, Math.max(0, (positions[i] || 0) / 1000));
       const dx = Math.round(padL + frac * (span - 3));
       const dy = barY + 1 + (i % 2);

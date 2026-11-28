@@ -5,7 +5,7 @@ import {
   drawSpriteAccessories,
   drawPortraitAccessories,
   type HorseOutfit,
-} from './accessories.js';
+} from './accessories.ts';
 
 export type SilkPattern = 'sash' | 'hoops' | 'chevron' | 'diamond' | 'stripes' | 'star';
 
@@ -88,6 +88,116 @@ const UNICORN_MANE_BANDS = [
   ['#4DA8FF', '#2474CC'], // Sky azure
   ['#A46BFF', '#7238CC'], // Rich royal violet
 ];
+
+export interface HorseColorOverride {
+  coat?: string;
+  silk?: string;
+}
+
+const activeHorseColorOverrides: Record<number, HorseColorOverride> = {};
+
+function parseHexRgb(hex: string | undefined): [number, number, number] | null {
+  if (!hex) return null;
+  const clean = hex.trim();
+  const m = /^#([0-9a-fA-F]{6})$/.exec(clean);
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return `#${c(r)}${c(g)}${c(b)}`.toUpperCase();
+}
+
+function mixRgb(
+  a: [number, number, number],
+  b: [number, number, number],
+  t: number
+): string {
+  return rgbToHex(
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t
+  );
+}
+
+function relativeLum([r, g, b]: [number, number, number]): number {
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+/**
+ * Registers the live card's moderator-configured coat and silk colors for slots 1-6.
+ * Missing or default hex values preserve the exact built-in pixel-art palettes.
+ */
+export function setHorseColorOverrides(
+  horses: readonly { id: number; coat?: string; silk?: string }[]
+): void {
+  for (const k of Object.keys(activeHorseColorOverrides)) {
+    delete activeHorseColorOverrides[Number(k)];
+  }
+  for (const h of horses) {
+    if (h.coat || h.silk) {
+      activeHorseColorOverrides[h.id] = { coat: h.coat, silk: h.silk };
+    }
+  }
+}
+
+/**
+ * Resolves the effective HorsePalette for a slot, applying dynamic coat & silk colors from
+ * the card while deriving crisp highlight/shadow/mane shades and preserving default horses 1:1.
+ */
+export function resolveHorsePalette(
+  horseId: number,
+  override?: HorseColorOverride
+): HorsePalette {
+  const base = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  const reg = activeHorseColorOverrides[horseId];
+  const coatHex = override?.coat ?? reg?.coat;
+  const silkHex = override?.silk ?? reg?.silk;
+
+  const coatChanged = Boolean(coatHex && coatHex.trim().toLowerCase() !== base.coat.toLowerCase());
+  const silkChanged = Boolean(silkHex && silkHex.trim().toLowerCase() !== base.silk.toLowerCase());
+  if (!coatChanged && !silkChanged) return base;
+
+  const next: HorsePalette = { ...base };
+
+  if (coatChanged && coatHex) {
+    const rgb = parseHexRgb(coatHex);
+    if (rgb) {
+      const lum = relativeLum(rgb);
+      next.coat = coatHex.trim().toUpperCase();
+      if (lum < 0.16) {
+        next.coatDark = mixRgb(rgb, [0, 0, 0], 0.55);
+        next.coatLight = mixRgb(rgb, [160, 170, 200], 0.24);
+        next.mane = '#0D0D12';
+        next.maneDark = '#050508';
+      } else if (lum > 0.8) {
+        next.coatDark = mixRgb(rgb, [40, 35, 32], 0.28);
+        next.coatLight = mixRgb(rgb, [255, 255, 255], 0.65);
+        next.mane = mixRgb(rgb, [45, 40, 38], 0.36);
+        next.maneDark = mixRgb(rgb, [28, 24, 22], 0.56);
+      } else {
+        next.coatDark = mixRgb(rgb, [18, 12, 10], 0.38);
+        next.coatLight = mixRgb(rgb, [255, 248, 236], 0.28);
+        next.mane = mixRgb(rgb, [16, 12, 10], 0.58);
+        next.maneDark = mixRgb(rgb, [10, 8, 6], 0.74);
+      }
+    }
+  }
+
+  if (silkChanged && silkHex) {
+    const rgb = parseHexRgb(silkHex);
+    if (rgb) {
+      const lum = relativeLum(rgb);
+      next.silk = silkHex.trim().toUpperCase();
+      next.silkDark = lum < 0.18 ? mixRgb(rgb, [0, 0, 0], 0.45) : mixRgb(rgb, [12, 10, 10], 0.34);
+      next.silkAccent = lum > 0.72 ? '#1F1B18' : '#FBF7EE';
+    }
+  }
+
+  return next;
+}
 
 export const HORSE_PALETTES: Record<number, HorsePalette> = {
   1: {
@@ -786,7 +896,7 @@ export function drawHorseSprite(
   scale = 1,
   options?: { showShadow?: boolean; showNumber?: boolean; outfit?: HorseOutfit }
 ): void {
-  const pal = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  const pal = resolveHorsePalette(horseId);
   let grid: string[];
 
   if (kind === 'idle') {
@@ -920,7 +1030,7 @@ export function renderHorsePortraitToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const pal = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  const pal = resolveHorsePalette(horseId);
   canvas.width = 32 * scale;
   canvas.height = 32 * scale;
   ctx.imageSmoothingEnabled = false;
@@ -1093,7 +1203,7 @@ export function renderJockeyPortraitToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const pal = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  const pal = resolveHorsePalette(horseId);
   canvas.width = 16 * scale;
   canvas.height = 16 * scale;
   ctx.imageSmoothingEnabled = false;

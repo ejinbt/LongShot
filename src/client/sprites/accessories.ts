@@ -2,9 +2,9 @@
 // Designed to anchor cleanly on all 6 horses across 32x32 portraits and 40x28 animated sprites.
 
 // The catalogue (ids, names, prices) lives in src/shared/stable.ts so the server enforces the same prices.
-import type { AccessoryId } from '../../shared/stable.js';
-export { ACCESSORIES, ACCESSORY_BY_ID, NAME_CLAIM_COST_HAY } from '../../shared/stable.js';
-export type { AccessoryDef, AccessoryId, AccessorySlot } from '../../shared/stable.js';
+import type { AccessoryId } from '../../shared/stable.ts';
+export { ACCESSORIES, ACCESSORY_BY_ID, NAME_CLAIM_COST_HAY } from '../../shared/stable.ts';
+export type { AccessoryDef, AccessoryId, AccessorySlot } from '../../shared/stable.ts';
 
 export interface HorseOutfit {
   head?: AccessoryId;

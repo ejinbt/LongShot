@@ -24,6 +24,8 @@ import {
   renderHorsePortraitToCanvas,
   renderJockeyPortraitToCanvas,
   HORSE_PALETTES,
+  resolveHorsePalette,
+  setHorseColorOverrides,
   HORSE_BIOS,
   HORSE_PRONOUNS,
   type TrackFitLevel,
@@ -368,6 +370,7 @@ class DerbyApp {
 
   private async loadData() {
     this.todayData = await fetchToday();
+    setHorseColorOverrides(this.todayData.horses);
     const day = this.todayData.day;
     this.baseHorseNames = {};
     for (const h of this.todayData.horses) {
@@ -979,7 +982,7 @@ class DerbyApp {
     const fillEl = document.getElementById('hero-crowd-fill');
     if (!textEl || !badgeEl || !fillEl) return;
 
-    const pal = HORSE_PALETTES[horse.id];
+    const pal = resolveHorsePalette(horse.id);
     const shares = this.crowdData?.share;
     const players = this.crowdData?.players ?? 0;
 
@@ -1266,7 +1269,7 @@ class DerbyApp {
       this.todayData.horses
         .filter((h) => h.id !== horse.id)
         .forEach((rival) => {
-          const pal = HORSE_PALETTES[rival.id];
+          const pal = resolveHorsePalette(rival.id);
           const chip = document.createElement('button');
           chip.type = 'button';
           chip.className = `rival-chip ${this.bellTargetId === rival.id ? 'active' : ''}`;
@@ -2228,8 +2231,8 @@ class DerbyApp {
     orderTicker.innerHTML = '';
 
     this.todayData.horses.forEach((h, idx) => {
-      const pal = HORSE_PALETTES[h.id];
-      const silk = pal?.silk ?? h.silk;
+      const pal = resolveHorsePalette(h.id);
+      const silk = pal.silk || h.silk;
       const isTip = tipId > 0 && h.id === tipId;
       const chip = document.createElement('span');
       chip.className = `order-chip ${isTip ? 'tipped' : ''} ${h.id === 3 ? 'is-light-silk' : ''}`;
@@ -2496,7 +2499,7 @@ class DerbyApp {
     const result = this.resultData;
     const winnerId = result.order[0];
     const winner = this.todayData.horses.find((h) => h.id === winnerId) || this.todayData.horses[0];
-    const winnerPal = HORSE_PALETTES[winner.id];
+    const winnerPal = resolveHorsePalette(winner.id);
     const hasTip = this.lockedTip !== null || typeof result.myPlace === 'number';
     const tippedId = this.lockedTip?.horseId ?? (typeof result.myPlace === 'number' ? result.order[result.myPlace] : null);
     const userRank = tippedId !== null ? result.order.indexOf(tippedId) + 1 : 0;
@@ -2650,7 +2653,7 @@ class DerbyApp {
     result.order.forEach((horseId, idx) => {
       const h = this.todayData.horses.find((item) => item.id === horseId);
       if (!h) return;
-      const pal = HORSE_PALETTES[h.id];
+      const pal = resolveHorsePalette(h.id);
       const isTip = hasTip && h.id === tippedId;
 
       const row = document.createElement('div');
@@ -3118,7 +3121,7 @@ class DerbyApp {
 
     const horseId = this.lockedTip?.horseId ?? this.selectedHorseId;
     const horse = this.todayData.horses.find((h) => h.id === horseId) || this.todayData.horses[0];
-    const pal = HORSE_PALETTES[horse.id];
+    const pal = resolveHorsePalette(horse.id);
     const dayStr = String(this.todayData.day).padStart(2, '0');
     const { dist } = this.todayData.conditions;
     const condLabel = `${this.getTrackLabel(this.activeVisualTrack).toUpperCase()} ${dist.toUpperCase()}`;
@@ -3188,7 +3191,7 @@ class DerbyApp {
   private downloadTicketSlipPng() {
     const horseId = this.lockedTip?.horseId ?? this.selectedHorseId;
     const horse = this.todayData.horses.find((h) => h.id === horseId) || this.todayData.horses[0];
-    const pal = HORSE_PALETTES[horse.id];
+    const pal = resolveHorsePalette(horse.id);
     const dayStr = String(this.todayData.day).padStart(2, '0');
     const { dist } = this.todayData.conditions;
     const condLabel = `${this.getTrackLabel(this.activeVisualTrack).toUpperCase()} ${dist.toUpperCase()}`;
@@ -3399,7 +3402,7 @@ class DerbyApp {
       } else {
         horses.slice(0, 6).forEach((entry, idx) => {
           const horse = this.todayData.horses.find((h) => h.id === entry.horseId);
-          const pal = HORSE_PALETTES[entry.horseId] || HORSE_PALETTES[1];
+          const pal = resolveHorsePalette(entry.horseId);
           const row = document.createElement('div');
           row.className = `standings-row ${idx === 0 ? 'is-me' : ''}`;
           row.innerHTML = `
@@ -3935,7 +3938,7 @@ class DerbyApp {
     if (rail) {
       rail.innerHTML = '';
       this.todayData.horses.forEach((h) => {
-        const pal = HORSE_PALETTES[h.id];
+        const pal = resolveHorsePalette(h.id);
         const hc = this.stableState.horses[h.id];
         const hasGear = Boolean(hc && (hc.head || hc.neck || hc.hooves || hc.customName));
         const btn = document.createElement('button');
