@@ -5,7 +5,6 @@ import { redis } from '@devvit/web/server';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
-  NAME_COOLDOWN_DAYS,
   STARTING_HAY,
   TIP_HAY,
   liveStreak,
@@ -155,11 +154,12 @@ export async function claimStable(req: ClaimRequest): Promise<ClaimOutcome> {
     for (const step of undo.reverse()) await step().catch((e) => console.error('[stable] rollback step failed', e));
   };
 
+  // Only the horse you tipped today: your styling and your name back your own pick (no mocking rivals).
+  const tipped = tippedHorse(await redis.hGet(keys.tips(day), userId));
+  if (tipped === null) return fail(409, 'Tip a horse first: you can style and name the horse you tipped.');
+  if (tipped !== horseId) return fail(409, `You can only style or name the horse you tipped (#${tipped}).`);
+
   if (slot === 'name') {
-    const last = Number(await redis.hGet(keys.nameDay, userId));
-    if (Number.isInteger(last) && last >= 1 && day - last < NAME_COOLDOWN_DAYS) {
-      return fail(409, `You can claim a horse name again on Race Day ${last + NAME_COOLDOWN_DAYS}.`);
-    }
     // One name claim per player per day, even with two taps at once.
     if (!(await redis.hSetNX(keys.namers(day), userId, String(horseId)))) {
       return fail(409, 'You have already claimed a horse name today.');
@@ -170,14 +170,8 @@ export async function claimStable(req: ClaimRequest): Promise<ClaimOutcome> {
   } else {
     const acc = req.accessoryId ? ACCESSORY_BY_ID[req.accessoryId as AccessoryId] : undefined;
     if (!acc || acc.slot !== slot) return fail(400, 'Unknown accessory for that slot.');
-    // One styled horse per player per day (any number of its slots).
-    const added = await redis.hSetNX(keys.stylers(day), userId, String(horseId));
-    if (!added) {
-      const mine = Number(await redis.hGet(keys.stylers(day), userId));
-      if (mine !== horseId) return fail(409, `You can style one horse per race day (you styled #${mine}).`);
-    } else {
-      undo.push(() => redis.hDel(keys.stylers(day), [userId]));
-    }
+    // Remember the styled horse (always the tipped one) so the client can show it.
+    if (await redis.hSetNX(keys.stylers(day), userId, String(horseId))) undo.push(() => redis.hDel(keys.stylers(day), [userId]));
     cost = acc.costHay;
     claim = { id: acc.id, by, userId };
   }
@@ -231,6 +225,17 @@ export async function forgetStableUser(userId: string, days: number[]): Promise<
 function parseStreak(raw: string | null | undefined): { day: number; length: number } | null {
   const [day, length] = String(raw ?? '').split(':').map(Number);
   return Number.isInteger(day) && Number.isInteger(length) && day >= 1 && length >= 1 ? { day, length } : null;
+}
+
+/** Horse id of a stored tip, or null. */
+function tippedHorse(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  try {
+    const id = Number((JSON.parse(raw) as { horseId?: unknown }).horseId);
+    return Number.isInteger(id) ? id : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseClaim(raw: string | null | undefined): StoredClaim | null {

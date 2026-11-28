@@ -61,8 +61,11 @@ export const ACCESSORY_BY_ID: Record<AccessoryId, AccessoryDef> = Object.fromEnt
 
 /** Renaming a horse to your own username for one race day. */
 export const NAME_CLAIM_COST_HAY = 500;
-/** Race days between two name claims by the same player. */
-export const NAME_COOLDOWN_DAYS = 3;
+/**
+ * Race days between two name claims by the same player: 1 = one claim a day, no cooldown (decided 29 Nov:
+ * 500 Hay already limits it). The claim is only on the horse you tipped.
+ */
+export const NAME_COOLDOWN_DAYS = 1;
 /** Balance of a player who has never earned or spent Hay. */
 export const STARTING_HAY = 50;
 /** Earned once per race day for locking in a tip. */

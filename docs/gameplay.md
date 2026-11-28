@@ -158,6 +158,15 @@ Pre-approval keeps user text off a horse the whole sub sees until a mod has look
 Accessories stay as they are. Our own demo uses made-up names, not real people or Marvel characters.
 **Still to decide:** Hay price, how long an approved name lasts, one pending suggestion per player.
 
+**Decided 29 Nov (Ejin):** keep the instant claim for the hackathon, no suggest-and-approve queue.
+- **Styling and name claim: only the horse you tipped today.** You back your own pick; nobody styles or
+  renames a rival to mock it. The server refuses any other horse ("Tip a horse first" / "only the horse you
+  tipped (#n)").
+- **Name claim: no 3-day cooldown.** One claim a day, 500 Hay. The price is the limit.
+- **Hay economy: unchanged** (+20 a tip, +30 to 110 top 3, accessories 80 to 260, name 500). After the freeze,
+  check Hay in the usage stats and tune only if accessories are everywhere or nobody can afford one.
+- Moderator names (horse setup) are the everyday names; a claimed username wins for its one day.
+
 **Editing stats (Ejin asked, 27 Nov).** Options:
 - A. *(Claude's pick for the hackathon)* No stat editing: the mod chooses which existing build each name
   gets (Doom = the speed-5 sprinter, Elena = the weakest). Simple, balance unchanged.
