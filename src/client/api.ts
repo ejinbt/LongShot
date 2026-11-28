@@ -43,6 +43,24 @@ export function loadMockModHorseSetups(): Record<number, ModHorseSetupEntry> {
   }
 }
 
+const LEGACY_MOCK_NAMES: Record<string, string> = {
+  Thunderhoof: 'Duke Thunder',
+  Mudlark: 'Bella Rose',
+  Biscuit: 'Sir Biscuit',
+  Zoom: 'Lady Zoom',
+  Old: 'King Midnight',
+  'Old Faithful': 'King Midnight',
+  Comet: 'Starlight Prism',
+};
+
+function upgradeLegacyTodayMockNames(card: RaceCard): RaceCard {
+  card.horses = card.horses.map((h) => ({
+    ...h,
+    name: LEGACY_MOCK_NAMES[h.name] ?? h.name,
+  }));
+  return card;
+}
+
 function applyMockModSetupsToCard(card: RaceCard): RaceCard {
   const setups = loadMockModHorseSetups();
   if (Object.keys(setups).length === 0) return card;
@@ -124,7 +142,7 @@ export async function fetchToday(): Promise<RaceCard> {
       }
       return applyMockModSetupsToCard(card);
     }
-    const card = structuredClone(todayMock) as unknown as RaceCard;
+    const card = upgradeLegacyTodayMockNames(structuredClone(todayMock) as unknown as RaceCard);
     const statusParam = params.get('status');
     if (statusParam === 'finished' || statusParam === 'closed') {
       card.status = statusParam;

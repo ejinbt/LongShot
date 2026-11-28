@@ -1906,7 +1906,7 @@ class DerbyApp {
         photoHoldState.elapsedMs += dt * 1000;
         const wireSweep = Math.min(1, photoHoldState.elapsedMs / 240);
         const flashIntensity = Math.max(0, 1 - photoHoldState.elapsedMs / 220) * 0.92;
-        const holdZoom = Math.max(closeZoomAmount, 0.96);
+        const holdZoom = closeFinish ? Math.max(closeZoomAmount, 0.96) : 0;
         closeZoomAmount = holdZoom;
         this.trackRenderer.render(this.canvasCtx, photoHoldState.positions, photoHoldState.tick, {
           isRacing: true,
@@ -1919,7 +1919,7 @@ class DerbyApp {
           showPhotoWire: true,
           wireSweepProgress: wireSweep,
           flashIntensity,
-          dramaIntensity: 0.9,
+          dramaIntensity: replay?.photo ? 0.9 : 0.45,
           closeFinishZoom: closeFinish
             ? { amount: holdZoom, horseIds: closeFinish.horseIds, lockWire: true }
             : undefined,
@@ -2075,7 +2075,7 @@ class DerbyApp {
       const zoomAlpha = 1 - Math.exp(-(isCloseFinishActive ? 5.5 : 3.8) * dt);
       closeZoomAmount += (targetCloseZoom - closeZoomAmount) * zoomAlpha;
 
-      // Crossing the wire: capture telephoto print + trigger PHOTO freeze ONLY when replay.photo is true (or legacy fallback)
+      // Crossing the wire: capture telephoto print + vintage SLR shutter shot (480ms WIRE CAPTURED on normal finish, 1200ms PHOTO + red mirror wire on true photo finish)
       if (atOrPastFinish && !flashFired) {
         flashFired = true;
         cutInCard?.classList.add('hidden');
@@ -2094,35 +2094,33 @@ class DerbyApp {
           );
         }
 
-        const isPhotoFreeze = replay ? replay.photo : true;
-        const holdMs = replay?.photo ? 1200 : 450;
+        const isTruePhoto = Boolean(replay?.photo);
+        const holdMs = isTruePhoto ? 1200 : 480;
 
-        if (isPhotoFreeze) {
-          // Camera shutter + optical white flash ONLY on actual PHOTO finishes (never on runaways!)
-          sound.playPhotoShutter();
-          if (photoFlash) this.retriggerClass(photoFlash, 'fire');
-          // Pause hoofbeats only during the frozen PHOTO still frame (resumes when the freeze releases!)
-          sound.stopGallop();
-          const freezeBadge = document.querySelector('#photo-freeze-hud .freeze-badge');
-          if (freezeBadge) {
-            freezeBadge.textContent = replay?.photo ? 'PHOTO' : 'PHOTO FINISH · WIRE CAPTURED';
-          }
-          if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO' : 'PHOTO FINISH · WIRE CAPTURED';
+        // Authentic vintage SLR camera shutter + bright white flash + scanline viewfinder freeze on EVERY finish!
+        sound.playPhotoShutter();
+        if (photoFlash) this.retriggerClass(photoFlash, 'fire');
+        sound.stopGallop();
 
-          this.updateRunningOrderStrip(finishPositions, this.resultData?.order);
-          const stage = document.getElementById('canvas-stage');
-          stage?.classList.add('photo-freeze');
-          this.isFreezeHold = true;
-          photoHoldState = {
-            positions: finishPositions,
-            tick: this.photoFinishTick,
-            elapsedMs: 0,
-            holdMs,
-          };
-
-          this.raceRafId = window.requestAnimationFrame(loop);
-          return;
+        const freezeBadge = document.querySelector('#photo-freeze-hud .freeze-badge');
+        if (freezeBadge) {
+          freezeBadge.textContent = isTruePhoto ? 'PHOTO' : 'PHOTO FINISH · WIRE CAPTURED';
         }
+        if (hudPhase) hudPhase.textContent = isTruePhoto ? 'PHOTO' : 'WIRE CAPTURED';
+
+        this.updateRunningOrderStrip(finishPositions, this.resultData?.order);
+        const stage = document.getElementById('canvas-stage');
+        stage?.classList.add('photo-freeze');
+        this.isFreezeHold = true;
+        photoHoldState = {
+          positions: finishPositions,
+          tick: this.photoFinishTick,
+          elapsedMs: 0,
+          holdMs,
+        };
+
+        this.raceRafId = window.requestAnimationFrame(loop);
+        return;
       }
 
       const currentPhase = phaseAtTick(currentTick, replay?.phases);
