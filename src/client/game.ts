@@ -208,6 +208,9 @@ class DerbyApp {
 
     // If the player tapped Stable Shop from inline mode to expand full screen, open it immediately
     this.bindModStudioUI();
+    if (IS_MOCK_MODE) {
+      this.mountLocalDevResetButton();
+    }
     this.consumePendingExpandedAction();
   }
 
@@ -4794,6 +4797,43 @@ class DerbyApp {
       ...(this.resultData.why ? { why: this.resultData.why.map((line) => line.replace(re, newName)) } : {}),
       ...(this.resultData.whyMine ? { whyMine: this.resultData.whyMine.replace(re, newName) } : {}),
     };
+  }
+
+  /** Local dev helper only (compiled out in Reddit production builds): floating Clear Storage button outside the game UI. */
+  private mountLocalDevResetButton() {
+    if (!IS_MOCK_MODE || document.getElementById('local-dev-clear-storage')) return;
+    const btn = document.createElement('button');
+    btn.id = 'local-dev-clear-storage';
+    btn.type = 'button';
+    btn.textContent = 'DEV · Clear Storage';
+    btn.title = 'Local dev only: clears localStorage & sessionStorage and reloads';
+    Object.assign(btn.style, {
+      position: 'fixed',
+      right: '12px',
+      bottom: '12px',
+      zIndex: '9999',
+      padding: '6px 10px',
+      borderRadius: '999px',
+      border: '1.5px solid #D9A638',
+      background: 'rgba(24, 19, 15, 0.92)',
+      color: '#FAF6EC',
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      fontSize: '11px',
+      fontWeight: '700',
+      letterSpacing: '0.04em',
+      cursor: 'pointer',
+      boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)',
+    });
+    btn.addEventListener('click', () => {
+      try {
+        window.localStorage.clear();
+        window.sessionStorage.clear();
+      } catch {
+        // Ignore storage errors
+      }
+      window.location.reload();
+    });
+    document.body.appendChild(btn);
   }
 
   /* ------------------------------------------------------------------------
