@@ -18,8 +18,8 @@ import { grantTestHay } from '../core/stable.ts';
 import { getSetups, saveSetup } from '../core/horseSetup.ts';
 import { ROSTER } from '../../shared/roster.ts';
 import {
-  BUILDS, COATS, SILKS, DEFAULT_BUILD, DEFAULT_COAT, DEFAULT_SILK, NAME_MAX, NAME_MIN,
-  buildOf, cleanName, coatOf, fieldWinRates, setUpField, silkOf, type HorseSetup,
+  BUILDS, COATS, SILKS, NAME_MAX, NAME_MIN,
+  buildOf, cleanName, coatOf, fieldWinRates, minimalSetup, setUpField, silkOf, type Colour, type HorseSetup,
 } from '../../shared/builds.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -368,6 +368,12 @@ menu.post('/horses-pick', async (c) => {
   return c.json<UiResponse>(horseEditForm(id, (await getSetups())[id]));
 });
 
+/** Preset colours, plus the current custom one (from the Mod Studio) so saving here doesn't lose it. */
+const colourOptions = (list: readonly Colour[], current: Colour) => [
+  ...(list.some((x) => x.id === current.id) ? [] : [{ label: `Custom ${current.hex} (Mod Studio)`, value: current.id }]),
+  ...list.map((x) => ({ label: x.label, value: x.id })),
+];
+
 function horseEditForm(id: number, setup: HorseSetup | undefined, error?: string, typedName?: string): UiResponse {
   const base = ROSTER.find((h) => h.id === id)!;
   return {
@@ -383,8 +389,8 @@ function horseEditForm(id: number, setup: HorseSetup | undefined, error?: string
           { type: 'select', name: 'horseId', label: 'Horse slot', options: [{ label: `Horse ${id}`, value: String(id) }], defaultValue: [String(id)], required: true },
           { type: 'string', name: 'name', label: `Name (${NAME_MIN}-${NAME_MAX} characters)`, defaultValue: typedName ?? setup?.name ?? base.name },
           { type: 'select', name: 'build', label: 'Build (stats)', options: BUILDS.map((b) => ({ label: `${b.label}: ${b.about}`, value: b.id })), defaultValue: [buildOf(id, setup).id] },
-          { type: 'select', name: 'coat', label: 'Coat colour', options: COATS.map((x) => ({ label: x.label, value: x.id })), defaultValue: [coatOf(id, setup).id] },
-          { type: 'select', name: 'silk', label: 'Rider colour', options: SILKS.map((x) => ({ label: x.label, value: x.id })), defaultValue: [silkOf(id, setup).id] },
+          { type: 'select', name: 'coat', label: 'Coat colour', options: colourOptions(COATS, coatOf(id, setup)), defaultValue: [coatOf(id, setup).id] },
+          { type: 'select', name: 'silk', label: 'Rider colour', options: colourOptions(SILKS, silkOf(id, setup)), defaultValue: [silkOf(id, setup).id] },
           { type: 'boolean', name: 'reset', label: 'Reset this horse to its default', defaultValue: false },
         ],
       },
@@ -409,16 +415,11 @@ menu.post('/horses-save', async (c) => {
       const named = cleanName(String(values.name ?? ''), others);
       const draft: HorseSetup = { build: one(values.build), coat: one(values.coat), silk: one(values.silk) };
       if ('error' in named) return c.json<UiResponse>(horseEditForm(id, { ...setups[id], ...draft }, named.error, String(values.name ?? '')));
-      // Store only what differs from the default, so a default horse stays default if we retune a build later.
-      const setup: HorseSetup = {
-        ...(named.name !== base.name ? { name: named.name } : {}),
-        ...(draft.build && draft.build !== DEFAULT_BUILD[id] && BUILDS.some((b) => b.id === draft.build) ? { build: draft.build } : {}),
-        ...(draft.coat && draft.coat !== DEFAULT_COAT[id] && COATS.some((x) => x.id === draft.coat) ? { coat: draft.coat } : {}),
-        ...(draft.silk && draft.silk !== DEFAULT_SILK[id] && SILKS.some((x) => x.id === draft.silk) ? { silk: draft.silk } : {}),
-      };
-      const empty = Object.keys(setup).length === 0;
-      await saveSetup(id, empty ? null : setup);
-      setups[id] = empty ? undefined : setup;
+      // Eyes and boots are set in the Mod Studio only: keep them.
+      const { eyeColor, eyeStyle, bootColor } = setups[id] ?? {};
+      const setup = minimalSetup(id, { ...draft, name: named.name, eyeColor, eyeStyle, bootColor });
+      await saveSetup(id, setup);
+      setups[id] = setup ?? undefined;
     }
 
     // How the next field would race, so a lopsided field is visible before it goes live (a warning, not a block).

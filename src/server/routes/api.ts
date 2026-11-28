@@ -13,6 +13,9 @@ import { count, countVisitor } from '../core/stats.ts';
 import { claimStable, displayNames, getStable, isSlot, onTipped } from '../core/stable.ts';
 import { explainTip } from '../../shared/why.ts';
 import { ROSTER } from '../../shared/roster.ts';
+import { isModerator } from '../core/mods.ts';
+import { BUILDS, COATS, SILKS, cleanName, fieldWinRates, isEyeStyle, isHex, minimalSetup, setUpField, type HorseSetup } from '../../shared/builds.ts';
+import { getSetups, saveSetup } from '../core/horseSetup.ts';
 
 export const api = new Hono();
 
@@ -24,7 +27,7 @@ api.get('/today', async (c) => {
   const day = await resolveDay(now);
   const userId = context.userId;
   // Everything after the day is independent: run it in parallel (this is the first call every post open makes).
-  const [card, resultCount, tipJson, watchedAt, nextSeed] = await Promise.all([
+  const [card, resultCount, tipJson, watchedAt, nextSeed, , , isMod] = await Promise.all([
     ensureCard(day, now),
     redis.exists(keys.result(day)),
     userId ? redis.hGet(keys.tips(day), userId) : undefined,
@@ -32,6 +35,7 @@ api.get('/today', async (c) => {
     seedForDay(day + 1, now),
     count(day, 'opens'),
     userId ? countVisitor(day, userId) : undefined,
+    userId ? isModerator() : false,
   ]);
   const hasResult = resultCount > 0;
   const myTip = parseStoredTip(tipJson);
@@ -43,6 +47,65 @@ api.get('/today', async (c) => {
     ...(myTip ? { myTip } : {}),
     ...(watched !== undefined ? { watched } : {}),
     forecast,
+    ...(isMod ? { isMod: true } : {}),
+  });
+});
+
+// POST /api/mod/horse-setup — the Mod Studio saves one horse (moderators only). Body: horseId, reset?, name?,
+// coat?, silk? (preset id or "#RRGGBB"), eyeColor?, eyeStyle?, bootColor?, build?. Used from the next race day.
+api.post('/mod/horse-setup', async (c) => {
+  if (!context.userId || !(await isModerator())) return c.json({ ok: false, error: 'Only moderators can set up the horses.' }, 403);
+  const body = (await c.req.json().catch(() => null)) as (HorseSetup & { horseId?: unknown; reset?: unknown }) | null;
+  const id = Number(body?.horseId);
+  const base = ROSTER.find((h) => h.id === id);
+  if (!body || !base) return c.json({ ok: false, error: 'Unknown horse.' }, 400);
+  const setups = await getSetups();
+
+  if (body.reset === true) {
+    await saveSetup(id, null);
+    setups[id] = undefined;
+  } else {
+    const others = setUpField(setups).filter((h) => h.id !== id).map((h) => h.name);
+    const named = cleanName(String(body.name ?? base.name), others);
+    if ('error' in named) return c.json({ ok: false, error: named.error }, 400);
+    // Refuse bad values instead of silently dropping them, so the studio never shows a look that wasn't saved.
+    const bad =
+      (body.build !== undefined && !BUILDS.some((b) => b.id === body.build) && 'build') ||
+      (body.coat !== undefined && !isHex(body.coat) && !COATS.some((x) => x.id === body.coat) && 'coat') ||
+      (body.silk !== undefined && !isHex(body.silk) && !SILKS.some((x) => x.id === body.silk) && 'rider colour') ||
+      (body.eyeColor !== undefined && !isHex(body.eyeColor) && 'eye colour') ||
+      (body.bootColor !== undefined && !isHex(body.bootColor) && 'boot colour') ||
+      (body.eyeStyle !== undefined && !isEyeStyle(body.eyeStyle) && 'eye style');
+    if (bad) return c.json({ ok: false, error: `Invalid ${bad}.` }, 400);
+    const setup = minimalSetup(id, {
+      name: named.name,
+      build: body.build,
+      coat: body.coat,
+      silk: body.silk,
+      eyeColor: body.eyeColor,
+      eyeStyle: body.eyeStyle,
+      bootColor: body.bootColor,
+    });
+    await saveSetup(id, setup);
+    setups[id] = setup ?? undefined;
+  }
+
+  const field = setUpField(setups).map(({ startForm: _s, ...h }) => ({ ...h, form: [] as number[] }));
+  const winRates = fieldWinRates(field);
+  const top = Math.max(...winRates);
+  const low = Math.min(...winRates);
+  const note =
+    top > 0.35
+      ? ` Warning: ${field[winRates.indexOf(top)].name} would win ${Math.round(top * 100)}% of races.`
+      : low < 0.05
+        ? ` Warning: ${field[winRates.indexOf(low)].name} would almost never win (${Math.round(low * 100)}%).`
+        : '';
+  console.log(`[horses] studio: slot ${id} saved ${JSON.stringify(setups[id] ?? 'default')}`);
+  return c.json({
+    ok: true,
+    appliedImmediately: false,
+    winRates,
+    message: `${body.reset === true ? `Horse ${id} reset to ${base.name}.` : `Saved ${field[id - 1].name}.`} Starts from the next race day.${note}`,
   });
 });
 

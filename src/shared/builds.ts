@@ -1,5 +1,5 @@
 // src/shared/builds.ts — What a moderator can change about the six horses: name, coat colour, rider (silk)
-// colour, and the horse's build (its stats), picked from fixed templates. Only whole templates, never free
+// colour, eyes and boots (looks only), and the horse's build (its stats), picked from fixed templates. Only whole templates, never free
 // numbers, so every build is one we have balanced. Pure: used by the server (card, menu) and the tests.
 
 import type { Horse } from './types.ts';
@@ -71,13 +71,23 @@ export const SILKS: readonly Colour[] = [
 export const DEFAULT_COAT: Record<number, string> = { 1: 'bay', 2: 'grey', 3: 'palomino', 4: 'chestnut', 5: 'black', 6: 'pink' };
 export const DEFAULT_SILK: Record<number, string> = { 1: 'red', 2: 'blue', 3: 'gold', 4: 'orange', 5: 'teal', 6: 'purple' };
 
+/** Eye looks the Mod Studio offers. */
+export const EYE_STYLES = ['classic', 'glowing', 'starry', 'fierce'] as const;
+export type EyeStyle = (typeof EYE_STYLES)[number];
+
 /** What a moderator saved for one horse slot. Every field optional: missing = the default. */
 export interface HorseSetup {
   name?: string;
-  coat?: string; // Colour id from COATS
-  silk?: string; // Colour id from SILKS
+  coat?: string; // Colour id from COATS, or a custom "#RRGGBB"
+  silk?: string; // Colour id from SILKS, or a custom "#RRGGBB"
   build?: string; // Build id from BUILDS
+  eyeColor?: string; // "#RRGGBB"
+  eyeStyle?: EyeStyle;
+  bootColor?: string; // "#RRGGBB"
 }
+
+export const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+export const isEyeStyle = (v: unknown): v is EyeStyle => typeof v === 'string' && (EYE_STYLES as readonly string[]).includes(v);
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 20;
@@ -96,8 +106,37 @@ const byId = <T extends { id: string }>(list: readonly T[], id: string | undefin
   list.find((x) => x.id === id) ?? list.find((x) => x.id === fallback)!;
 
 export const buildOf = (horseId: number, setup?: HorseSetup): Build => byId(BUILDS, setup?.build, DEFAULT_BUILD[horseId]);
-export const coatOf = (horseId: number, setup?: HorseSetup): Colour => byId(COATS, setup?.coat, DEFAULT_COAT[horseId]);
-export const silkOf = (horseId: number, setup?: HorseSetup): Colour => byId(SILKS, setup?.silk, DEFAULT_SILK[horseId]);
+/** A preset colour by id, or a custom "#RRGGBB" (the Mod Studio's picker and image extractor). */
+const colourOf = (list: readonly Colour[], value: string | undefined, fallback: string): Colour =>
+  isHex(value) ? { id: value.toUpperCase(), label: value.toUpperCase(), hex: value.toUpperCase() } : byId(list, value, fallback);
+export const coatOf = (horseId: number, setup?: HorseSetup): Colour => colourOf(COATS, setup?.coat, DEFAULT_COAT[horseId]);
+export const silkOf = (horseId: number, setup?: HorseSetup): Colour => colourOf(SILKS, setup?.silk, DEFAULT_SILK[horseId]);
+
+/**
+ * What to store for a slot: only what differs from the default (so a default horse stays default if we retune a
+ * build later). Unknown ids, bad hex and bad eye styles are dropped. `name` must already be cleaned. Null = default.
+ */
+export function minimalSetup(horseId: number, draft: HorseSetup): HorseSetup | null {
+  const base = ROSTER.find((h) => h.id === horseId)!;
+  const colour = (list: readonly Colour[], v: string | undefined, def: string) => {
+    if (!v) return undefined;
+    const c = isHex(v) ? v.toUpperCase() : list.some((x) => x.id === v) ? v : undefined;
+    // A custom hex equal to the default colour is the default.
+    return c && c !== def && colourOf(list, c, def).hex !== colourOf(list, def, def).hex ? c : undefined;
+  };
+  const coat = colour(COATS, draft.coat, DEFAULT_COAT[horseId]);
+  const silk = colour(SILKS, draft.silk, DEFAULT_SILK[horseId]);
+  const setup: HorseSetup = {
+    ...(draft.name && draft.name !== base.name ? { name: draft.name } : {}),
+    ...(draft.build && draft.build !== DEFAULT_BUILD[horseId] && BUILDS.some((b) => b.id === draft.build) ? { build: draft.build } : {}),
+    ...(coat ? { coat } : {}),
+    ...(silk ? { silk } : {}),
+    ...(isHex(draft.eyeColor) ? { eyeColor: draft.eyeColor.toUpperCase() } : {}),
+    ...(isEyeStyle(draft.eyeStyle) && draft.eyeStyle !== 'classic' ? { eyeStyle: draft.eyeStyle } : {}),
+    ...(isHex(draft.bootColor) ? { bootColor: draft.bootColor.toUpperCase() } : {}),
+  };
+  return Object.keys(setup).length ? setup : null;
+}
 
 /** A roster horse as the moderator set it up (form is added by the caller). */
 export function setUpHorse(base: RosterHorse, setup?: HorseSetup): Omit<Horse, 'form'> & { startForm: number[] } {
@@ -110,6 +149,10 @@ export function setUpHorse(base: RosterHorse, setup?: HorseSetup): Omit<Horse, '
     coat: coatOf(base.id, setup).hex,
     silk: silkOf(base.id, setup).hex,
     type: label,
+    // Looks only: they never change who the horse is, so its form history stays.
+    ...(isHex(setup?.eyeColor) ? { eyeColor: setup.eyeColor.toUpperCase() } : {}),
+    ...(isEyeStyle(setup?.eyeStyle) ? { eyeStyle: setup.eyeStyle } : {}),
+    ...(isHex(setup?.bootColor) ? { bootColor: setup.bootColor.toUpperCase() } : {}),
     // A horse with a moderator's name or build is a new horse: no made-up backstory form.
     startForm: setup?.name || (setup?.build && setup.build !== DEFAULT_BUILD[base.id]) ? [] : base.startForm,
   };

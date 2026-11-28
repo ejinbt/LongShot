@@ -5,7 +5,7 @@ characters, any sub after its memes. The whole community then has a side to chee
 story writes itself ("Doctor Doom" against a powerless "Elena", and the crowd carrots Elena home).
 Moderators only, so no trolls.
 
-Status (28 Nov): **backend done and live in playtest**. **UI to do (Alen)**: see "UI tasks" below.
+Status (28 Nov): **backend done**, **Mod Studio UI done (Alen, 54d46e8)**, **studio hooked up to the server** (`isMod`, `POST /api/mod/horse-setup`). Left: test on Reddit.
 
 ## What a moderator can change
 
@@ -23,6 +23,24 @@ Subreddit ⋯ menu → **Set up the horses** (moderators only):
    horse would win over 35% or under 5%. It warns, it doesn't block: each subreddit can find its own "meta".
 
 Changes start from the **next race day**. Today's card is frozen.
+
+## Mod Studio (in the game)
+
+Moderators also get a **Mod Studio** button in the game (Alen's UI): live preview, colour picker, image-to-palette,
+eyes and boots. It shows only when `/api/today` returns `isMod: true` (checked with Reddit, cached 10 minutes).
+
+`POST /api/mod/horse-setup` (moderators only, else 403):
+
+```json
+{ "horseId": 1, "reset": false, "name": "Iron Gallop", "coat": "#B81D24", "silk": "#F2C94C",
+  "eyeColor": "#3CE8FF", "eyeStyle": "glowing", "bootColor": "#D9A638", "build": "sprinter" }
+```
+
+- `coat` / `silk`: a preset id or any `#RRGGBB`. `eyeColor` / `bootColor`: `#RRGGBB`. `eyeStyle`: classic, glowing, starry, fierce.
+- A bad name, build, colour or eye style is refused (400, `error` says which), never dropped silently.
+- Reply: `{ ok, appliedImmediately: false, winRates: [6 numbers], message }`. The message says it starts next race
+  day and carries the 35% / 5% warning.
+- Same storage as the menu form. The menu form keeps the studio's custom colours, eyes and boots.
 
 ## Builds
 
@@ -55,8 +73,8 @@ each are the default horses' colours, the same hex as the pixel art.
 ## Rules behind it
 
 - **Form history.** A horse whose name or build changed is a new horse: its form starts again (no made-up
-  backstory form either), so storylines never credit "Doctor Doom" with Duke's wins. Changing only colours
-  keeps the horse's history. Checked when the next card is made (`startNewHorses`).
+  backstory form either), so storylines never credit "Doctor Doom" with Duke's wins. Changing only colours,
+  eyes or boots keeps the horse's history. Checked when the next card is made (`startNewHorses`).
 - **Stored minimal.** Only what differs from the default is saved, so a default horse stays default if we
   retune a build later.
 - **Restart** (test tool) keeps the moderator's setup; only the game data goes.
@@ -71,6 +89,8 @@ each are the default horses' colours, the same hex as the pixel art.
 | `src/server/core/horseSetup.ts` | Redis storage (`derby:horseSetup`), fresh form for new horses |
 | `src/server/core/card.ts` | new cards use the setup |
 | `src/server/routes/menu.ts` | the three forms: `/horses`, `/horses-pick`, `/horses-save` |
+| `src/server/routes/api.ts` | `isMod` on `/api/today`, `POST /api/mod/horse-setup` (Mod Studio) |
+| `src/server/core/mods.ts` | moderator check (Reddit, cached 10 min) |
 | `src/shared/builds.test.ts` | default field unchanged, names, the balance warning |
 
 ## What the client gets
@@ -84,6 +104,7 @@ Each horse in `/api/card` (`card.horses[i]`):
 | `coat` | **new**, coat colour hex. Absent on old cards: use the palette |
 | `silk` | rider colour hex (now the same hex as the palettes for default horses) |
 | `type` | **new**, the build label, "Sprinter" etc. Absent on old cards |
+| `eyeColor`, `eyeStyle`, `bootColor` | **new**, Mod Studio looks. Absent = default |
 | `speed`, `stamina`, `mud`, `snow`, `night`, `nerves` | can change with the build |
 
 ## UI tasks (Alen)
@@ -107,6 +128,12 @@ Nothing about a horse may be hardcoded by id any more, except the sprite shape a
 - [ ] Default horses look exactly as now.
 
 ## How to test on Reddit
+
+Mod Studio: open today's post as a moderator → Mod Studio button shows → edit horse 1 (custom coat, glowing
+eyes) → Save: the toast says "starts from the next race day". Open as a normal user: no button.
+Then **Start next race day (test)**: horse 1 has the new look and the same form.
+
+Menu form:
 
 1. Subreddit ⋯ → **Set up the horses** → pick horse 5 → name "Doctor Doom", build Sprinter, coat green,
    rider black → Save. Check the win-chance list.

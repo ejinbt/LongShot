@@ -23,6 +23,10 @@ export interface Horse {
   coat?: string;
   /** Short build type for the card ("Sprinter", "Mud & snow stayer"). Older cards don't have it. */
   type?: string;
+  /** Mod Studio looks (absent = the pixel-art default). Eye and boot colours are hex. */
+  eyeColor?: string;
+  eyeStyle?: 'classic' | 'glowing' | 'starry' | 'fierce';
+  bootColor?: string;
   form: number[]; // last finishing positions, newest last
   /** Paddock Report line for today (truthful flavour from track/distance fit). */
   mood?: string;
@@ -46,6 +50,8 @@ export interface RaceCard {
   forecast?: Forecast;
   /** 0-2 storylines for today's race ("Bramble goes for 4 in a row"). */
   headlines?: string[];
+  /** /api/today only: true when the viewer moderates this subreddit (shows the Mod Studio button). */
+  isMod?: boolean;
 }
 
 export interface Tip {

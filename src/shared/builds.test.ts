@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUILDS, COATS, SILKS, DEFAULT_BUILD, cleanName, fieldWinRates, setUpField, setUpHorse } from './builds.ts';
+import { BUILDS, COATS, SILKS, DEFAULT_BUILD, cleanName, fieldWinRates, minimalSetup, setUpField, setUpHorse } from './builds.ts';
 import { ROSTER } from './roster.ts';
 
 const race = (setups: Parameters<typeof setUpField>[0]) => setUpField(setups).map(({ startForm: _s, ...h }) => ({ ...h, form: [] as number[] }));
@@ -44,4 +44,28 @@ test('field check: the default field is balanced, a lopsided one shows up', () =
   // One star against five plodders: the check must flag it.
   const lopsided = fieldWinRates(race({ 1: { build: 'star' }, 2: { build: 'mudlark' }, 3: { build: 'mudlark' }, 4: { build: 'mudlark' }, 5: { build: 'mudlark' }, 6: { build: 'mudlark' } }), 30);
   assert.ok(Math.max(...lopsided) > 0.35, `lopsided ${lopsided}`);
+});
+
+test('mod studio: custom hex colours, eyes and boots; looks keep the form history', () => {
+  const h = setUpHorse(ROSTER[0], { coat: '#b81d24', silk: '#F2C94C', eyeColor: '#3ce8ff', eyeStyle: 'glowing', bootColor: '#D9A638' });
+  assert.equal(h.coat, '#B81D24');
+  assert.equal(h.silk, '#F2C94C');
+  assert.equal(h.eyeColor, '#3CE8FF');
+  assert.equal(h.eyeStyle, 'glowing');
+  assert.equal(h.bootColor, '#D9A638');
+  assert.deepEqual(h.startForm, ROSTER[0].startForm, 'looks only: same horse');
+  // Bad values never reach the card.
+  const bad = setUpHorse(ROSTER[0], { coat: '#12', eyeColor: 'red', eyeStyle: 'laser' as never });
+  assert.equal(bad.coat, COATS[0].hex);
+  assert.ok(!('eyeColor' in bad) && !('eyeStyle' in bad));
+});
+
+test('mod studio: only what differs from the default is stored', () => {
+  assert.equal(minimalSetup(1, { name: ROSTER[0].name, build: 'sprinter', coat: 'bay', silk: SILKS[0].hex, eyeStyle: 'classic' }), null);
+  assert.equal(minimalSetup(1, { coat: '#943f24' }), null, 'custom hex equal to the default coat');
+  assert.deepEqual(minimalSetup(1, { name: 'Iron Gallop', coat: '#B81D24', build: 'nope', eyeStyle: 'starry', bootColor: 'x' }), {
+    name: 'Iron Gallop',
+    coat: '#B81D24',
+    eyeStyle: 'starry',
+  });
 });
