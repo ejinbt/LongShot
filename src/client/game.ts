@@ -101,6 +101,7 @@ class DerbyApp {
   private userHandle = 'Tipster';
   private subredditName = 'DailyDerby';
   private creatorHandle = 'u/dailyderby';
+  private lastCrowdImpactText = '';
   private paddockGuideStep: 0 | 1 | 2 | 3 | 4 = 0;
   private standingsTab: 'players' | 'horses' = 'players';
   private activeVisualTrack: VisualTrack = 'dry';
@@ -2710,19 +2711,11 @@ class DerbyApp {
   }
 
   private renderCrowdImpactCallout(result: RaceResult) {
-    const strip = document.getElementById('results-crowd-impact');
-    const iconEl = document.getElementById('results-crowd-impact-icon');
-    const textEl = document.getElementById('results-crowd-impact-text');
-    if (!strip || !textEl) return;
-
+    this.lastCrowdImpactText = '';
     const impacts = (result.crowdImpact ?? []).filter(
       (c) => c.carrotLengths >= 0.1 || c.bellStumbles > 0
     );
-    if (impacts.length === 0) {
-      strip.classList.add('hidden');
-      strip.classList.remove('is-user-action');
-      return;
-    }
+    if (impacts.length === 0) return;
 
     const nameOf = (horseId: number) =>
       this.todayData.horses.find((h) => h.id === horseId)?.name ?? `Horse #${horseId}`;
@@ -2733,20 +2726,13 @@ class DerbyApp {
     };
 
     let text = '';
-    let iconKind: 'carrot' | 'bell' = 'carrot';
-    let isUserAction = false;
-
     const myAct = this.lockedTip?.action;
     if (myAct) {
       const myEntry = impacts.find((c) => c.horseId === myAct.horseId);
       if (myAct.kind === 'bell' && myEntry && myEntry.bellStumbles > 0) {
         text = `Your bell made ${nameOf(myAct.horseId)} stumble ${formatTimes(myEntry.bellStumbles)}!`;
-        iconKind = 'bell';
-        isUserAction = true;
       } else if (myAct.kind === 'carrot' && myEntry && myEntry.carrotLengths >= 0.1) {
         text = `Your carrot helped ${nameOf(myAct.horseId)} gain ${formatLengths(myEntry.carrotLengths)}!`;
-        iconKind = 'carrot';
-        isUserAction = true;
       }
     }
 
@@ -2762,17 +2748,12 @@ class DerbyApp {
       const topName = nameOf(top.horseId);
       if (top.bellStumbles > 0 && (top.carrotLengths < 0.1 || top.bellStumbles * 1.5 >= top.carrotLengths)) {
         text = `The crowd's bells made ${topName} stumble ${formatTimes(top.bellStumbles)}.`;
-        iconKind = 'bell';
       } else {
         text = `The crowd's carrots gained ${topName} ${formatLengths(top.carrotLengths)}.`;
-        iconKind = 'carrot';
       }
     }
 
-    if (iconEl) iconEl.innerHTML = iconKind === 'bell' ? ICONS.bell : ICONS.carrot;
-    textEl.textContent = text;
-    strip.classList.toggle('is-user-action', isUserAction);
-    strip.classList.remove('hidden');
+    this.lastCrowdImpactText = text;
   }
 
   private formatResultMargin(result: RaceResult): string {
@@ -2844,9 +2825,13 @@ class DerbyApp {
       mineEl.classList.add('hidden');
     }
 
-    const crowdSummary = document.getElementById('results-crowd-impact-text')?.textContent?.trim() ?? '';
-    if (crowdSummary && !document.getElementById('results-crowd-impact')?.classList.contains('hidden')) {
-      crowdEl.textContent = crowdSummary;
+    const crowdNotes: string[] = [];
+    if (this.lastCrowdImpactText) crowdNotes.push(this.lastCrowdImpactText);
+    const stableCredit = winner ? this.formatHorseStableCredit(winner.id, true) : '';
+    if (stableCredit) crowdNotes.push(stableCredit);
+
+    if (crowdNotes.length > 0) {
+      crowdEl.textContent = crowdNotes.join(' · ');
       crowdEl.classList.remove('hidden');
     } else {
       crowdEl.textContent = '';
@@ -3039,6 +3024,11 @@ class DerbyApp {
         </div>
         ${isTip ? '<span class="podium-tag">YOUR PICK</span>' : ''}
       `;
+      if (isTip) {
+        row.style.cursor = 'pointer';
+        row.title = 'Tap to inspect your ticket slip';
+        row.addEventListener('click', () => this.openTicketSlipModal());
+      }
       podiumList.appendChild(row);
     });
   }

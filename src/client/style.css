@@ -3480,7 +3480,8 @@ body {
   transition: transform 0.14s var(--spring-snappy), border-color 0.14s ease;
 }
 
-.btn-why-pill .why-pill-short {
+.btn-why-pill .why-pill-short,
+.replay-label-short {
   display: none;
 }
 
@@ -4950,45 +4951,50 @@ body {
     min-height: 38px;
   }
 
-  /* Results screen stacks photo print cleanly above a compact 2-col 6-horse grid */
+  /* Clean zero-scroll Results layout across all phones (320px-540px) */
   .results-card {
-    padding: 9px 10px;
-    gap: 6px;
+    padding: 7px 9px;
+    gap: 5px;
   }
 
   .winner-banner {
-    gap: 8px;
-    padding-bottom: 6px;
+    gap: 7px;
+    padding-bottom: 5px;
+  }
+
+  .winner-stable-credit {
+    display: none;
   }
 
   .winner-portrait {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 
   .winner-rosette svg {
-    width: 32px;
-    height: 40px;
+    width: 28px;
+    height: 34px;
   }
 
   .results-spread {
     grid-template-columns: 1fr;
-    gap: 7px;
+    gap: 5px;
     align-content: start;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   .photo-print-card {
     transform: rotate(0deg);
-    padding: 5px 6px;
-    gap: 4px;
+    padding: 4px 5px;
+    gap: 2px;
     width: 100%;
     margin: 0;
   }
 
   .photo-canvas-frame {
     aspect-ratio: 300 / 168;
-    max-height: 162px;
+    max-height: clamp(70px, 14.5dvh, 118px);
   }
 
   #photo-finish-canvas {
@@ -4998,14 +5004,14 @@ body {
   .podium-list {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 4px;
+    gap: 3px;
     width: 100%;
     min-width: 0;
   }
 
   .podium-row {
-    padding: 4px 5px;
-    font-size: 10.5px;
+    padding: 3px 5px;
+    font-size: 10px;
     min-width: 0;
     overflow: hidden;
   }
@@ -5020,15 +5026,17 @@ body {
   }
 
   .results-actions {
-    grid-template-columns: 1fr 1fr;
+    display: flex;
     gap: 5px;
-    padding-top: 6px;
+    padding-top: 4px;
   }
 
   .results-actions button {
-    min-height: 36px;
+    flex: 1 1 0;
+    min-height: 31px;
     font-size: 11px;
-    padding: 6px 7px;
+    padding: 4px 6px;
+    white-space: nowrap;
   }
 
   .prerace-hint {
@@ -6767,10 +6775,9 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
   color: var(--good-ink);
 }
 
-/* Allow internal scroll ONLY if all optional result strips stack on compact screens */
+/* Keep inline 512px and mobile Results strictly zero-scroll */
 .results-body {
-  overflow-y: auto;
-  scrollbar-width: thin;
+  overflow: hidden;
 }
 
 .why-modal-card {
@@ -7051,15 +7058,23 @@ body:has(#local-dev-clear-storage) .app-stage {
     font-size: 9.5px;
   }
 
+  .replay-label-full {
+    display: none;
+  }
+
+  .replay-label-short {
+    display: inline;
+  }
+
   .results-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
     gap: 4px;
     padding-top: 3px;
   }
 
   .results-actions button {
-    min-height: 28px;
-    padding: 3px 6px;
+    min-height: 29px;
+    padding: 3px 5px;
     font-size: 10.5px;
   }
 
