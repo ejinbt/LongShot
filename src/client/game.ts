@@ -100,7 +100,7 @@ class DerbyApp {
   private userHandle = 'Tipster';
   private subredditName = 'DailyDerby';
   private creatorHandle = 'u/dailyderby';
-  private paddockGuideStep: 0 | 1 | 2 | 3 = 0;
+  private paddockGuideStep: 0 | 1 | 2 | 3 | 4 = 0;
   private standingsTab: 'players' | 'horses' = 'players';
   private activeVisualTrack: VisualTrack = 'dry';
   private stableState: StableState = { hay: 0, day: 1, horses: {}, available: false };
@@ -702,19 +702,15 @@ class DerbyApp {
     const dateStr = this.todayData.dateUtc || new Date().toISOString().slice(0, 10);
     const dayDateEl = document.getElementById('meta-day-date');
     const attrEl = document.getElementById('meta-attribution');
-    const ptsEl = document.getElementById('meta-points-stat');
     const streakEl = document.getElementById('meta-streak-stat');
     const joinTextEl = document.getElementById('join-subreddit-text');
     const joinBtnEl = document.getElementById('btn-join-subreddit');
 
     if (dayDateEl) {
-      dayDateEl.textContent = `DAY ${dayStr} · ${dateStr} UTC`;
+      dayDateEl.textContent = `DAY ${dayStr} · ${dateStr}`;
     }
     if (attrEl) {
       attrEl.textContent = `by ${this.creatorHandle} · r/${this.subredditName}`;
-    }
-    if (ptsEl) {
-      ptsEl.textContent = `${this.userBasePoints} pts`;
     }
     if (streakEl) {
       const streak = typeof this.stableState?.streak === 'number' ? this.stableState.streak : 0;
@@ -938,6 +934,9 @@ class DerbyApp {
         this.renderPaddockGuide();
       } else if (this.paddockGuideStep === 2) {
         this.paddockGuideStep = 3;
+        this.renderPaddockGuide();
+      } else if (this.paddockGuideStep === 3) {
+        this.paddockGuideStep = 4;
         this.renderPaddockGuide();
       } else {
         this.dismissPaddockGuide();
@@ -1201,7 +1200,7 @@ class DerbyApp {
       } else {
         sound.playSwitchClick();
       }
-      this.advancePaddockGuide(3);
+      this.advancePaddockGuide(4);
     });
 
     btnBell?.addEventListener('click', () => {
@@ -1223,7 +1222,7 @@ class DerbyApp {
       } else {
         sound.playSwitchClick();
       }
-      this.advancePaddockGuide(3);
+      this.advancePaddockGuide(4);
     });
 
     btnLock?.addEventListener('click', async () => {
@@ -1257,7 +1256,7 @@ class DerbyApp {
     });
   }
 
-  private advancePaddockGuide(nextStep: 2 | 3) {
+  private advancePaddockGuide(nextStep: 2 | 3 | 4) {
     if (this.paddockGuideStep === 0 || this.isPaddockGuideDone() || this.lockedTip) return;
     if (nextStep > this.paddockGuideStep) {
       this.paddockGuideStep = nextStep;
@@ -1300,21 +1299,28 @@ class DerbyApp {
     }
 
     if (this.paddockGuideStep === 1) {
-      stepPill.textContent = 'STEP 1 OF 3';
+      stepPill.textContent = 'STEP 1 OF 4';
       titleEl.textContent = 'Pick Your Winner';
       descEl.textContent =
-        'Tap any of the 6 runners above to inspect their Speed, Stamina, and track fit. Underdog winners pay far more points.';
+        'Tap any of the 6 runners above to inspect their card. Long-shot winners earn far more points than favorites.';
       hintEl.textContent = 'Tap a highlighted horse or Next';
       nextBtn.textContent = 'Next';
     } else if (this.paddockGuideStep === 2) {
-      stepPill.textContent = 'STEP 2 OF 3';
+      stepPill.textContent = 'STEP 2 OF 4';
+      titleEl.textContent = 'Read Stats & Track Fit';
+      descEl.textContent =
+        'Speed sets early burst pace, Stamina holds the finish, Mud/Snow/Night Fit shows track boost or drag, and Nerves show calm vs easily rattled.';
+      hintEl.textContent = 'Tap any stat box anytime for details';
+      nextBtn.textContent = 'Next';
+    } else if (this.paddockGuideStep === 3) {
+      stepPill.textContent = 'STEP 3 OF 4';
       titleEl.textContent = 'Play a Free Edge (Optional)';
       descEl.textContent =
         'Feed a Carrot to boost your horse late, or ring a Bell to rattle a rival. Adding an edge is completely free.';
       hintEl.textContent = 'Tap Carrot / Bell or Next';
       nextBtn.textContent = 'Next';
     } else {
-      stepPill.textContent = 'STEP 3 OF 3';
+      stepPill.textContent = 'STEP 4 OF 4';
       titleEl.textContent = 'Lock In Your Daily Tip';
       descEl.textContent =
         'Tap Back below to print your daily ticket. Come back when the gates open at 00:00 UTC to watch the race!';
@@ -1342,8 +1348,10 @@ class DerbyApp {
       this.paddockGuideStep === 1
         ? 'selector-rail'
         : this.paddockGuideStep === 2
-          ? 'action-toggles'
-          : 'btn-lock-tip';
+          ? 'spot-traits-grid'
+          : this.paddockGuideStep === 3
+            ? 'action-toggles'
+            : 'btn-lock-tip';
     const target = document.getElementById(targetId);
     if (!target) return;
     target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -5163,7 +5171,7 @@ class DerbyApp {
     Object.assign(bar.style, {
       display: 'flex',
       justifyContent: 'center',
-      padding: '2px 8px 4px',
+      padding: '1px 6px 2px',
       flexShrink: '0',
     });
     const btn = document.createElement('button');
@@ -5172,13 +5180,13 @@ class DerbyApp {
     btn.textContent = 'DEV · Clear Storage';
     btn.title = 'Local dev only: clears localStorage & sessionStorage and reloads';
     Object.assign(btn.style, {
-      padding: '3px 10px',
+      padding: '2px 8px',
       borderRadius: '999px',
-      border: '1.5px solid #D9A638',
+      border: '1px solid #D9A638',
       background: 'rgba(24, 19, 15, 0.92)',
       color: '#FAF6EC',
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-      fontSize: '10px',
+      fontSize: '9px',
       fontWeight: '700',
       letterSpacing: '0.04em',
       cursor: 'pointer',

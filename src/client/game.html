@@ -120,16 +120,14 @@
         </div>
       </header>
 
-      <!-- Focused Start Strip: Day & UTC Date, Subreddit/Creator Attribution & Upfront Player Stats -->
-      <div class="club-meta-strip" id="club-meta-strip" aria-label="Race day, attribution, and player stats">
+      <!-- Focused Start Strip: Day & Date, Subreddit/Creator Attribution & Streak -->
+      <div class="club-meta-strip" id="club-meta-strip" aria-label="Race day, attribution, and streak">
         <div class="club-meta-left">
-          <span class="club-meta-day-date" id="meta-day-date">DAY 01 · 2026-12-01 UTC</span>
+          <span class="club-meta-day-date" id="meta-day-date">DAY 01 · 2026-12-01</span>
           <span class="club-meta-sep" aria-hidden="true">·</span>
           <span class="club-meta-attr" id="meta-attribution">by u/dailyderby · r/DailyDerby</span>
         </div>
         <div class="club-meta-stats" id="meta-player-stats">
-          <span id="meta-points-stat">0 pts</span>
-          <span class="club-meta-sep" aria-hidden="true">·</span>
           <span id="meta-streak-stat">0d streak</span>
         </div>
       </div>
@@ -266,7 +264,7 @@
               <!-- Responsive Stats + Edges Row (Desktop: 2x2 stats left + Carrot/Bell right; Mobile: stacked) -->
               <div class="spot-stats-edges-wrap">
                 <!-- 2x2 Interactive Spacious Trait Grid (Tap any trait for steward note) -->
-                <div class="spot-traits-grid">
+                <div class="spot-traits-grid" id="spot-traits-grid">
                   <button class="spot-trait-box trait-interactive" type="button" data-note="speed" aria-label="Explain Speed stat">
                     <span class="trait-k-row">
                       <span class="trait-k">SPEED</span>
@@ -529,12 +527,9 @@
               </div>
             </div>
 
-            <!-- Re-engagement Prompt: Join Subreddit for Tomorrow's Race (Pinned above actions) -->
+            <!-- Re-engagement Prompt: Join Subreddit for Tomorrow's Race (Slim hairline strip) -->
             <div class="join-prompt-strip" id="results-join-strip" aria-label="Join community for tomorrow's race">
-              <div class="join-prompt-copy">
-                <span class="join-prompt-eyebrow">TOMORROW'S RACE</span>
-                <span class="join-prompt-text" id="join-subreddit-text">Join r/DailyDerby for tomorrow's race</span>
-              </div>
+              <span class="join-prompt-text" id="join-subreddit-text">Join r/DailyDerby for tomorrow's race</span>
               <button id="btn-join-subreddit" class="btn-outline-sm join-prompt-btn" type="button">
                 Join r/DailyDerby
               </button>
@@ -936,10 +931,10 @@
         <div class="onboard-focus-ring" id="onboard-focus-ring" aria-hidden="true"></div>
         <div class="onboard-dialog" id="onboard-dialog">
           <div class="onboard-dialog-top">
-            <span class="onboard-step-pill" id="onboard-step-pill">STEP 1 OF 3</span>
+            <span class="onboard-step-pill" id="onboard-step-pill">STEP 1 OF 4</span>
             <button type="button" class="onboard-skip-btn" id="btn-onboard-skip">Skip</button>
           </div>
-          <h3 class="onboard-title" id="onboard-title">1. Pick Your Horse</h3>
+          <h3 class="onboard-title" id="onboard-title">1. Pick Your Winner</h3>
           <p class="onboard-desc" id="onboard-desc">Tap any runner above to check Speed, Stamina, and track fit. Long-shot winners pay far more points.</p>
           <div class="onboard-actions">
             <span class="onboard-tap-hint" id="onboard-tap-hint">Tap a highlighted runner or Next</span>

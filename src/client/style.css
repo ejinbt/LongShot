@@ -6526,17 +6526,16 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 10px;
-  margin-bottom: 6px;
-  background: var(--header-box-bg);
-  border: 1px solid var(--header-box-border);
-  border-radius: 6px;
+  padding: 0 2px;
+  margin-bottom: 4px;
+  background: transparent;
+  border: none;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--handle-ink);
   flex-shrink: 0;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .club-meta-left,
@@ -6703,35 +6702,20 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 7px 10px;
-  background: var(--card-soft);
-  border: 1.5px solid var(--card-sub-border);
-  border-left: 3px solid var(--turf-accent);
-  border-radius: 7px;
+  gap: 8px;
+  padding: 5px 2px 1px;
+  background: transparent;
+  border: none;
+  border-top: 1px dashed var(--card-lip);
+  border-radius: 0;
   flex-shrink: 0;
 }
 
-.join-prompt-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.join-prompt-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--brass-dim);
-}
-
 .join-prompt-text {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink);
-  line-height: 1.25;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.2;
 }
 
 .join-prompt-btn {
@@ -6740,12 +6724,21 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
   color: var(--turf-accent);
   font-weight: 700;
   white-space: nowrap;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  min-height: 26px;
 }
 
 .join-prompt-btn.is-joined {
   background: var(--good-bg);
   border-color: var(--good-ink);
   color: var(--good-ink);
+}
+
+/* Allow internal scroll ONLY if all optional result strips stack on compact screens */
+.results-body {
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 /* =========================================================
@@ -6759,9 +6752,9 @@ body:has(#local-dev-clear-storage) .app-stage {
 
 @media (max-height: 560px) {
   .club-meta-strip {
-    padding: 2px 8px;
-    margin-bottom: 4px;
-    font-size: 10px;
+    padding: 0 2px;
+    margin-bottom: 3px;
+    font-size: 9.5px;
   }
 
   .onboard-dialog {
@@ -6778,12 +6771,8 @@ body:has(#local-dev-clear-storage) .app-stage {
   }
 
   .join-prompt-strip {
-    padding: 4px 8px;
+    padding: 4px 2px 0;
     gap: 6px;
-  }
-
-  .join-prompt-eyebrow {
-    display: none;
   }
 
   .join-prompt-text {
@@ -6791,7 +6780,7 @@ body:has(#local-dev-clear-storage) .app-stage {
   }
 
   .join-prompt-btn {
-    padding: 3px 8px;
+    padding: 2px 8px;
     font-size: 10px;
     min-height: 24px;
   }
@@ -6838,9 +6827,10 @@ body:has(#local-dev-clear-storage) .app-stage {
 
   .club-meta-strip {
     flex-wrap: wrap;
-    padding: 4px 7px;
-    gap: 3px 6px;
-    font-size: 10px;
+    padding: 0 2px;
+    margin-bottom: 3px;
+    gap: 1px 6px;
+    font-size: 9.5px;
   }
 
   .club-meta-left,
@@ -6922,12 +6912,8 @@ body:has(#local-dev-clear-storage) .app-stage {
   }
 
   .join-prompt-strip {
-    padding: 5px 8px;
+    padding: 4px 2px 0;
     gap: 6px;
-  }
-
-  .join-prompt-eyebrow {
-    display: none;
   }
 
   .join-prompt-text {
@@ -6935,7 +6921,7 @@ body:has(#local-dev-clear-storage) .app-stage {
   }
 
   .join-prompt-btn {
-    padding: 3px 8px;
+    padding: 2px 8px;
     font-size: 10px;
     min-height: 24px;
   }
