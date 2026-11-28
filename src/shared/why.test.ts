@@ -50,7 +50,7 @@ test('why: "led all the way" means the winner led from the early part to the lin
     if (!shape.endsWith('led all the way.')) continue;
     const wi = HORSES.findIndex((h) => h.id === r.order[0]);
     for (let t = r.replay!.phases.order; t <= r.replay!.finishTick; t++) {
-      assert.equal(r.frames[t].indexOf(Math.max(...r.frames[t])), wi, `seed ${seed} tick ${t}`);
+      assert.equal(r.frames[t][wi], Math.max(...r.frames[t]), `seed ${seed} tick ${t}`); // level at the line counts as leading
     }
   }
 });

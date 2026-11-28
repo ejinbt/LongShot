@@ -6,7 +6,7 @@ import type { CrowdImpact, Fit, Horse, RaceCard, RaceEvent, RaceResult, Track } 
 import { buildReplay } from './replay.ts';
 
 /** Bump whenever a change could alter the outcome of an existing seed. Stored with every result. */
-export const ENGINE_VERSION = '1.3.0'; // 1.3: bells mostly cause short hesitations, carrot calls from ¼ length; 1.2: medium crowd strength by default; 1.1: snow/night, share-based carrots & bells
+export const ENGINE_VERSION = '1.4.0'; // 1.4: closer finishes (differences between horses count half per tick, the going counts in full), stronger carrots/bells; 1.3: bells mostly cause short hesitations, carrot calls from ¼ length; 1.2: medium crowd strength by default; 1.1: snow/night, share-based carrots & bells
 
 export const RACE_LENGTH = 1000;
 const MAX_TICKS = 2000; // safety cap; real races finish in ~250–350 ticks
@@ -31,7 +31,7 @@ const TICK_NOISE = 0.6; // ±0.3 per tick
 // `speedScale` multiplies the per-point speed advantage: snow is slippery, so raw pace matters less.
 const SURFACE: Record<Track, { fit: 'mud' | 'snow' | 'night' | null; speed: Record<Fit, number>; speedScale: number; fatigue: number; stumble: Record<Fit, number> }> = {
   dry: { fit: null, speed: { loves: 0, hates: 0, neutral: 0 }, speedScale: 1, fatigue: 1, stumble: { loves: 1, hates: 1, neutral: 1 } },
-  muddy: { fit: 'mud', speed: { loves: 0.25, hates: -0.3, neutral: -0.08 }, speedScale: 1, fatigue: 1, stumble: { loves: 1, hates: 1, neutral: 1 } },
+  muddy: { fit: 'mud', speed: { loves: 0.21, hates: -0.3, neutral: -0.08 }, speedScale: 1, fatigue: 1, stumble: { loves: 1, hates: 1, neutral: 1 } },
   snow: { fit: 'snow', speed: { loves: 0.12, hates: -0.25, neutral: -0.04 }, speedScale: 0.55, fatigue: 1.1, stumble: { loves: 0.8, hates: 1.8, neutral: 1.2 } },
   night: { fit: 'night', speed: { loves: 0.1, hates: -0.18, neutral: 0.02 }, speedScale: 0.85, fatigue: 1, stumble: { loves: 0.7, hates: 2, neutral: 1 } },
 };
@@ -41,6 +41,12 @@ const FATIGUE = {
   marathon: { start: 0.35, rate: 1.5 },
 } as const;
 const STAMINA_CEILING = 5.5;
+/**
+ * Closer finishes (1.4): every difference between horses (stats, luck, tiring, carrots) counts this much per tick,
+ * while the per-tick noise stays. Who wins is about as likely as before, but the gaps are about halved.
+ * The going (loves/hates today's track) is NOT compressed, so the horse that suits the day really is the one to beat.
+ */
+const COMPRESS = 0.5;
 const STUMBLE_BASE = { nervousLoud: 0.0028, normal: 0.00015 } as const;
 /**
  * Carrots and bells work on a horse's SHARE of the day's players, not raw counts, so a big post
@@ -68,14 +74,14 @@ export type Tuning = {
 
 export const TUNING_PRESETS = {
   current: { luck: 0.9, damping: 20, carrot: 1.5, bell: 0.004 },
-  medium: { luck: 0.9, damping: 10, carrot: 3, bell: 0.008 },
+  medium: { luck: 0.9, damping: 10, carrot: 4.5, bell: 0.011 },
   strong: { luck: 0.9, damping: 10, carrot: 4, bell: 0.012 },
   chaos: { luck: 1.4, damping: 10, carrot: 3, bell: 0.008 },
 } as const satisfies Record<string, Tuning>;
 export type TuningPreset = keyof typeof TUNING_PRESETS;
 
-// Chosen 27 Nov 2026 from `npm run sim`: favourites still win ~40%, ~45% of 20-player races show a crowd
-// moment, and a united crowd carries an underdog ~1 in 4 (20 players) to ~1 in 3 (50 players).
+// Chosen 28 Nov 2026 (engine 1.4) from `npm run sim`: the favourite wins ~47%, each horse 15-19% overall, a horse
+// that loves the going wins ~79% of those days, all-20 carrots carry the weakest horse ~23%, all-20 bells: favourite still wins ~28%.
 export const DEFAULT_TUNING: Tuning = TUNING_PRESETS.medium;
 
 /** Safe ranges, so a typo in the moderator form can't break races. */
@@ -87,12 +93,12 @@ export const TUNING_LIMITS: Record<keyof Tuning, [number, number]> = {
 };
 const STUMBLE_TICKS = 12;
 /** Part of the bell's strength that goes to big stumbles; the rest of the bell is hesitations. */
-const BELL_STUMBLE_SHARE = 0.35;
+const BELL_STUMBLE_SHARE = 0.175;
 /** Hesitation chance per tick = bell strength × this (at full share). */
 const BELL_HESITATE_PER_BELL = 10;
 /** A hesitation: a short loss of stride (about a quarter length), each one shown with a 🔔. */
 const HESITATE_TICKS = 4;
-const HESITATE_SPEED = 0.8;
+const HESITATE_SPEED = 0.88;
 /** Ticks between two hesitations of the same horse, at least. */
 const HESITATE_GAP = 20;
 const STUMBLE_SPEED = 0.35;
@@ -202,11 +208,11 @@ export function simulateRace(
       const h = horses[i];
       const progress = pos[i] / RACE_LENGTH;
 
-      let v = BASE_SPEED + SPEED_PER_POINT * surface.speedScale * (h.speed - 3) + SPEED_PER_POINT * 3 + dayForm[i] + speedBonus[i];
+      let v = BASE_SPEED + SPEED_PER_POINT * 3 + COMPRESS * (SPEED_PER_POINT * surface.speedScale * (h.speed - 3) + dayForm[i]) + speedBonus[i];
       if (progress > fatigue.start) {
-        v -= (progress - fatigue.start) * (STAMINA_CEILING - stamina[i]) * fatigueRate;
+        v -= COMPRESS * (progress - fatigue.start) * (STAMINA_CEILING - stamina[i]) * fatigueRate;
         if (carrotBonus[i] > 0) {
-          carrotSaved[i] += (progress - fatigue.start) * carrotBonus[i] * fatigueRate;
+          carrotSaved[i] += COMPRESS * (progress - fatigue.start) * carrotBonus[i] * fatigueRate;
           // Pops only when the carrots have really kept this horse faster: ¼ length saved, then each further length.
           const next = (CARROT_CALL_LENGTHS + carrotCalls[i]) * LENGTH_UNITS;
           if (carrotCalls[i] < MAX_CARROT_CALLS && carrotSaved[i] >= next) {

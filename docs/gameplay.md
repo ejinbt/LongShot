@@ -8,7 +8,25 @@ favourite still wins about 32/25/23% (5/20/50 players), all-carrot underdog wins
 
 ## Open points
 
-### 1. No close finishes: the winner is always far ahead (27 Nov)
+### 1. No close finishes: the winner is always far ahead (27 Nov), changed 28 Nov
+
+**Changed (engine 1.4.0, 28 Nov):** "compress 0.5" shipped together with point 3: differences between horses
+count half per tick, but the going (loves/hates today's track) counts in full; hesitations 88% speed, bell
+stumbles half chance, carrots 4.5 and bells 0.011 so the crowd keeps its power. 2,000 races, no crowd:
+
+| | before (1.3) | now (1.4) |
+|---|---|---|
+| under ½ length (slow-mo finish) | 14% | 22% |
+| under 1 length | 27% | 40% |
+| under 2 lengths | 49% | 70% |
+| 5+ lengths | 11% | 1% |
+| photo finish | 4% | 7% |
+| favourite wins | 39% | 46% |
+| all-20 carrots carry the weakest horse | 22% | 24% |
+| all-20 bells, favourite still wins | 25% | 28% |
+| 🥕/🔔 moment in a 20-player race | 74% | 97% |
+
+**Test:** run several races; about 1 in 5 should end in slow motion. Runaways are now rare.
 **Seen in play:** in every test race the winner was well clear of the rest. No race came down to the line.
 
 **It's the engine, not bad luck.** 3,000 races with no crowd (engine 1.3.0):
@@ -86,8 +104,17 @@ was 21/19/18/16%). **Test:** bell the favourite, add bots, run the race, look fo
 **Numbers** (3,000 races, no crowd): Starlight Prism 24%, Duke Thunder 20%, King Midnight 18%,
 Lady Zoom 16%, Bella Rose 11%, Sir Biscuit 10%. An even field would be about 17% each.
 
-**To decide:** keep a "star" horse (it gives the crowd a target to bell, and upsets feel bigger), or
-pull her and Duke down a little and lift Bella and Sir Biscuit. Form over days also moves this.
+**Day 6 (28 Nov):** Bella Rose was the crowd's favourite on a dry marathon, Starlight won again. Ejin: the
+horses' character should decide most of the outcome. The real reason: Starlight (4/4) was good everywhere and the
+going barely mattered, so the horse that suits the day didn't stand out.
+
+**Changed (engine 1.4.0, 28 Nov):** the going now counts in full while stat gaps are compressed (point 1), mud
+lovers +0.21. Stats unchanged. Every horse now has its days, and each day has a clear specialist:
+- overall wins: Duke 18%, Bella 17%, Sir Biscuit 16%, Lady Zoom 16%, King Midnight 16%, Starlight 17% (Starlight was 25%).
+- a horse that loves today's going wins about 79% of those days (was 56%); the winner was a top-3 pick 90% of the time.
+- examples (win chance): dry sprint Duke ~55%; muddy sprint Sir Biscuit ~50-60%; muddy marathon Bella ~55%;
+  night marathon King ~60%; dry marathon King and Starlight ~40% each, Bella only ~5% (she needs mud or snow).
+So on Day 6 (dry marathon) Bella was a poor pick: the card's mood line and conditions now point at the right horses.
 
 ### 4. Closers run out of track (27 Nov)
 **Seen in play:** King Midnight was catching Starlight Prism on carrots at the end of a marathon. "If the
