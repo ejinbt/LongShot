@@ -1,7 +1,7 @@
 import './style.css';
 import { fetchToday, fetchStableState, extractOutfitsFromStable, IS_MOCK_MODE } from './api.js';
 import { renderSplashGateScene, normalizeVisualTrack, type VisualTrack } from './sprites/track.js';
-import { HORSE_PALETTES, HORSE_TRACK_FIT } from './sprites/horses.js';
+import { HORSE_PALETTES, HORSE_TRACK_FIT, resolveHorsePalette, setHorseColorOverrides } from './sprites/horses.js';
 import { getSignatureRibbonCss, getBackgroundPatternCss } from './sprites/patterns.js';
 import type { Horse } from '../shared/types.js';
 
@@ -13,7 +13,7 @@ function renderSplashLaneLabels(horses: Horse[], track: VisualTrack) {
   container.innerHTML = '';
 
   for (const horse of horses.slice(0, 6)) {
-    const pal = HORSE_PALETTES[horse.id];
+    const pal = resolveHorsePalette(horse.id);
     const row = document.createElement('div');
     row.className = 'splash-lane-row';
 
@@ -22,7 +22,7 @@ function renderSplashLaneLabels(horses: Horse[], track: VisualTrack) {
 
     const num = document.createElement('span');
     num.className = 'splash-lane-num';
-    num.style.backgroundColor = pal?.silk ?? horse.silk;
+    num.style.backgroundColor = pal.silk || horse.silk;
     num.textContent = String(horse.id);
 
     const name = document.createElement('span');
@@ -137,6 +137,7 @@ async function initSplash() {
       ...h,
       name: stable.horses[h.id]?.customName?.name ?? h.name,
     }));
+    setHorseColorOverrides(displayHorses);
 
     renderSplashLaneLabels(displayHorses, visualTrack);
 

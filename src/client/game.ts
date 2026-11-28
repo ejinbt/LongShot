@@ -311,6 +311,8 @@ class DerbyApp {
       if (parsed.ts && Date.now() - parsed.ts > 15000) return;
       if (parsed.target === 'stable') {
         this.openStableShopModal();
+      } else if (parsed.target === 'modstudio') {
+        this.openModStudio(this.selectedHorseId || 1);
       } else if (parsed.target === 'results' && this.resultData) {
         this.showScreen('results');
       }
@@ -1444,6 +1446,11 @@ class DerbyApp {
       if (freshStable.hay > prevHay) {
         window.setTimeout(() => sound.playHayEarn(), 260);
       }
+    }
+
+    // In local mock mode without a fixture, reflect the user's carrot/bell edge in the simulated race
+    if (IS_MOCK_MODE && !new URLSearchParams(window.location.search).get('fixture')) {
+      await this.resimulateMockResultWithTip();
     }
 
     this.refreshLockedBannerAndRail();
@@ -2780,6 +2787,7 @@ class DerbyApp {
       shareScrim?.classList.add('hidden');
       stableScrim?.classList.add('hidden');
       this.stopStablePreviewLoop();
+      this.closeModStudio();
     };
 
     document.getElementById('btn-close-note')?.addEventListener('click', () => {
@@ -4261,8 +4269,20 @@ class DerbyApp {
     const resetBtn = document.getElementById('btn-mod-reset-slot');
     const saveBtn = document.getElementById('btn-mod-save-slot');
 
-    openBtn?.addEventListener('click', () => {
+    openBtn?.addEventListener('click', (event) => {
       sound.playButtonTap();
+      if (!IS_MOCK_MODE && this.webViewMode === 'inline' && this.requestExpandedModeFn) {
+        try {
+          window.localStorage.setItem(
+            STORAGE_OPEN_AFTER_EXPAND_KEY,
+            JSON.stringify({ target: 'modstudio', ts: Date.now() })
+          );
+          this.requestExpandedModeFn(event, 'game');
+          return;
+        } catch {
+          // Fall through to open modal directly if expansion fails
+        }
+      }
       this.openModStudio(this.selectedHorseId || 1);
     });
 
@@ -4734,6 +4754,9 @@ class DerbyApp {
       this.trackRenderer.setOutfits(extractOutfitsFromStable(this.stableState.horses));
       this.buildPortraitRail();
       this.renderSpotlightHero(false);
+      if (IS_MOCK_MODE && !new URLSearchParams(window.location.search).get('fixture')) {
+        await this.resimulateMockResultWithTip();
+      }
     }
 
     sound.playTicketStamp();
@@ -4782,9 +4805,36 @@ class DerbyApp {
       this.buildPortraitRail();
       this.renderSpotlightHero(false);
       this.loadModStudioSlot(this.modStudioSlotId);
+      if (IS_MOCK_MODE && !new URLSearchParams(window.location.search).get('fixture')) {
+        await this.resimulateMockResultWithTip();
+      }
     }
     sound.playSwitchClick();
     this.showToast(res.message || `Reset slot #${this.modStudioSlotId} to default.`);
+  }
+
+  private async resimulateMockResultWithTip() {
+    if (!IS_MOCK_MODE || !this.todayData) return;
+    const baseCrowd: CrowdView = this.crowdData ?? {
+      players: 1,
+      share: [0.17, 0.17, 0.17, 0.17, 0.16, 0.16],
+      carrots: [0, 0, 0, 0, 0, 0],
+      bells: [0, 0, 0, 0, 0, 0],
+    };
+    const carrots = [...baseCrowd.carrots];
+    const bells = [...baseCrowd.bells];
+    if (this.lockedTip?.action) {
+      const idx = this.getHorseIndex(this.lockedTip.action.horseId);
+      if (idx >= 0) {
+        if (this.lockedTip.action.kind === 'carrot') carrots[idx] = (carrots[idx] ?? 0) + 1;
+        else if (this.lockedTip.action.kind === 'bell') bells[idx] = (bells[idx] ?? 0) + 1;
+      }
+    }
+    this.resultData = await fetchResult(this.todayData.day, this.todayData, {
+      ...baseCrowd,
+      carrots,
+      bells,
+    });
   }
 
   private rewriteCachedResultHorseName(oldName: string, newName: string) {
@@ -4809,16 +4859,17 @@ class DerbyApp {
     btn.title = 'Local dev only: clears localStorage & sessionStorage and reloads';
     Object.assign(btn.style, {
       position: 'fixed',
-      right: '12px',
-      bottom: '12px',
-      zIndex: '9999',
-      padding: '6px 10px',
+      left: '50%',
+      bottom: '6px',
+      transform: 'translateX(-50%)',
+      zIndex: '2',
+      padding: '4px 10px',
       borderRadius: '999px',
       border: '1.5px solid #D9A638',
       background: 'rgba(24, 19, 15, 0.92)',
       color: '#FAF6EC',
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-      fontSize: '11px',
+      fontSize: '10.5px',
       fontWeight: '700',
       letterSpacing: '0.04em',
       cursor: 'pointer',
