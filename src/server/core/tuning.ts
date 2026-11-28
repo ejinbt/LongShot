@@ -13,7 +13,8 @@ export async function getTuning(): Promise<ActiveTuning> {
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as Partial<ActiveTuning>;
-      const tuning = clampTuning({ ...DEFAULT_TUNING, ...parsed });
+      // A named preset always uses today's numbers from the engine, so retuning a preset in code takes effect.
+      const tuning = isPreset(parsed.preset) ? { ...TUNING_PRESETS[parsed.preset] } : clampTuning({ ...DEFAULT_TUNING, ...parsed });
       return { ...tuning, preset: parsed.preset ?? 'custom' };
     } catch {
       // fall through to the default
