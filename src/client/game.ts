@@ -1,5 +1,6 @@
 import type { RaceCard, CrowdView, RaceResult, RaceEvent, Leaderboard, Tip } from '../shared/types.js';
 import { pointsFor } from '../shared/engine.js';
+import { explainTip } from '../shared/why.js';
 import { podiumHay, TIP_HAY } from '../shared/stable.js';
 import { BUILDS, COATS, SILKS, DEFAULT_BUILD, cleanName } from '../shared/builds.js';
 import {
@@ -2783,24 +2784,59 @@ class DerbyApp {
   }
 
   private renderWhyCard(result: RaceResult) {
-    const card = document.getElementById('results-why-card');
-    const listEl = document.getElementById('results-why-list');
-    const mineEl = document.getElementById('results-why-mine');
-    const expandBtn = document.getElementById('btn-why-expand');
-    if (!card || !listEl || !mineEl) return;
+    const btn = document.getElementById('btn-why-modal');
+    if (!btn) return;
 
     const lines = (result.why ?? []).filter((l) => Boolean(l?.trim()));
     const mine = result.whyMine?.trim() ?? '';
-    if (lines.length === 0 && !mine) {
-      card.classList.add('hidden');
-      return;
+    const hasDetails = lines.length > 0 || Boolean(mine);
+
+    btn.classList.toggle('hidden', !hasDetails);
+    if (!hasDetails) return;
+
+    const winnerId = result.order[0];
+    const winner = this.todayData.horses.find((h) => h.id === winnerId);
+    const shortWinner = winner ? this.getShortHorseLabel(winner.name) : 'Leader';
+    const fullSpan = btn.querySelector('.why-pill-full');
+    if (fullSpan) {
+      fullSpan.textContent = `Why ${shortWinner} won?`;
+    } else {
+      btn.textContent = window.innerWidth >= 460 ? `Why ${shortWinner} won?` : 'Why?';
     }
 
-    const isCompactInline = this.webViewMode === 'inline' && window.innerHeight <= 560;
-    const shownLines = isCompactInline ? lines.slice(0, 1) : lines.slice(0, 3);
-    listEl.innerHTML = shownLines.map((line) => `<li>${line}</li>`).join('');
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = 'true';
+      btn.addEventListener('click', () => {
+        sound.playSwitchClick();
+        if (this.resultData) this.openWhyModal(this.resultData);
+      });
+    }
+  }
 
-    if (!isCompactInline && mine) {
+  private openWhyModal(result: RaceResult) {
+    const scrim = document.getElementById('why-modal-scrim');
+    const eyebrow = document.getElementById('why-modal-eyebrow');
+    const title = document.getElementById('why-modal-title');
+    const listEl = document.getElementById('why-modal-list');
+    const mineEl = document.getElementById('why-modal-mine');
+    const crowdEl = document.getElementById('why-modal-crowd');
+    if (!scrim || !eyebrow || !title || !listEl || !mineEl || !crowdEl) return;
+
+    const winnerId = result.order[0];
+    const winner = this.todayData.horses.find((h) => h.id === winnerId);
+    const lines = (result.why ?? []).filter((l) => Boolean(l?.trim()));
+
+    eyebrow.textContent = `DAY ${String(this.todayData.day).padStart(2, '0')} · STEWARDS' REPORT`;
+    title.textContent = winner ? `Why ${winner.name} Won` : 'Why It Happened';
+
+    if (lines.length > 0) {
+      listEl.innerHTML = lines.map((line) => `<li>${line}</li>`).join('');
+    } else {
+      listEl.innerHTML = `<li>Won ${result.margin || 'at the wire'} in ${this.activeVisualTrack} conditions.</li>`;
+    }
+
+    const mine = result.whyMine?.trim() ?? '';
+    if (mine) {
       mineEl.textContent = mine;
       mineEl.classList.remove('hidden');
     } else {
@@ -2808,48 +2844,15 @@ class DerbyApp {
       mineEl.classList.add('hidden');
     }
 
-    const hasMore = isCompactInline && (lines.length > 1 || Boolean(mine));
-    if (expandBtn) {
-      expandBtn.classList.toggle('hidden', !hasMore);
-      if (!expandBtn.dataset.bound) {
-        expandBtn.dataset.bound = 'true';
-        expandBtn.addEventListener('click', (event) => {
-          sound.playSwitchClick();
-          if (!IS_MOCK_MODE && this.webViewMode === 'inline' && this.requestExpandedModeFn) {
-            try {
-              window.localStorage.setItem(
-                STORAGE_OPEN_AFTER_EXPAND_KEY,
-                JSON.stringify({ target: 'results', ts: Date.now() })
-              );
-              this.requestExpandedModeFn(event, 'game');
-              return;
-            } catch {
-              // Fall back to modal
-            }
-          }
-          if (this.resultData) this.openWhyModal(this.resultData);
-        });
-      }
+    const crowdSummary = document.getElementById('results-crowd-impact-text')?.textContent?.trim() ?? '';
+    if (crowdSummary && !document.getElementById('results-crowd-impact')?.classList.contains('hidden')) {
+      crowdEl.textContent = crowdSummary;
+      crowdEl.classList.remove('hidden');
+    } else {
+      crowdEl.textContent = '';
+      crowdEl.classList.add('hidden');
     }
 
-    card.classList.remove('hidden');
-  }
-
-  private openWhyModal(result: RaceResult) {
-    const scrim = document.getElementById('steward-note-scrim');
-    const eyebrow = document.getElementById('steward-note-eyebrow');
-    const title = document.getElementById('steward-note-title');
-    const body = document.getElementById('steward-note-body');
-    const meta = document.getElementById('steward-note-meta');
-    const previewBox = document.getElementById('steward-track-preview');
-    if (!scrim || !eyebrow || !title || !body || !meta) return;
-
-    const lines = (result.why ?? []).filter((l) => Boolean(l?.trim()));
-    previewBox?.classList.add('hidden');
-    eyebrow.textContent = `DAY ${String(this.todayData.day).padStart(2, '0')} · RACE REPORT`;
-    title.textContent = 'Why It Happened';
-    body.textContent = lines.join(' ');
-    meta.textContent = result.whyMine?.trim() || 'Official race summary from the stewards.';
     scrim.classList.remove('hidden');
   }
 
@@ -2902,10 +2905,6 @@ class DerbyApp {
     if (eyebrow) eyebrow.textContent = userWon ? 'YOU BACKED THE WINNER' : 'OFFICIAL WINNER';
     if (headline) headline.textContent = `${winner.name} wins`;
 
-    this.renderCrowdImpactCallout(result);
-    this.renderForecastCard();
-    this.renderWhyCard(result);
-
     const winnerCreditEl = document.getElementById('results-winner-credit');
     if (winnerCreditEl) {
       const creditText = this.formatHorseStableCredit(winner.id, true);
@@ -2921,6 +2920,17 @@ class DerbyApp {
         ? result.myPoints
         : pointsFor(userRank - 1, share)
       : 0;
+
+    if (IS_MOCK_MODE && hasTip && tippedId !== null && !result.whyMine) {
+      const pickedHorse = this.todayData.horses.find((h) => h.id === tippedId);
+      if (pickedHorse) {
+        result.whyMine = explainTip(result, pickedHorse.name, pickedHorse.id, ptsEarned);
+      }
+    }
+
+    this.renderCrowdImpactCallout(result);
+    this.renderForecastCard();
+    this.renderWhyCard(result);
 
     if (sub) {
       if (!hasTip) {
@@ -3091,6 +3101,7 @@ class DerbyApp {
     const standingsScrim = document.getElementById('standings-scrim');
     const shareScrim = document.getElementById('share-confirm-scrim');
     const stableScrim = document.getElementById('stable-shop-scrim');
+    const whyScrim = document.getElementById('why-modal-scrim');
 
     const closeAll = () => {
       noteScrim?.classList.add('hidden');
@@ -3099,6 +3110,7 @@ class DerbyApp {
       standingsScrim?.classList.add('hidden');
       shareScrim?.classList.add('hidden');
       stableScrim?.classList.add('hidden');
+      whyScrim?.classList.add('hidden');
       this.stopStablePreviewLoop();
       this.closeModStudio();
     };
@@ -3127,8 +3139,12 @@ class DerbyApp {
       sound.playSwitchClick();
       closeAll();
     });
+    document.getElementById('btn-close-why-modal')?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      closeAll();
+    });
 
-    [noteScrim, photoScrim, ticketScrim, standingsScrim, shareScrim, stableScrim].forEach((scrim) => {
+    [noteScrim, photoScrim, ticketScrim, standingsScrim, shareScrim, stableScrim, whyScrim].forEach((scrim) => {
       scrim?.addEventListener('click', (e) => {
         if (e.target === scrim) {
           sound.playSwitchClick();

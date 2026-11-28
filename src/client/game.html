@@ -470,7 +470,10 @@
                 <p class="winner-sub" id="verdict-sub">Won by a neck · Your tip placed 3rd</p>
                 <button type="button" class="winner-stable-credit hidden" id="results-winner-credit" title="View who customized the winning horse"></button>
               </div>
-              <div id="winner-rosette" class="winner-rosette" aria-hidden="true"></div>
+              <div class="winner-banner-right">
+                <button id="btn-why-modal" class="btn-why-pill hidden" type="button" title="See why the race finished this way" aria-label="Why did this horse win?"><span class="why-pill-full">Why?</span><span class="why-pill-short">Why?</span></button>
+                <div id="winner-rosette" class="winner-rosette" aria-hidden="true"></div>
+              </div>
             </div>
 
             <div class="results-body">
@@ -515,16 +518,6 @@
                 <span class="forecast-eyebrow" id="forecast-eyebrow">TOMORROW'S FORECAST</span>
                 <span class="forecast-summary" id="forecast-summary"></span>
               </div>
-
-              <!-- U6: Why It Happened Card (Plain race facts + optional player tip line) -->
-              <div class="why-card hidden" id="results-why-card" aria-label="Why the race finished this way">
-                <div class="why-card-head">
-                  <span class="why-eyebrow">WHY IT HAPPENED</span>
-                  <button id="btn-why-expand" class="why-expand-btn hidden" type="button">Why?</button>
-                </div>
-                <ul class="why-list" id="results-why-list"></ul>
-                <p class="why-mine hidden" id="results-why-mine"></p>
-              </div>
             </div>
 
             <!-- Re-engagement Prompt: Join Subreddit for Tomorrow's Race (Slim hairline strip) -->
@@ -554,6 +547,22 @@
         </section>
 
       </main>
+
+      <!-- ==============================================
+           WHY IT HAPPENED POPUP MODAL (Results Race Breakdown)
+           ============================================== -->
+      <div class="overlay-scrim hidden" id="why-modal-scrim" role="dialog" aria-modal="true" aria-labelledby="why-modal-title">
+        <div class="steward-note-card why-modal-card">
+          <div class="steward-note-head">
+            <span class="brass-eyebrow" id="why-modal-eyebrow">DAY 01 · RACE REPORT</span>
+            <button id="btn-close-why-modal" class="modal-close-btn" type="button" aria-label="Close race report">✕</button>
+          </div>
+          <h3 class="steward-note-title" id="why-modal-title">Why It Happened</h3>
+          <ul class="why-modal-list" id="why-modal-list"></ul>
+          <p class="why-modal-mine hidden" id="why-modal-mine"></p>
+          <p class="why-modal-crowd hidden" id="why-modal-crowd"></p>
+        </div>
+      </div>
 
       <!-- ==============================================
            STEWARD'S RACECARD NOTE POPOVER (Conditions / Traits / Tactics)

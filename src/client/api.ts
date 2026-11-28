@@ -1,6 +1,7 @@
 // Client data adapter - uses mock JSON until backend integration (Nov 30)
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
 import { simulateRace } from '../shared/engine.js';
+import { explainRace } from '../shared/why.js';
 import { forecastFor } from '../shared/forecast.js';
 import { BUILDS } from '../shared/builds.js';
 import { ROSTER } from '../shared/roster.js';
@@ -263,18 +264,17 @@ export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdVie
     // Generate full ~280-tick deterministic frames from the shared engine so the mock replay
     // renders real gallops, stumbles, and commentary synced to today's conditions.
     if (card) {
-      const sim = simulateRace(
-        card.horses,
-        card.conditions,
-        {
-          carrots: crowd?.carrots ?? [0, 0, 0, 0, 0, 0],
-          bells: crowd?.bells ?? [0, 0, 0, 0, 0, 0],
-        },
-        20261201 + day
-      );
+      const effects = {
+        carrots: crowd?.carrots ?? [0, 0, 0, 0, 0, 0],
+        bells: crowd?.bells ?? [0, 0, 0, 0, 0, 0],
+      };
+      const seed = 20261201 + day;
+      const sim = simulateRace(card.horses, card.conditions, effects, seed);
+      const why = explainRace(sim, { horses: card.horses, conditions: card.conditions, effects, seed });
       return {
         ...sim,
         day,
+        ...(why.length > 0 ? { why } : {}),
         myPoints: (resultMock as RaceResult).myPoints,
         myPlace: (resultMock as RaceResult).myPlace,
       };

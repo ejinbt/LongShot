@@ -3459,6 +3459,36 @@ body {
   margin-top: 2px;
 }
 
+.winner-banner-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-why-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--brass);
+  background: var(--highlight-bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s var(--spring-snappy), border-color 0.14s ease;
+}
+
+.btn-why-pill .why-pill-short {
+  display: none;
+}
+
+.btn-why-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink);
+}
+
 .winner-rosette {
   flex-shrink: 0;
   display: flex;
@@ -3507,7 +3537,8 @@ body {
 
 /* Editorial 2-Column Spread: Archival Photo-Finish Print + Official Finish Order */
 .results-spread {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
   grid-template-columns: 1.15fr 1fr;
   gap: 11px;
@@ -3575,6 +3606,7 @@ body {
   background: #141210;
   aspect-ratio: 300 / 168;
   width: 100%;
+  max-height: 215px;
   overflow: hidden;
   border-radius: 2px;
 }
@@ -5540,7 +5572,7 @@ body {
   }
 
   .photo-canvas-frame {
-    max-height: 175px;
+    max-height: 118px;
   }
 
   .podium-list {
@@ -6741,6 +6773,66 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
   scrollbar-width: thin;
 }
 
+.why-modal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.why-modal-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.why-modal-mine {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--highlight-bg);
+  border: 1.5px solid var(--highlight-border);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.why-modal-crowd {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--card-soft);
+  border: 1px solid var(--card-sub-border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+@media (max-width: 440px) {
+  .btn-why-pill {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+
+  .btn-why-pill .why-pill-full {
+    display: none;
+  }
+
+  .btn-why-pill .why-pill-short {
+    display: inline;
+  }
+
+  .winner-banner-right {
+    gap: 5px;
+  }
+}
+
 /* =========================================================
    512PX INLINE COMPACT + 320PX ACCESSIBLE RESPONSIVE POLISH
    ========================================================= */
@@ -6907,8 +6999,68 @@ body:has(#local-dev-clear-storage) .app-stage {
     gap: 4px;
   }
 
+  .results-card {
+    padding: 6px 8px;
+    gap: 3px;
+  }
+
+  .winner-banner {
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+
+  .winner-portrait {
+    width: 34px;
+    height: 34px;
+  }
+
+  .winner-rosette svg {
+    width: 26px;
+    height: 32px;
+  }
+
+  .results-body {
+    gap: 3px;
+  }
+
+  .crowd-impact-strip,
+  .forecast-strip {
+    padding: 3px 6px;
+    font-size: 9.5px;
+  }
+
+  .results-spread {
+    gap: 4px;
+  }
+
+  .photo-print-card {
+    padding: 3px 5px;
+    gap: 2px;
+  }
+
+  .photo-canvas-frame {
+    max-height: 74px;
+  }
+
+  .podium-list {
+    gap: 3px;
+  }
+
+  .podium-row {
+    padding: 2px 4px;
+    font-size: 9.5px;
+  }
+
   .results-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding-top: 3px;
+  }
+
+  .results-actions button {
+    min-height: 28px;
+    padding: 3px 6px;
+    font-size: 10.5px;
   }
 
   .join-prompt-strip {
