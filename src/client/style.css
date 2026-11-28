@@ -408,7 +408,10 @@ body {
 
 @keyframes photoFlash {
   0% {
-    opacity: 0.78;
+    opacity: 0.96;
+  }
+  22% {
+    opacity: 0.72;
   }
   100% {
     opacity: 0;
@@ -3193,11 +3196,11 @@ body {
   background: #FFFFFF;
   opacity: 0;
   pointer-events: none;
-  z-index: 4;
+  z-index: 12;
 }
 
 .photo-flash.fire {
-  animation: photoFlash 0.36s ease-out;
+  animation: photoFlash 0.44s ease-out;
 }
 
 /* Spoiler-Free Watch Overlay on Finished Races */

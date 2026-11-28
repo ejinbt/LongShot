@@ -401,6 +401,8 @@ export class RaceTrackRenderer {
       closeFinishZoom?: { amount: number; horseIds: [number, number]; lockWire?: boolean };
       /** True during the 1.2s PHOTO still freeze so particles and stride hold razor-still */
       isFrozenStill?: boolean;
+      /** 0..1 direct-canvas white camera strobe flash during PHOTO capture */
+      flashIntensity?: number;
     }
   ) {
     ctx.imageSmoothingEnabled = false;
@@ -612,8 +614,8 @@ export class RaceTrackRenderer {
         outfit: this.outfits[horse.id],
       });
 
-      // Unicorn delicate pastel starlight trail while galloping or idling
-      if (HORSE_PALETTES[horse.id]?.isUnicorn && (opts.isRacing ? tick % 3 === 0 : tick % 10 === 0)) {
+      // Unicorn delicate pastel starlight trail while galloping or idling (only when slot 6 is still default unicorn)
+      if (resolveHorsePalette(horse.id).isUnicorn && (opts.isRacing ? Math.floor(tick) % 3 === 0 : tick % 10 === 0)) {
         const sparkColors = ['#FFF6C2', '#FF94CC', '#8CC8FF', '#C79BFF'];
         this.particles.push({
           x: worldX + 4 + Math.random() * 14,
@@ -819,6 +821,16 @@ export class RaceTrackRenderer {
         const sx = (((i * 73) - animTick * speed) % (this.viewW + len) + (this.viewW + len)) % (this.viewW + len) - len;
         ctx.fillRect(Math.round(sx), yBand, len, 1);
       }
+      ctx.restore();
+    }
+
+    // 11D. Direct-canvas optical white strobe flash on PHOTO capture (always visible even under reduced-motion)
+    const flash = Math.max(0, Math.min(1, opts.flashIntensity ?? 0));
+    if (flash > 0.01) {
+      ctx.save();
+      ctx.scale(dprScale, dprScale);
+      ctx.fillStyle = `rgba(255, 255, 255, ${flash.toFixed(3)})`;
+      ctx.fillRect(0, 0, this.viewW, viewH);
       ctx.restore();
     }
 

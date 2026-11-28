@@ -1901,10 +1901,11 @@ class DerbyApp {
         return;
       }
 
-      // Animate dramatic red optical mirror wire sweep during the 1.2s PHOTO freeze!
+      // Animate dramatic red optical mirror wire sweep + crisp strobe flash during the 1.2s PHOTO freeze!
       if (this.isFreezeHold && photoHoldState) {
         photoHoldState.elapsedMs += dt * 1000;
         const wireSweep = Math.min(1, photoHoldState.elapsedMs / 240);
+        const flashIntensity = Math.max(0, 1 - photoHoldState.elapsedMs / 220) * 0.92;
         const holdZoom = Math.max(closeZoomAmount, 0.96);
         closeZoomAmount = holdZoom;
         this.trackRenderer.render(this.canvasCtx, photoHoldState.positions, photoHoldState.tick, {
@@ -1917,6 +1918,7 @@ class DerbyApp {
           winnerId,
           showPhotoWire: true,
           wireSweepProgress: wireSweep,
+          flashIntensity,
           dramaIntensity: 0.9,
           closeFinishZoom: closeFinish
             ? { amount: holdZoom, horseIds: closeFinish.horseIds, lockWire: true }
@@ -2161,14 +2163,16 @@ class DerbyApp {
           sound.stopGallop();
           sound.settleRaceCrowd();
         } else {
-          // Taper hoofbeat volume smoothly as horses cross the wire one by one (never silent while horses are still running!)
-          const packVol = runningHorses >= 5 ? 1 : 0.35 + (runningHorses / 6) * 0.65;
+          // Keep rich, natural hoofbeat thunder while incoming horses cross the wire; taper smoothly as the last horses finish
+          const packVol = runningHorses >= 3 ? 0.96 : 0.68 + (runningHorses / 6) * 0.28;
           sound.setGallopVolume(packVol);
-          sound.setGallopIntensity(atOrPastFinish ? 0.85 : progressPct / 100);
+          sound.setGallopIntensity(
+            atOrPastFinish ? 0.52 + (runningHorses / 6) * 0.28 : progressPct / 100
+          );
           sound.setGallopSlowMo(isCloseFinishActive ? Math.max(0.4, slowRatio * 1.1) : 1);
           sound.setCrowdCheerIntensity(
             atOrPastFinish
-              ? Math.max(0.45, 0.35 + (runningHorses / 6) * 0.55)
+              ? Math.max(0.5, 0.4 + (runningHorses / 6) * 0.5)
               : Math.min(1, progressPct / 100 + (isCloseFinishActive ? 0.25 : 0))
           );
         }
@@ -3876,7 +3880,7 @@ class DerbyApp {
     });
 
     // 7. Animated hoof dust / mud splashes / unicorn starlight trail behind hooves
-    const isUnicorn = Boolean(HORSE_PALETTES[horse.id]?.isUnicorn);
+    const isUnicorn = Boolean(resolveHorsePalette(horse.id).isUnicorn);
     for (let i = 0; i < 6; i++) {
       const age = (t + i * 2) % 8;
       const px = drawX + 6 - age * 4 - (i % 3) * 3;
@@ -4689,6 +4693,7 @@ class DerbyApp {
     });
 
     if (res.appliedImmediately) {
+      const prevName = this.todayData.horses.find((h) => h.id === this.modStudioSlotId)?.name;
       const build = BUILDS.find((b) => b.id === this.modStudioDraft.build);
       this.todayData.horses = this.todayData.horses.map((h) =>
         h.id === this.modStudioSlotId
@@ -4714,6 +4719,9 @@ class DerbyApp {
             }
           : h
       );
+      if (prevName && prevName !== cleaned.name) {
+        this.rewriteCachedResultHorseName(prevName, cleaned.name);
+      }
       this.baseHorseNames[this.modStudioSlotId] = cleaned.name;
       setHorseColorOverrides(this.todayData.horses);
       this.trackRenderer = new RaceTrackRenderer(
@@ -4735,6 +4743,7 @@ class DerbyApp {
   private async handleModStudioReset() {
     const res = await saveModHorseSetup({ horseId: this.modStudioSlotId, reset: true });
     if (res.appliedImmediately) {
+      const prevName = this.todayData.horses.find((h) => h.id === this.modStudioSlotId)?.name;
       const pal = HORSE_PALETTES[this.modStudioSlotId] || HORSE_PALETTES[1];
       const defBuild = BUILDS.find((b) => b.id === DEFAULT_BUILD[this.modStudioSlotId]) ?? BUILDS[0];
       this.todayData.horses = this.todayData.horses.map((h) =>
@@ -4757,6 +4766,9 @@ class DerbyApp {
             }
           : h
       );
+      if (prevName && prevName !== pal.name) {
+        this.rewriteCachedResultHorseName(prevName, pal.name);
+      }
       this.baseHorseNames[this.modStudioSlotId] = pal.name;
       setHorseColorOverrides(this.todayData.horses);
       this.trackRenderer = new RaceTrackRenderer(
@@ -4772,6 +4784,18 @@ class DerbyApp {
     }
     sound.playSwitchClick();
     this.showToast(res.message || `Reset slot #${this.modStudioSlotId} to default.`);
+  }
+
+  private rewriteCachedResultHorseName(oldName: string, newName: string) {
+    if (!this.resultData || !oldName || oldName === newName) return;
+    const escaped = oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(escaped, 'g');
+    this.resultData = {
+      ...this.resultData,
+      events: this.resultData.events.map((ev) => ({ ...ev, text: ev.text.replace(re, newName) })),
+      ...(this.resultData.why ? { why: this.resultData.why.map((line) => line.replace(re, newName)) } : {}),
+      ...(this.resultData.whyMine ? { whyMine: this.resultData.whyMine.replace(re, newName) } : {}),
+    };
   }
 
   /* ------------------------------------------------------------------------

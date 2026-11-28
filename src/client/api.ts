@@ -211,10 +211,39 @@ export async function fetchCrowd(day: number): Promise<CrowdView | null> {
  * Fetches official stored race result. Returns null if the server responds 404
  * (the daily race has not run yet).
  */
+function rewriteResultHorseNames(
+  result: RaceResult,
+  origHorses: readonly RaceCard['horses'][number][],
+  updatedHorses: readonly RaceCard['horses'][number][]
+): RaceResult {
+  const pairs: Array<[RegExp, string]> = [];
+  for (const oldH of origHorses) {
+    const newH = updatedHorses.find((h) => h.id === oldH.id);
+    if (!newH || !oldH.name || oldH.name === newH.name) continue;
+    const escaped = oldH.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    pairs.push([new RegExp(escaped, 'g'), newH.name]);
+  }
+  if (pairs.length === 0) return result;
+  const swap = (text: string) => {
+    let out = text;
+    for (const [re, rep] of pairs) out = out.replace(re, rep);
+    return out;
+  };
+  return {
+    ...result,
+    events: result.events.map((ev) => ({ ...ev, text: swap(ev.text) })),
+    ...(result.why ? { why: result.why.map(swap) } : {}),
+    ...(result.whyMine ? { whyMine: swap(result.whyMine) } : {}),
+  };
+}
+
 export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdView | null): Promise<RaceResult | null> {
   if (USE_MOCK) {
     const fixture = await loadActiveFixture();
-    if (fixture) return structuredClone(fixture.result);
+    if (fixture) {
+      const cloned = structuredClone(fixture.result);
+      return card ? rewriteResultHorseNames(cloned, fixture.card.horses, card.horses) : cloned;
+    }
     // Generate full ~280-tick deterministic frames from the shared engine so the mock replay
     // renders real gallops, stumbles, and commentary synced to today's conditions.
     if (card) {

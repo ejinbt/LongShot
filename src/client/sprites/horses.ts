@@ -222,6 +222,12 @@ export function resolveHorsePalette(
 
   const next: HorsePalette = { ...base };
 
+  // When a moderator customizes Slot 6 (Starlight Prism) with a custom coat or silk,
+  // turn off the rainbow unicorn theme so their chosen colors (e.g. from an image) render cleanly like a normal horse.
+  if (coatChanged || silkChanged) {
+    next.isUnicorn = false;
+  }
+
   if (coatChanged && coatHex) {
     const rgb = parseHexRgb(coatHex);
     if (rgb) {

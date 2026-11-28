@@ -139,10 +139,9 @@ export function buildCinematicPace(
     pushSeg(0, finishEnd, steadyRate);
   }
 
-  // Smooth gallop past the wire while the remaining horses finish (~2-3s)
+  // Natural cool-down gallop past the wire while the remaining horses finish (no abrupt turbo jump)
   if (finishEnd < totalTicks) {
-    const tailTicks = totalTicks - finishEnd;
-    const tailRate = Math.round(Math.max(0.75, Math.min(1.4, (tailTicks * REPLAY_STEP_MS) / 2600)) * 100) / 100;
+    const tailRate = Math.round(Math.max(0.45, Math.min(0.68, steadyRate * 1.6)) * 100) / 100;
     pushSeg(finishEnd, totalTicks, tailRate);
   }
 

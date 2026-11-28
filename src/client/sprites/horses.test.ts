@@ -51,6 +51,13 @@ test('resolveHorsePalette derives distinct shades for all 12 COATS and 12 SILKS 
   assert.equal(doctorDoom.eyeStyle, 'fierce');
   assert.equal(doctorDoom.boot, '#D9A638');
   assert.equal(doctorDoom.hoof, '#D9A638');
+  // Customizing Slot 6 (Starlight Prism) removes unicorn rainbow theme so mod colors look clean
+  assert.equal(resolveHorsePalette(6).isUnicorn, true, 'default slot 6 stays unicorn');
+  assert.equal(
+    resolveHorsePalette(6, { coat: '#B81D24', silk: '#F2C94C' }).isUnicorn,
+    false,
+    'customized slot 6 becomes normal horse without rainbow theme'
+  );
   setHorseColorOverrides([]);
   assert.deepEqual(resolveHorsePalette(5), HORSE_PALETTES[5]);
 });
