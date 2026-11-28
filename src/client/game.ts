@@ -119,6 +119,7 @@ class DerbyApp {
   private lastLeaderId: number | null = null;
   private orderChipEls: Map<number, HTMLSpanElement> = new Map();
   private stumbleUntil: Record<number, number> = {};
+  private hesitateUntil: Record<number, number> = {};
   private crowdPopups: Record<number, CrowdPopup> = {};
   private photoFinishPositions: number[] | null = null;
   private photoFinishTick = 0;
@@ -1708,6 +1709,7 @@ class DerbyApp {
     this.isFreezeHold = false;
     this.lastLeaderId = null;
     this.stumbleUntil = {};
+    this.hesitateUntil = {};
     this.crowdPopups = {};
     this.photoFinishPositions = null;
     this.trackRenderer.resetCamera();
@@ -1787,6 +1789,7 @@ class DerbyApp {
         isRacing: true,
         finished: pos.some((p) => p >= 1000),
         stumbleUntil: this.stumbleUntil,
+        hesitateUntil: this.hesitateUntil,
         crowdPopups: this.crowdPopups,
         snapCamera: true,
       });
@@ -1937,21 +1940,28 @@ class DerbyApp {
         let hasBigCall = false;
 
         for (const ev of tickEvents) {
-          const isStumble = ev.text.includes('stumbles');
+          const isHesitate = ev.effect === 'hesitate';
+          const isStumble =
+            ev.effect === 'stumble' ||
+            (ev.effect === undefined && (ev.text.includes('stumbles') || ev.kind === 'bell'));
           const targetHorseId =
             ev.horseId ??
             (isStumble ? this.todayData.horses.find((h) => ev.text.startsWith(h.name))?.id : undefined);
 
           if (isStumble && targetHorseId !== undefined) {
-            this.stumbleUntil[targetHorseId] = Math.max(this.stumbleUntil[targetHorseId] ?? 0, currentTick + 12);
+            this.stumbleUntil[targetHorseId] = Math.max(this.stumbleUntil[targetHorseId] ?? 0, currentTick + 14);
+          } else if (isHesitate && targetHorseId !== undefined) {
+            this.hesitateUntil[targetHorseId] = Math.max(this.hesitateUntil[targetHorseId] ?? 0, currentTick + 8);
           }
 
           if (ev.kind && targetHorseId !== undefined) {
             hasCrowdMoment = true;
+            // Small icon popping over that horse for ~1 second in real time (no toast)
+            const popupTicks = Math.max(12, Math.round(30 * Math.max(0.35, effectiveRate)));
             this.crowdPopups[targetHorseId] = {
               kind: ev.kind,
               startTick: currentTick,
-              untilTick: currentTick + 32,
+              untilTick: currentTick + popupTicks,
             };
             if (ev.kind === 'bell' && !playedBell) {
               playedBell = true;
@@ -2118,6 +2128,7 @@ class DerbyApp {
         isRacing: true,
         finished: atOrPastFinish,
         stumbleUntil: this.stumbleUntil,
+        hesitateUntil: this.hesitateUntil,
         crowdPopups: this.crowdPopups,
         winnerId: atOrPastFinish ? winnerId : undefined,
         timeScale: effectiveRate,

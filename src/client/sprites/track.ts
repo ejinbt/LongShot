@@ -366,6 +366,7 @@ export class RaceTrackRenderer {
       isRacing: boolean;
       finished: boolean;
       stumbleUntil?: Record<number, number>;
+      hesitateUntil?: Record<number, number>;
       crowdPopups?: Record<number, CrowdPopup>;
       winnerId?: number;
       showPhotoWire?: boolean;
@@ -504,16 +505,26 @@ export class RaceTrackRenderer {
 
       const pos = positions[i] || 0;
       const worldX = START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST;
-      const screenX = worldX - camX;
-      // Slight vertical lift so horses sit nicely centered in each 23px lane with 2.5D depth
+      const stumbleRem = opts.isRacing ? (opts.stumbleUntil?.[horse.id] || 0) - tick : 0;
+      const hesitateRem = opts.isRacing ? (opts.hesitateUntil?.[horse.id] || 0) - tick : 0;
+      const isStumbling = stumbleRem > 0;
+      const isHesitating = !isStumbling && hesitateRem > 0;
+
+      // For 'stumble': crisp parabolic hop; for 'hesitate': small recoil flinch; for bell cut-in: comic lift
       const isBellCutIn =
         (opts.cutIn?.kind === 'bell' && opts.cutIn.horseId === horse.id) ||
         opts.bellCutInHorseId === horse.id;
-      const screenY = TRACK_TOP + i * LANE_H - 3 - (isBellCutIn ? 4 : 0);
+      const stumbleHopY = isStumbling
+        ? Math.round(Math.sin(Math.min(1, stumbleRem / 14) * Math.PI) * 5)
+        : 0;
+      const flinchX = isHesitating ? (Math.floor(animTick) % 2 === 0 ? -1 : 1) : 0;
+      const flinchY = isHesitating ? 1 : 0;
+      const screenX = worldX - camX + flinchX;
+      // Slight vertical lift so horses sit nicely centered in each 23px lane with 2.5D depth
+      const screenY = TRACK_TOP + i * LANE_H - 3 - Math.max(stumbleHopY, flinchY, isBellCutIn ? 4 : 0);
 
       let kind: HorseFrameKind = 'idle';
       let frameIdx = 0;
-      const isStumbling = opts.isRacing && ((opts.stumbleUntil?.[horse.id] || 0) > tick);
 
       if (opts.isRacing && pos < 1000) {
         if (isStumbling) {
@@ -522,6 +533,10 @@ export class RaceTrackRenderer {
           if (Math.random() < 0.35 * timeScale) {
             this.spawnHoofParticles(worldX, screenY, true);
           }
+        } else if (isHesitating && hesitateRem > 4) {
+          // Brief flinch pose on the first beat of a bell hesitation, then right back into stride
+          kind = 'stumble';
+          frameIdx = 0;
         } else {
           kind = 'gallop';
           frameIdx = Math.floor((animTick + i * 2) / 2) % 6;
@@ -619,9 +634,10 @@ export class RaceTrackRenderer {
       // Crowd-moment pixel-art popup (bell ring or carrot surge) floating above the horse for ~1s
       if (showPopup && activePopup) {
         const age = Math.max(0, tick - activePopup.startTick);
+        const ageInt = Math.floor(age);
         const rise = Math.min(5, Math.floor(age * 0.9));
         const bob = age > 5 ? Math.round(Math.sin(age * 0.45)) : 0;
-        const shakeX = activePopup.kind === 'bell' && age < 16 ? (age % 2 === 0 ? -1 : 1) : 0;
+        const shakeX = activePopup.kind === 'bell' && age < 16 ? (ageInt % 2 === 0 ? -1 : 1) : 0;
         const bx = screenX + 15 + shakeX;
         const by = Math.max(4, screenY - 12 - rise + bob);
 
