@@ -187,7 +187,7 @@ Nothing extra to build: U3's `pace` sets the length. The server aims for about *
 to 40 s for a close finish** (short sprints come out a bit shorter, about 25 s) (tunable on our side). If you think a different length feels better, tell us
 the number; don't hard-code it in the client.
 
-### U9. Slow motion ONLY for close finishes (Ejin's decision, 28 Nov)
+### U9. Slow motion ONLY for close finishes
 **What:** no slow motion anywhere else in the race. The race plays at one steady pace with the legs at full
 gallop: it should look like a normal race, just on a longer course (keep about 25–35 s; scroll the track
 faster or make it longer instead of slowing the horses).
