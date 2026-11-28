@@ -127,7 +127,7 @@ menu.post('/stats', async (c) => {
       `Day ${day}: ${s.visitors} players, ${s.opens} opens · ${s.tips} tips (${pct(s.tips, players)} of players)` +
         ` · 🥕 ${s.carrots} 🔔 ${s.bells} none ${s.noAction}` +
         ` · results seen by ${seen} (${s.replayWatched} watched replay, ${s.replaySkipped} skipped, ${s.resultsSeen} not told)` +
-        ` · ${s.shares} shares · flair +${s.flairOn}/-${s.flairOff}` +
+        ` · ${s.shares} shares · ${s.joins} joined · flair +${s.flairOn}/-${s.flairOff}` +
         ` · shop ${s.styled} styled, ${s.named} named, ${s.haySpent} Hay spent · ${errors} errors`
     );
   }

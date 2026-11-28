@@ -210,6 +210,15 @@ hardcoded by id any more. **Full spec, fields and checklist: [horse-setup.md](ho
 
 ---
 
+### U11. "Join for tomorrow's race" on the results card (judging point 5: re-engagement)
+
+- One button on the results card: **"🔔 Join r/{subreddit} for tomorrow's race"**. Hide it when `/api/today`
+  has `joined: true`, and for logged-out players.
+- Tap → `POST /api/subscribe` (no body). Reply `{ ok: true, subreddit }` → swap the button for "✓ Joined, see you
+  tomorrow" next to the forecast. `{ ok: false, error }` → small toast, keep the button.
+- Reddit allows subscribing only on a tap: never call it automatically.
+- Done when: the button shows once per player, joins show in "Daily Derby usage stats" (`joined`).
+
 ## 4. Test fixtures (how you test without waiting for real races)
 
 `npm run fixtures` (in `src/tools/fixtures.ts`) runs the **real engine** on chosen seeds and writes

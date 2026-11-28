@@ -17,6 +17,7 @@ export type StatField =
   | 'replaySkipped' // tapped "Skip to results"
   | 'resultsSeen' // marked watched without saying how (older clients)
   | 'shares'
+  | 'joins' // players who joined the subreddit with the game's Join button
   | 'flairOn'
   | 'flairOff'
   | 'styled' // accessories bought in the Stable Shop
@@ -25,7 +26,7 @@ export type StatField =
 
 export const STAT_FIELDS: StatField[] = [
   'opens', 'visitors', 'tips', 'carrots', 'bells', 'noAction',
-  'replayWatched', 'replaySkipped', 'resultsSeen', 'shares', 'flairOn', 'flairOff',
+  'replayWatched', 'replaySkipped', 'resultsSeen', 'shares', 'joins', 'flairOn', 'flairOff',
   'styled', 'named', 'haySpent',
 ];
 

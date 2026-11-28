@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { context, redis } from '@devvit/web/server';
+import { context, reddit, redis } from '@devvit/web/server';
 import type { CrowdView, Leaderboard, RaceResult, Tip } from '../../shared/types.ts';
 import { crowdShares } from '../../shared/engine.ts';
 import { parseTip } from '../../shared/tip.ts';
@@ -27,7 +27,7 @@ api.get('/today', async (c) => {
   const day = await resolveDay(now);
   const userId = context.userId;
   // Everything after the day is independent: run it in parallel (this is the first call every post open makes).
-  const [card, resultCount, tipJson, watchedAt, nextSeed, , , isMod] = await Promise.all([
+  const [card, resultCount, tipJson, watchedAt, nextSeed, , , isMod, joinedAt] = await Promise.all([
     ensureCard(day, now),
     redis.exists(keys.result(day)),
     userId ? redis.hGet(keys.tips(day), userId) : undefined,
@@ -36,6 +36,7 @@ api.get('/today', async (c) => {
     count(day, 'opens'),
     userId ? countVisitor(day, userId) : undefined,
     userId ? isModerator() : false,
+    userId ? redis.hGet(keys.joined, userId) : undefined,
   ]);
   const hasResult = resultCount > 0;
   const myTip = parseStoredTip(tipJson);
@@ -50,7 +51,24 @@ api.get('/today', async (c) => {
     ...(watched !== undefined ? { watched } : {}),
     forecast,
     ...(isMod ? { isMod: true, pendingHorses: pending } : {}),
+    ...(joinedAt ? { joined: true } : {}),
   });
+});
+
+// POST /api/subscribe — the player tapped "Join r/… for tomorrow's race". Reddit allows this only on a tap.
+api.post('/subscribe', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ ok: false, error: 'Log in to join the subreddit.' }, 401);
+  try {
+    await reddit.subscribeToCurrentSubreddit(); // no-op if already subscribed
+  } catch (error) {
+    console.error('[subscribe] failed:', error);
+    return c.json({ ok: false, error: 'Could not join right now. Try again later.' }, 502);
+  }
+  await redis.hSet(keys.joined, { [userId]: String(Date.now()) });
+  const day = await resolveDay(Date.now());
+  await count(day, 'joins');
+  return c.json({ ok: true, subreddit: context.subredditName ?? null });
 });
 
 // POST /api/mod/horse-setup — the Mod Studio saves one horse (moderators only). Body: horseId, reset?, name?,

@@ -57,6 +57,8 @@ export interface RaceCard {
    * next race day (name, colours, eyes, boots, build). Empty or absent = nothing waiting.
    */
   pendingHorses?: PendingHorse[];
+  /** /api/today: true once this player joined the subreddit with the game's Join button (hide the button). */
+  joined?: boolean;
 }
 
 /** A horse as a moderator's saved setup will make it (no form: a renamed horse starts fresh). */
