@@ -113,6 +113,12 @@ export interface ReplayScript {
   moments: ReplayMoment[];
   /** Playback speed: `rate` ticks per 33 ms step, for ticks [from, to). Covers 0..frames.length. */
   pace: { from: number; to: number; rate: number }[];
+  /**
+   * Set only when the finish is close (winning margin under half a length, about 1 race in 7):
+   * the ONLY place for real slow motion and the zoom on the legs of the two horses at the line.
+   * Ticks [from, to] = the last few strides up to the winner crossing (to = finishTick).
+   */
+  closeFinish?: { from: number; to: number; horseIds: [number, number] };
 }
 
 /** What the crowd's carrots and bells actually did to one horse (only horses that got any). */

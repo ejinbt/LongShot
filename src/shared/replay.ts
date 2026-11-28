@@ -28,6 +28,10 @@ const TAIL_RATE = 3;
 const RATE_LIMITS: [number, number] = [0.15, 3];
 /** A margin under this many lengths is a photo finish (nose or short head). */
 const PHOTO_LENGTHS = 0.15;
+/** A finish closer than this (lengths) gets the slow-motion close-up on the two horses at the line. */
+const CLOSE_FINISH_LENGTHS = 0.5;
+/** The close-up covers the last ticks before the winner crosses (about the last 3 lengths). */
+const CLOSE_FINISH_TICKS = 12;
 /** Crowd cut-ins per race, at most. */
 const MAX_MOMENTS = 2;
 /** Places a moment changed are measured this many ticks later. */
@@ -61,7 +65,14 @@ export function buildReplay(input: ReplayInput): ReplayScript {
 
   const target = targetSeconds(margin.lengths);
   const pace = buildPace(phases, finishTick, last, target, photo);
-  return { finishTick, phases, ...(lastLeadChangeTick !== undefined ? { lastLeadChangeTick } : {}), photo, margin, moments, pace };
+  const closeFinish =
+    ranked.length > 1 && margin.lengths < CLOSE_FINISH_LENGTHS
+      ? { from: Math.max(0, finishTick - CLOSE_FINISH_TICKS), to: finishTick, horseIds: [input.horseIds[winner], input.horseIds[ranked[1]]] as [number, number] }
+      : undefined;
+  return {
+    finishTick, phases, ...(lastLeadChangeTick !== undefined ? { lastLeadChangeTick } : {}), photo, margin, moments, pace,
+    ...(closeFinish ? { closeFinish } : {}),
+  };
 }
 
 /** Seconds a replay takes to play with this pace (steps of STEP_MS). */

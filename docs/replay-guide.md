@@ -187,6 +187,21 @@ Nothing extra to build: U3's `pace` sets the length. The server aims for about *
 to 40 s for a close finish** (short sprints come out a bit shorter, about 25 s) (tunable on our side). If you think a different length feels better, tell us
 the number; don't hard-code it in the client.
 
+### U9. Slow motion ONLY for close finishes (Ejin's decision, 28 Nov)
+**What:** no slow motion anywhere else in the race. The race plays at one steady pace with the legs at full
+gallop: it should look like a normal race, just on a longer course (keep about 25–35 s; scroll the track
+faster or make it longer instead of slowing the horses).
+Real slow motion happens only when `replay.closeFinish` is set (winning margin under half a length, about
+1 race in 7; every PHOTO is one):
+- from tick `closeFinish.from` to `closeFinish.to` (the winner crossing): slow motion, legs slowed too,
+- zoom in on the legs of the two horses in `closeFinish.horseIds` (winner first) at the line,
+- then the PHOTO freeze if `replay.photo`, else straight to the result.
+Crowd cut-ins (`replay.moments`) keep their short hold and zoom, at normal leg speed.
+- [ ] `photo.json` / `myplace2.json`: slow motion + leg zoom on the two horses at the end, nowhere else.
+- [ ] `runaway.json`, `empty.json`: no slow motion at all.
+- [ ] It triggers on the real margin only, never because of the player's tip.
+- [ ] 🥕/🔔: small icon popping over the horse (as before), not a toast.
+
 ---
 
 ## 4. Test fixtures (how you test without waiting for real races)

@@ -74,3 +74,22 @@ test('crowd cut-ins: at most 2, each a real crowd moment with the right count', 
 test('a race with no players has no crowd cut-ins', () => {
   for (const seed of SEEDS.slice(0, 50)) assert.equal(race(seed).replay!.moments.length, 0);
 });
+
+test('closeFinish: only when the margin is under half a length, on the first two home', () => {
+  let close = 0;
+  for (const seed of SEEDS) {
+    const r = race(seed);
+    const s = r.replay!;
+    if (s.margin.lengths < 0.5) {
+      close++;
+      assert.ok(s.closeFinish, `seed ${seed}`);
+      assert.deepEqual(s.closeFinish!.horseIds, [r.order[0], r.order[1]]);
+      assert.equal(s.closeFinish!.to, s.finishTick);
+      assert.ok(s.closeFinish!.from < s.closeFinish!.to);
+    } else {
+      assert.equal(s.closeFinish, undefined, `seed ${seed}`);
+    }
+    if (s.photo) assert.ok(s.closeFinish, 'every photo is a close finish');
+  }
+  assert.ok(close > 0);
+});

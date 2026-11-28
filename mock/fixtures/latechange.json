@@ -2680,7 +2680,15 @@
      "to": 299,
      "rate": 3
     }
-   ]
+   ],
+   "closeFinish": {
+    "from": 239,
+    "to": 251,
+    "horseIds": [
+     4,
+     1
+    ]
+   }
   },
   "why": [
    "Lady Zoom has the speed and stamina for a mile.",

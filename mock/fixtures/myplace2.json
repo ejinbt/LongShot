@@ -2686,7 +2686,15 @@
      "to": 300,
      "rate": 3
     }
-   ]
+   ],
+   "closeFinish": {
+    "from": 220,
+    "to": 232,
+    "horseIds": [
+     1,
+     6
+    ]
+   }
   },
   "why": [
    "Duke Thunder had a good day.",
