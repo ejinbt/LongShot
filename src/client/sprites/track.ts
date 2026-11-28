@@ -22,18 +22,22 @@ export const CANVAS_H = 240;
 const TRACK_TOP = 88;
 const LANE_H = 23; // 6 lanes * 23 = 138px (Y = 88..226)
 const START_WORLD_X = 56;
-const RUN_WORLD_DIST = 1580; // Smooth ~5.7px/tick camera rush
+const RUN_WORLD_DIST = 2600; // Longer classic racecourse so steady 25-35s races scroll at crisp full-gallop speed
 const FINISH_WORLD_X = START_WORLD_X + RUN_WORLD_DIST;
 
-// Rhythmic stadium floodlight pylon world X positions along the course + flanking finish wire
+// Rhythmic stadium floodlight pylon world X positions along the full 2600px course + flanking finish wire
 const FLOODLIGHT_WORLD_XS = [
   START_WORLD_X + 26,
-  START_WORLD_X + 220,
-  START_WORLD_X + 430,
-  START_WORLD_X + 640,
-  START_WORLD_X + 850,
-  START_WORLD_X + 1060,
-  START_WORLD_X + 1270,
+  START_WORLD_X + 240,
+  START_WORLD_X + 470,
+  START_WORLD_X + 700,
+  START_WORLD_X + 930,
+  START_WORLD_X + 1160,
+  START_WORLD_X + 1390,
+  START_WORLD_X + 1620,
+  START_WORLD_X + 1850,
+  START_WORLD_X + 2080,
+  START_WORLD_X + 2310,
   FINISH_WORLD_X - 42,
   FINISH_WORLD_X + 36,
 ];
@@ -240,10 +244,11 @@ export class RaceTrackRenderer {
     const density = isLoud ? 0.92 : 0.52;
 
     this.spectators = [];
-    // Grandstand layer scrolls at 0.55x so total needed span is ~1400px
+    // Grandstand layer scrolls at 0.55x so span covers the entire 2600px course + viewport margin
+    const standSpan = Math.ceil(FINISH_WORLD_X * 0.55) + 600;
     for (let row = 0; row < 3; row++) {
       const step = 9;
-      for (let sx = 6; sx < 1420; sx += step) {
+      for (let sx = 6; sx < standSpan; sx += step) {
         if (rand() > density) continue;
         // Leave narrow gaps at wrought-iron pillars every 88px
         if (sx % 88 < 5 || sx % 88 > 83) continue;
@@ -263,9 +268,9 @@ export class RaceTrackRenderer {
       }
     }
 
-    // 2. Mud puddles & dry dirt specks across the entire 1800px track
+    // 2. Mud puddles & dry dirt specks across the entire 2600px track
     this.puddles = [];
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 72; i++) {
       this.puddles.push({
         x: START_WORLD_X + 60 + Math.floor(rand() * (RUN_WORLD_DIST - 80)),
         lane: Math.floor(rand() * 6),
@@ -276,7 +281,7 @@ export class RaceTrackRenderer {
     }
 
     this.specks = [];
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 400; i++) {
       this.specks.push({
         x: Math.floor(rand() * (FINISH_WORLD_X + 260)),
         y: TRACK_TOP + 3 + Math.floor(rand() * (LANE_H * 6 - 6)),
@@ -392,6 +397,8 @@ export class RaceTrackRenderer {
       dimOverlay?: number;
       /** Shows a tiny broadcast SLOW-MO bug inside the top cinema letterbox bar */
       showSlowMoBug?: boolean;
+      /** U9: Smooth telephoto zoom on the legs of the two battling horses at a close finish */
+      closeFinishZoom?: { amount: number; horseIds: [number, number] };
     }
   ) {
     ctx.imageSmoothingEnabled = false;
@@ -451,6 +458,43 @@ export class RaceTrackRenderer {
 
     ctx.save();
     ctx.scale(dprScale, dprScale);
+
+    // U9: Telephoto leg-level zoom strictly during a close finish (margin < 0.5 lengths)
+    const cfZoom = opts.closeFinishZoom;
+    if (cfZoom && cfZoom.amount > 0.005) {
+      const i0 = this.horses.findIndex((h) => h.id === cfZoom.horseIds[0]);
+      const i1 = this.horses.findIndex((h) => h.id === cfZoom.horseIds[1]);
+      if (i0 >= 0 && i1 >= 0) {
+        const p0 = positions[i0] || 0;
+        const p1 = positions[i1] || 0;
+        const s0x = START_WORLD_X - 24 + (p0 / 1000) * RUN_WORLD_DIST - camX;
+        const s1x = START_WORLD_X - 24 + (p1 / 1000) * RUN_WORLD_DIST - camX;
+        const s0y = TRACK_TOP + i0 * LANE_H - 3;
+        const s1y = TRACK_TOP + i1 * LANE_H - 3;
+
+        // Focus right on the pounding legs & hooves of the two horses meeting the finish wire
+        const avgLegX = (s0x + 20 + (s1x + 20)) / 2;
+        const finishScreenX = FINISH_WORLD_X - camX;
+        const rawFocalX = avgLegX * 0.65 + finishScreenX * 0.35;
+        const rawFocalY = (s0y + 16 + (s1y + 16)) / 2 - yCrop;
+
+        // Fit both horses' legs cleanly inside the frame even if they are in lanes 1 and 6
+        const laneSpanY = Math.abs(i0 - i1) * LANE_H + 34;
+        const usableH = Math.max(120, viewH - 26);
+        const maxFitZoom = Math.min(2.15, Math.max(1.45, usableH / Math.max(96, laneSpanY)));
+        const zoom = 1 + Math.max(0, Math.min(1, cfZoom.amount)) * (maxFitZoom - 1);
+
+        const halfW = this.viewW / (2 * zoom);
+        const halfH = viewH / (2 * zoom);
+        const clampedX = Math.max(halfW, Math.min(this.viewW - halfW, rawFocalX));
+        const clampedY = Math.max(halfH, Math.min(viewH - halfH, rawFocalY));
+
+        ctx.translate(this.viewW / 2, viewH / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-clampedX, -clampedY);
+      }
+    }
+
     if (yCrop > 0) ctx.translate(0, -yCrop);
 
     // 2. Sky & Banded Horizon (Y = 0..34)

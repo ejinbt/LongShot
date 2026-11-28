@@ -136,31 +136,33 @@ test('fixture smoke test: _expect matches fixture data across all 9 fixtures', (
   }
 });
 
-test('buildCinematicPace follows 5-stage curve: Start normal < Middle faster > Stretch slower > Wire slowest > Photo 0.25x', () => {
+test('U9: buildCinematicPace plays at one steady pace (25-35s) with slow-mo ONLY when replay.closeFinish is set', () => {
   for (const [name, fix] of loadFixtures()) {
     const replay = fix.result.replay;
     if (!replay) continue;
     const total = fix.result.frames.length;
     const pace = buildCinematicPace(replay, total);
-    assert.ok(pace && pace.length >= 4, `${name}: builds 5-stage cinematic pace`);
-    const startSeg = pace.find((s) => s.from === 0);
-    const middleSeg = pace.find((s) => s.from === replay.phases.order);
-    const stretchSeg = pace.find((s) => s.from === replay.phases.stretch);
-    const wireSeg = pace.find((s) => s.from === replay.phases.wire);
-    const finishEnd = Math.min(total, replay.finishTick + 1);
-    const finalPreWireSeg = pace.find((s) => s.to === finishEnd);
+    assert.ok(pace && pace.length >= 1, `${name}: builds U9 pace`);
 
-    assert.ok(startSeg && middleSeg && stretchSeg && wireSeg && finalPreWireSeg, `${name}: all stages present`);
-    assert.ok(middleSeg.rate > startSeg.rate, `${name}: middle (${middleSeg.rate}) faster than start (${startSeg.rate})`);
-    assert.ok(stretchSeg.rate < startSeg.rate, `${name}: stretch (${stretchSeg.rate}) slower than start (${startSeg.rate})`);
-    assert.ok(wireSeg.rate < stretchSeg.rate, `${name}: wire (${wireSeg.rate}) slower than stretch (${stretchSeg.rate})`);
-    if (replay.photo) {
-      assert.equal(finalPreWireSeg.rate, 0.25, `${name}: photo finish ends at 0.25x before PHOTO freeze`);
+    const finishEnd = Math.min(total, replay.finishTick + 1);
+    const preFinishSegs = pace.filter((s) => s.from < finishEnd);
+
+    if (replay.closeFinish) {
+      assert.equal(preFinishSegs.length, 2, `${name}: steady segment + closeFinish slow-mo segment`);
+      assert.equal(preFinishSegs[0].to, replay.closeFinish.from, `${name}: steady pace ends right at closeFinish.from`);
+      assert.equal(preFinishSegs[1].from, replay.closeFinish.from, `${name}: slow-mo starts at closeFinish.from`);
+      assert.equal(preFinishSegs[1].rate, replay.photo ? 0.12 : 0.15, `${name}: slow-mo rate matches photo flag`);
+      assert.ok(preFinishSegs[1].rate < preFinishSegs[0].rate, `${name}: closeFinish is slower than steady pace`);
     } else {
-      assert.equal(finalPreWireSeg.rate, 0.28, `${name}: non-photo finish ends at 0.28x`);
+      assert.equal(preFinishSegs.length, 1, `${name}: non-close race has ONE steady pace and NO slow motion`);
+      assert.equal(preFinishSegs[0].from, 0);
+      assert.equal(preFinishSegs[0].to, finishEnd);
     }
 
     const steps = totalStepsFor(pace, total);
+    const secs = (steps * REPLAY_STEP_MS) / 1000;
+    assert.ok(secs >= 24 && secs <= 35, `${name}: U9 duration ${secs.toFixed(1)}s within 25-35s target`);
+
     let prev = 0;
     for (let s = 0; s <= steps; s++) {
       const t = tickAt(s, pace, total);

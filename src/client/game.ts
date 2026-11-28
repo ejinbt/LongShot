@@ -1761,13 +1761,16 @@ class DerbyApp {
 
     const isCinemaReplay = mode === 'replay';
     const replay = this.resultData.replay;
-    // Live post-time race: brisk, natural normal speed (~15-18s, no slow-mo or cut-ins).
-    // Replay ("Watch the race" / "Watch again"): 30-40s cinema broadcast with brisk early gallop + clear stretch/wire slow-mo + cut-ins!
+    const closeFinish = isCinemaReplay ? replay?.closeFinish : undefined;
+    // Live post-time race: brisk steady gallop (~16-19s, no slow-mo or zoom).
+    // Replay (U9): steady full-gallop pace (~25-33s on the longer 2600px track);
+    // real slow motion + leg zoom ONLY when replay.closeFinish is set!
     const liveNormalPace =
-      frames.length > 0 ? [{ from: 0, to: frames.length, rate: 0.58 }] : undefined;
+      frames.length > 0 ? [{ from: 0, to: frames.length, rate: 0.45 }] : undefined;
     const activePace = isCinemaReplay
       ? buildCinematicPace(replay, frames.length) ?? liveNormalPace
       : liveNormalPace;
+    const baseSteadyRate = activePace?.[0]?.rate ?? 0.32;
     const cutInMoments = isCinemaReplay ? (replay?.moments ?? []).slice(0, 2) : [];
     const firedMoments = new Set<number>();
     const cutInCard = document.getElementById('cutin-card');
@@ -1804,7 +1807,8 @@ class DerbyApp {
     let lastFrameTime = performance.now();
     let hudUpdateAccum = 0;
     let currentDrama = 0;
-    let gateHoldMs = isCinemaReplay ? 900 : 350;
+    let closeZoomAmount = 0;
+    let gateHoldMs = isCinemaReplay ? 700 : 350;
     let gateBurstFired = false;
     let photoHoldState: {
       positions: number[];
@@ -1846,11 +1850,13 @@ class DerbyApp {
           isRacing: true,
           finished: true,
           stumbleUntil: this.stumbleUntil,
+          hesitateUntil: this.hesitateUntil,
           crowdPopups: this.crowdPopups,
           winnerId,
           showPhotoWire: true,
           wireSweepProgress: wireSweep,
           dramaIntensity: 0.9,
+          closeFinishZoom: closeFinish ? { amount: Math.max(closeZoomAmount, 0.95), horseIds: closeFinish.horseIds } : undefined,
           dt,
           timeScale: 0.25,
           animTick,
@@ -1885,9 +1891,9 @@ class DerbyApp {
         return;
       }
 
-      // Smooth cinema speed-ramp between pace segments (zero abrupt speed drops)
+      // Smooth transition into real slow motion ONLY at closeFinish (zero abrupt speed drops)
       const peek = exactTickAt(stepFloat, activePace, frames.length);
-      const rateAlpha = 1 - Math.exp(-5.0 * dt);
+      const rateAlpha = 1 - Math.exp(-6.0 * dt);
       smoothedRate += (peek.rate - smoothedRate) * rateAlpha;
 
       const rateRatio = smoothedRate / Math.max(0.05, peek.rate);
@@ -1896,14 +1902,12 @@ class DerbyApp {
       const { tick: exactTick } = exactTickAt(stepFloat, activePace, frames.length);
       const currentTick = Math.floor(exactTick);
 
-      // Sync leg gallop cadence proportionally to actual ground speed (quick start, fast middle, true slow-mo stretch/wire)
-      const activePhaseNow = phaseAtTick(currentTick, replay?.phases);
-      const effectiveRate = smoothedRate;
-      const isSlowMoStretch =
-        isCinemaReplay &&
-        (activePhaseNow === 'stretch' || activePhaseNow === 'wire') &&
-        smoothedRate <= 0.42;
-      const legSpeedMult = Math.max(0.26, Math.min(1.2, effectiveRate * 1.25));
+      // U9: Full gallop everywhere in the race; legs slow down ONLY during replay.closeFinish!
+      const inCloseFinish = Boolean(
+        closeFinish && exactTick >= closeFinish.from && exactTick <= closeFinish.to + 1
+      );
+      const slowRatio = inCloseFinish ? Math.max(0.26, Math.min(1, smoothedRate / Math.max(0.1, baseSteadyRate))) : 1;
+      const legSpeedMult = inCloseFinish ? Math.max(0.28, slowRatio * 0.92) : 1.05;
       animTick += dt * 30 * legSpeedMult;
 
       // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
@@ -1940,7 +1944,7 @@ class DerbyApp {
           if (ev.kind && targetHorseId !== undefined) {
             hasCrowdMoment = true;
             // Small icon popping over that horse for ~1 second in real time (no toast)
-            const popupTicks = Math.max(12, Math.round(30 * Math.max(0.35, effectiveRate)));
+            const popupTicks = Math.max(8, Math.round(30 * Math.max(0.25, smoothedRate)));
             this.crowdPopups[targetHorseId] = {
               kind: ev.kind,
               startTick: currentTick,
@@ -1995,18 +1999,15 @@ class DerbyApp {
         }
       }
 
-      let targetDrama = 0;
-      if (isCinemaReplay) {
-        const activePhase = phaseAtTick(currentTick, replay?.phases);
-        if (activePhase === 'wire') {
-          targetDrama = replay?.photo ? 0.9 : 0.55;
-        } else if (activePhase === 'stretch') {
-          targetDrama = 0.45;
-        }
-      }
-
-      const dramaAlpha = 1 - Math.exp(-8 * dt);
+      // U9: Cinema letterbox bars + leg zoom engage ONLY during replay.closeFinish (never on normal/runaway finishes!)
+      const isCloseFinishActive = Boolean(inCloseFinish && !atOrPastFinish);
+      const targetDrama = isCloseFinishActive ? 0.85 : 0;
+      const dramaAlpha = 1 - Math.exp(-7.5 * dt);
       currentDrama += (targetDrama - currentDrama) * dramaAlpha;
+
+      const targetCloseZoom = isCloseFinishActive ? 1 : 0;
+      const zoomAlpha = 1 - Math.exp(-(isCloseFinishActive ? 5.5 : 3.8) * dt);
+      closeZoomAmount += (targetCloseZoom - closeZoomAmount) * zoomAlpha;
 
       // Crossing the wire: capture telephoto print + trigger PHOTO freeze ONLY when replay.photo is true (or legacy fallback)
       if (atOrPastFinish && !flashFired) {
@@ -2068,11 +2069,15 @@ class DerbyApp {
         hesitateUntil: this.hesitateUntil,
         crowdPopups: this.crowdPopups,
         winnerId: atOrPastFinish ? winnerId : undefined,
-        timeScale: effectiveRate,
+        timeScale: slowRatio,
         dt,
         dramaIntensity: currentDrama,
+        closeFinishZoom:
+          closeFinish && closeZoomAmount > 0.005
+            ? { amount: closeZoomAmount, horseIds: closeFinish.horseIds }
+            : undefined,
         animTick,
-        showSlowMoBug: isSlowMoStretch && !atOrPastFinish,
+        showSlowMoBug: isCloseFinishActive,
       });
 
       // Update 6-horse running-order strip smoothly on live interpolated positions (U1)
@@ -2096,15 +2101,11 @@ class DerbyApp {
           const packVol = runningHorses >= 5 ? 1 : 0.35 + (runningHorses / 6) * 0.65;
           sound.setGallopVolume(packVol);
           sound.setGallopIntensity(atOrPastFinish ? 0.85 : progressPct / 100);
-          sound.setGallopSlowMo(
-            !atOrPastFinish && isCinemaReplay && effectiveRate < 0.45
-              ? Math.max(0.35, effectiveRate * 1.35)
-              : 1
-          );
+          sound.setGallopSlowMo(isCloseFinishActive ? Math.max(0.4, slowRatio * 1.1) : 1);
           sound.setCrowdCheerIntensity(
             atOrPastFinish
               ? Math.max(0.45, 0.35 + (runningHorses / 6) * 0.55)
-              : Math.min(1, progressPct / 100 + (isSlowMoStretch ? 0.25 : 0))
+              : Math.min(1, progressPct / 100 + (isCloseFinishActive ? 0.25 : 0))
           );
         }
         if (hudPhase) {

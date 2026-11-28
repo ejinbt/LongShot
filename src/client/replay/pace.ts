@@ -94,21 +94,20 @@ export function tickAt(
 }
 
 /**
- * Builds the 5-stage broadcast pace curve for Replay mode from real server ReplayScript phases:
- * - Start (gate -> order): normal speed (0.65x), a quick getaway
- * - Middle (order -> stretch): faster than normal (0.85x), cruising cleanly through the mid-race
- * - Final stretch (stretch -> wire): slower (0.34x photo / 0.38x clear), where races are won
- * - At the wire (wire -> finish): slowest (0.28x)
- * - Photo finish (last 8 ticks when replay.photo is true): extra slow (0.25x), followed by the PHOTO freeze
- * - Cool-down tail (finish -> end): smooth 1.15x gallop past the wire for the rest of the pack
- * Never alters positions, finish order, or finishTick.
+ * U9 Replay Pace Director:
+ * - No slow motion anywhere in a normal race: plays at ONE steady, natural full-gallop pace
+ *   across the longer 2600px course (~25-33s total, legs at full gallop).
+ * - Real slow motion happens ONLY when `replay.closeFinish` is set (margin under half a length):
+ *   from `closeFinish.from` to `closeFinish.to` (the winner crossing), slowed to 0.12x (photo)
+ *   or 0.15x (close non-photo), synced with slowed legs and the finish-line leg zoom.
+ * Uses only real server ReplayScript fields and never alters positions, order, or finishTick.
  */
 export function buildCinematicPace(
   replay: ReplayScript | undefined,
   totalTicks: number
 ): PaceSegment[] | undefined {
   if (!replay || totalTicks <= 0) return undefined;
-  const { phases, finishTick, photo } = replay;
+  const { finishTick, photo, closeFinish } = replay;
   const finishEnd = Math.min(totalTicks, finishTick + 1);
   const segs: PaceSegment[] = [];
 
@@ -118,35 +117,33 @@ export function buildCinematicPace(
     if (b > a) segs.push({ from: a, to: b, rate });
   };
 
-  const orderStart = Math.min(finishEnd, Math.max(0, phases.order));
-  const stretchStart = Math.min(finishEnd, Math.max(orderStart, phases.stretch));
-  const wireStart = Math.min(finishEnd, Math.max(stretchStart, phases.wire));
+  // Steady full-gallop pace targeting ~25s to the finish wire on the longer 2600px course
+  const steadyRate =
+    finishEnd > 0
+      ? Math.round(Math.max(0.27, Math.min(0.36, (finishEnd * REPLAY_STEP_MS) / 25000)) * 100) / 100
+      : 0.31;
 
-  // 1. Start (gate -> order): normal speed, quick getaway
-  pushSeg(0, orderStart, 0.65);
-
-  // 2. Middle (order -> stretch): faster than normal
-  pushSeg(orderStart, stretchStart, 0.85);
-
-  // 3. Final stretch (stretch -> wire): slower, where races are won
-  const stretchRate = photo ? 0.34 : 0.38;
-  pushSeg(stretchStart, wireStart, stretchRate);
-
-  // 4 & 5. At the wire: slowest (0.28x), and extra slow 0.25x for the last 8 ticks on a PHOTO finish
-  if (photo) {
-    const photoSlowTicks = 8;
-    const photoSlowFrom = Math.max(wireStart, finishEnd - photoSlowTicks);
-    if (photoSlowFrom > wireStart) {
-      pushSeg(wireStart, photoSlowFrom, 0.28);
+  if (closeFinish) {
+    const slowFrom = Math.max(0, Math.min(finishEnd, closeFinish.from));
+    const slowTo = Math.max(slowFrom, Math.min(finishEnd, closeFinish.to + 1));
+    // 1. Steady normal full-gallop pace right up to closeFinish.from (zero slow motion before the close finish)
+    pushSeg(0, slowFrom, steadyRate);
+    // 2. Real slow motion strictly across [closeFinish.from .. closeFinish.to]
+    const closeRate = photo ? 0.12 : 0.15;
+    pushSeg(slowFrom, slowTo, closeRate);
+    if (slowTo < finishEnd) {
+      pushSeg(slowTo, finishEnd, closeRate);
     }
-    pushSeg(photoSlowFrom, finishEnd, 0.25);
   } else {
-    pushSeg(wireStart, finishEnd, 0.28);
+    // Normal / runaway race: one steady full-gallop pace from gate to wire (no slow motion at all)
+    pushSeg(0, finishEnd, steadyRate);
   }
 
-  // Smooth gallop past the wire while the remaining horses finish
+  // Smooth gallop past the wire while the remaining horses finish (~2-3s)
   if (finishEnd < totalTicks) {
-    pushSeg(finishEnd, totalTicks, 1.15);
+    const tailTicks = totalTicks - finishEnd;
+    const tailRate = Math.round(Math.max(0.75, Math.min(1.4, (tailTicks * REPLAY_STEP_MS) / 2600)) * 100) / 100;
+    pushSeg(finishEnd, totalTicks, tailRate);
   }
 
   return segs.length > 0 ? segs : replay.pace;
