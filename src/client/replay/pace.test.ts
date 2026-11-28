@@ -136,21 +136,31 @@ test('fixture smoke test: _expect matches fixture data across all 9 fixtures', (
   }
 });
 
-test('buildCinematicPace keeps early/middle fluid (~0.5x), delivers unmistakable stretch/wire slow-mo, and hits 24-38s base duration', () => {
+test('buildCinematicPace follows 5-stage curve: Start normal < Middle faster > Stretch slower > Wire slowest > Photo 0.25x', () => {
   for (const [name, fix] of loadFixtures()) {
     const replay = fix.result.replay;
     if (!replay) continue;
     const total = fix.result.frames.length;
     const pace = buildCinematicPace(replay, total);
-    assert.ok(pace && pace.length >= 2, `${name}: builds cinematic pace`);
-    assert.ok(pace[0].rate >= 0.46 && pace[0].rate <= 0.58, `${name}: fluid early rate (${pace[0].rate})`);
+    assert.ok(pace && pace.length >= 4, `${name}: builds 5-stage cinematic pace`);
+    const startSeg = pace.find((s) => s.from === 0);
+    const middleSeg = pace.find((s) => s.from === replay.phases.order);
+    const stretchSeg = pace.find((s) => s.from === replay.phases.stretch);
     const wireSeg = pace.find((s) => s.from === replay.phases.wire);
-    if (wireSeg) {
-      assert.equal(wireSeg.rate, replay.photo ? 0.14 : 0.18, `${name}: wire slow-mo rate matches photo flag`);
+    const finishEnd = Math.min(total, replay.finishTick + 1);
+    const finalPreWireSeg = pace.find((s) => s.to === finishEnd);
+
+    assert.ok(startSeg && middleSeg && stretchSeg && wireSeg && finalPreWireSeg, `${name}: all stages present`);
+    assert.ok(middleSeg.rate > startSeg.rate, `${name}: middle (${middleSeg.rate}) faster than start (${startSeg.rate})`);
+    assert.ok(stretchSeg.rate < startSeg.rate, `${name}: stretch (${stretchSeg.rate}) slower than start (${startSeg.rate})`);
+    assert.ok(wireSeg.rate < stretchSeg.rate, `${name}: wire (${wireSeg.rate}) slower than stretch (${stretchSeg.rate})`);
+    if (replay.photo) {
+      assert.equal(finalPreWireSeg.rate, 0.25, `${name}: photo finish ends at 0.25x before PHOTO freeze`);
+    } else {
+      assert.equal(finalPreWireSeg.rate, 0.28, `${name}: non-photo finish ends at 0.28x`);
     }
+
     const steps = totalStepsFor(pace, total);
-    const baseSecs = (steps * REPLAY_STEP_MS) / 1000;
-    assert.ok(baseSecs >= 21 && baseSecs <= 36, `${name}: base cinema duration ${baseSecs.toFixed(1)}s (30-40s with intro/cut-ins/photo)`);
     let prev = 0;
     for (let s = 0; s <= steps; s++) {
       const t = tickAt(s, pace, total);

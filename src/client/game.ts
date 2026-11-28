@@ -1910,14 +1910,14 @@ class DerbyApp {
       const { tick: exactTick } = exactTickAt(stepFloat, activePace, frames.length);
       const currentTick = Math.floor(exactTick);
 
-      // Sync leg gallop cadence proportionally to actual ground speed (natural gallop in normal pace, true slow-mo in stretch/cut-ins)
+      // Sync leg gallop cadence proportionally to actual ground speed (quick start, fast middle, true slow-mo stretch/wire/cut-ins)
       const activePhaseNow = phaseAtTick(currentTick, replay?.phases);
       const effectiveRate = smoothedRate * smoothedCutInMult;
       const isSlowMoStretch =
         isCinemaReplay &&
         (activePhaseNow === 'stretch' || activePhaseNow === 'wire') &&
-        smoothedRate <= 0.34;
-      const legSpeedMult = Math.max(0.24, Math.min(1.15, effectiveRate * 1.45));
+        smoothedRate <= 0.42;
+      const legSpeedMult = Math.max(0.26, Math.min(1.2, effectiveRate * 1.25));
       animTick += dt * 30 * legSpeedMult;
 
       // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
@@ -2151,8 +2151,8 @@ class DerbyApp {
           sound.setGallopVolume(packVol);
           sound.setGallopIntensity(atOrPastFinish ? 0.85 : progressPct / 100);
           sound.setGallopSlowMo(
-            !atOrPastFinish && isCinemaReplay && effectiveRate < 0.38
-              ? Math.max(0.32, effectiveRate * 1.45)
+            !atOrPastFinish && isCinemaReplay && effectiveRate < 0.45
+              ? Math.max(0.35, effectiveRate * 1.35)
               : 1
           );
           sound.setCrowdCheerIntensity(

@@ -94,14 +94,14 @@ export function tickAt(
 }
 
 /**
- * Builds a fluid 30-40s broadcast pace curve for Replay mode:
- * - Brisk, fluid gallop (~0.48x-0.55x, zero gate crawl) from start through the backstretch (~11-12s)
- * - Unmistakable cinematic slow motion through the final stretch (0.20x-0.25x, ~7-9s)
- * - Ultra-dramatic wire slow motion (0.14x photo / 0.18x clear win, ~2.5-4s)
- * - Smooth winner cool-down gallop past the wire (~2.5-3s)
- * Combined with gate intro (0.9s), 1-2 Carrot/Bell cut-ins (+2.5-5s), and PHOTO freeze (+1.2s),
- * replays land cleanly in the 30-40s target window while staying fluid and natural.
- * Uses only real server ReplayScript fields (phases, finishTick, photo) and never alters positions or order.
+ * Builds the 5-stage broadcast pace curve for Replay mode from real server ReplayScript phases:
+ * - Start (gate -> order): normal speed (0.65x), a quick getaway
+ * - Middle (order -> stretch): faster than normal (0.85x), cruising cleanly through the mid-race
+ * - Final stretch (stretch -> wire): slower (0.34x photo / 0.38x clear), where races are won
+ * - At the wire (wire -> finish): slowest (0.28x)
+ * - Photo finish (last 8 ticks when replay.photo is true): extra slow (0.25x), followed by the PHOTO freeze
+ * - Cool-down tail (finish -> end): smooth 1.15x gallop past the wire for the rest of the pack
+ * Never alters positions, finish order, or finishTick.
  */
 export function buildCinematicPace(
   replay: ReplayScript | undefined,
@@ -118,30 +118,35 @@ export function buildCinematicPace(
     if (b > a) segs.push({ from: a, to: b, rate });
   };
 
-  const stretchStart = Math.min(finishEnd, Math.max(0, phases.stretch));
+  const orderStart = Math.min(finishEnd, Math.max(0, phases.order));
+  const stretchStart = Math.min(finishEnd, Math.max(orderStart, phases.stretch));
   const wireStart = Math.min(finishEnd, Math.max(stretchStart, phases.wire));
 
-  // Gear 1 (0 .. stretchStart): energetic, fluid gallop (~11-12s, bursts straight out of the gates)
-  const normalTicks = stretchStart;
-  const normalRate =
-    normalTicks > 0 ? Math.max(0.46, Math.min(0.58, (normalTicks * REPLAY_STEP_MS) / 11800)) : 0.52;
-  pushSeg(0, stretchStart, Math.round(normalRate * 100) / 100);
+  // 1. Start (gate -> order): normal speed, quick getaway
+  pushSeg(0, orderStart, 0.65);
 
-  // Gear 2 (stretchStart .. wireStart): unmistakable cinematic slow-mo surge (~7-9s)
-  const stretchTicks = Math.max(1, wireStart - stretchStart);
-  const stretchTargetMs = photo ? 9200 : 7600;
-  const stretchRate = Math.max(0.18, Math.min(0.28, (stretchTicks * REPLAY_STEP_MS) / stretchTargetMs));
-  pushSeg(stretchStart, wireStart, Math.round(stretchRate * 100) / 100);
+  // 2. Middle (order -> stretch): faster than normal
+  pushSeg(orderStart, stretchStart, 0.85);
 
-  // Gear 3 (wireStart .. finishEnd): ultra-dramatic slow-mo at the wire (~2.5-4s)
-  const wireRate = photo ? 0.14 : 0.18;
-  pushSeg(wireStart, finishEnd, wireRate);
+  // 3. Final stretch (stretch -> wire): slower, where races are won
+  const stretchRate = photo ? 0.34 : 0.38;
+  pushSeg(stretchStart, wireStart, stretchRate);
 
-  // Smooth winner gallop past the wire (~2.5-3s)
+  // 4 & 5. At the wire: slowest (0.28x), and extra slow 0.25x for the last 8 ticks on a PHOTO finish
+  if (photo) {
+    const photoSlowTicks = 8;
+    const photoSlowFrom = Math.max(wireStart, finishEnd - photoSlowTicks);
+    if (photoSlowFrom > wireStart) {
+      pushSeg(wireStart, photoSlowFrom, 0.28);
+    }
+    pushSeg(photoSlowFrom, finishEnd, 0.25);
+  } else {
+    pushSeg(wireStart, finishEnd, 0.28);
+  }
+
+  // Smooth gallop past the wire while the remaining horses finish
   if (finishEnd < totalTicks) {
-    const tailTicks = totalTicks - finishEnd;
-    const tailRate = Math.max(0.95, Math.min(1.6, (tailTicks * REPLAY_STEP_MS) / 2800));
-    pushSeg(finishEnd, totalTicks, Math.round(tailRate * 100) / 100);
+    pushSeg(finishEnd, totalTicks, 1.15);
   }
 
   return segs.length > 0 ? segs : replay.pace;
