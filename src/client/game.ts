@@ -781,6 +781,10 @@ class DerbyApp {
       sound.stopAllAmbience();
     }
 
+    if (screenId !== 'paddock') {
+      this.clearPaddockGuideUI();
+    }
+
     if (screenId === 'intro') {
       this.startIntroGateLoop();
     } else if (screenId === 'paddock') {
@@ -922,9 +926,34 @@ class DerbyApp {
       this.openShareConfirmModal();
     });
 
-    document.getElementById('btn-dismiss-coach')?.addEventListener('click', () => {
+    document.getElementById('btn-onboard-skip')?.addEventListener('click', () => {
       sound.playSwitchClick();
       this.dismissPaddockGuide();
+    });
+
+    document.getElementById('btn-onboard-next')?.addEventListener('click', () => {
+      sound.playButtonTap();
+      if (this.paddockGuideStep === 1) {
+        this.paddockGuideStep = 2;
+        this.renderPaddockGuide();
+      } else if (this.paddockGuideStep === 2) {
+        this.paddockGuideStep = 3;
+        this.renderPaddockGuide();
+      } else {
+        this.dismissPaddockGuide();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (this.paddockGuideStep > 0 && this.currentScreen === 'paddock') {
+        this.positionOnboardingSpotlight();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.paddockGuideStep > 0) {
+        this.dismissPaddockGuide();
+      }
     });
 
     document.getElementById('btn-join-subreddit')?.addEventListener('click', () => {
@@ -1218,7 +1247,14 @@ class DerbyApp {
     if (this.paddockGuideStep === 0) {
       this.paddockGuideStep = 1;
     }
-    this.renderPaddockGuide();
+    window.requestAnimationFrame(() => {
+      this.renderPaddockGuide();
+      window.setTimeout(() => {
+        if (this.paddockGuideStep > 0 && this.currentScreen === 'paddock') {
+          this.positionOnboardingSpotlight();
+        }
+      }, 360);
+    });
   }
 
   private advancePaddockGuide(nextStep: 2 | 3) {
@@ -1240,41 +1276,146 @@ class DerbyApp {
   }
 
   private clearPaddockGuideUI() {
-    document.getElementById('paddock-coach-strip')?.classList.add('hidden');
-    document.getElementById('selector-rail')?.classList.remove('coach-focus');
-    document.getElementById('action-toggles')?.classList.remove('coach-focus');
-    document.getElementById('btn-lock-tip')?.classList.remove('coach-focus');
+    document.getElementById('onboarding-spotlight')?.classList.add('hidden');
   }
 
   private renderPaddockGuide() {
-    const strip = document.getElementById('paddock-coach-strip');
-    const badge = document.getElementById('coach-step-badge');
-    const text = document.getElementById('coach-text');
-    const rail = document.getElementById('selector-rail');
-    const toggles = document.getElementById('action-toggles');
-    const lockBtn = document.getElementById('btn-lock-tip');
-    if (!strip || !badge || !text) return;
+    const overlay = document.getElementById('onboarding-spotlight');
+    const stepPill = document.getElementById('onboard-step-pill');
+    const titleEl = document.getElementById('onboard-title');
+    const descEl = document.getElementById('onboard-desc');
+    const hintEl = document.getElementById('onboard-tap-hint');
+    const nextBtn = document.getElementById('btn-onboard-next');
+    if (!overlay || !stepPill || !titleEl || !descEl || !hintEl || !nextBtn) return;
 
-    if (this.paddockGuideStep === 0 || this.lockedTip || this.isRaceClosed() || this.isRaceFinished()) {
+    if (
+      this.paddockGuideStep === 0 ||
+      this.currentScreen !== 'paddock' ||
+      this.lockedTip ||
+      this.isRaceClosed() ||
+      this.isRaceFinished()
+    ) {
       this.clearPaddockGuideUI();
       return;
     }
 
-    strip.classList.remove('hidden');
-    rail?.classList.toggle('coach-focus', this.paddockGuideStep === 1);
-    toggles?.classList.toggle('coach-focus', this.paddockGuideStep === 2);
-    lockBtn?.classList.toggle('coach-focus', this.paddockGuideStep === 3);
-
     if (this.paddockGuideStep === 1) {
-      badge.textContent = '1/3';
-      text.textContent = 'Tap any horse below to compare Speed, Stamina & track fit.';
+      stepPill.textContent = 'STEP 1 OF 3';
+      titleEl.textContent = 'Pick Your Winner';
+      descEl.textContent =
+        'Tap any of the 6 runners above to inspect their Speed, Stamina, and track fit. Underdog winners pay far more points.';
+      hintEl.textContent = 'Tap a highlighted horse or Next';
+      nextBtn.textContent = 'Next';
     } else if (this.paddockGuideStep === 2) {
-      badge.textContent = '2/3';
-      text.textContent = 'Optional edge: Carrot boosts your horse, Bell slows a rival.';
+      stepPill.textContent = 'STEP 2 OF 3';
+      titleEl.textContent = 'Play a Free Edge (Optional)';
+      descEl.textContent =
+        'Feed a Carrot to boost your horse late, or ring a Bell to rattle a rival. Adding an edge is completely free.';
+      hintEl.textContent = 'Tap Carrot / Bell or Next';
+      nextBtn.textContent = 'Next';
     } else {
-      badge.textContent = '3/3';
-      text.textContent = 'Tap Back below to lock your daily pick before gates close.';
+      stepPill.textContent = 'STEP 3 OF 3';
+      titleEl.textContent = 'Lock In Your Daily Tip';
+      descEl.textContent =
+        'Tap Back below to print your daily ticket. Come back when the gates open at 00:00 UTC to watch the race!';
+      hintEl.textContent = 'Tap Back to tip or finish guide';
+      nextBtn.textContent = "Got it, Let's Play";
     }
+
+    overlay.classList.remove('hidden');
+    window.requestAnimationFrame(() => this.positionOnboardingSpotlight());
+  }
+
+  private positionOnboardingSpotlight() {
+    const overlay = document.getElementById('onboarding-spotlight');
+    const topPane = document.getElementById('onboard-blur-top');
+    const bottomPane = document.getElementById('onboard-blur-bottom');
+    const leftPane = document.getElementById('onboard-blur-left');
+    const rightPane = document.getElementById('onboard-blur-right');
+    const ring = document.getElementById('onboard-focus-ring');
+    const dialog = document.getElementById('onboard-dialog');
+    if (!overlay || overlay.classList.contains('hidden') || !topPane || !bottomPane || !leftPane || !rightPane || !ring || !dialog) {
+      return;
+    }
+
+    const targetId =
+      this.paddockGuideStep === 1
+        ? 'selector-rail'
+        : this.paddockGuideStep === 2
+          ? 'action-toggles'
+          : 'btn-lock-tip';
+    const target = document.getElementById(targetId);
+    if (!target) return;
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+    const r = target.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = 6;
+
+    const hx1 = Math.max(0, Math.round(r.left - pad));
+    const hy1 = Math.max(0, Math.round(r.top - pad));
+    const hx2 = Math.min(vw, Math.round(r.right + pad));
+    const hy2 = Math.min(vh, Math.round(r.bottom + pad));
+
+    // Four blurred scrim panes around the crisp cutout hole
+    Object.assign(topPane.style, {
+      top: '0px',
+      left: '0px',
+      width: `${vw}px`,
+      height: `${hy1}px`,
+    });
+    Object.assign(bottomPane.style, {
+      top: `${hy2}px`,
+      left: '0px',
+      width: `${vw}px`,
+      height: `${Math.max(0, vh - hy2)}px`,
+    });
+    Object.assign(leftPane.style, {
+      top: `${hy1}px`,
+      left: '0px',
+      width: `${hx1}px`,
+      height: `${Math.max(0, hy2 - hy1)}px`,
+    });
+    Object.assign(rightPane.style, {
+      top: `${hy1}px`,
+      left: `${hx2}px`,
+      width: `${Math.max(0, vw - hx2)}px`,
+      height: `${Math.max(0, hy2 - hy1)}px`,
+    });
+
+    // Crisp focus ring directly around the highlighted UI target
+    Object.assign(ring.style, {
+      top: `${hy1}px`,
+      left: `${hx1}px`,
+      width: `${Math.max(0, hx2 - hx1)}px`,
+      height: `${Math.max(0, hy2 - hy1)}px`,
+    });
+
+    // Center the onboarding card inside the middle of the game without obscuring the highlighted element
+    const dRect = dialog.getBoundingClientRect();
+    const dh = dRect.height || 160;
+    const margin = 12;
+    const idealTop = Math.round((vh - dh) / 2);
+
+    let chosenTop = idealTop;
+    const overlapsHole = idealTop < hy2 + margin && idealTop + dh > hy1 - margin;
+    if (overlapsHole) {
+      const spaceAbove = hy1 - margin * 2;
+      const spaceBelow = vh - hy2 - margin * 2;
+      if (spaceBelow >= dh && (hy1 + hy2) / 2 < vh / 2) {
+        chosenTop = hy2 + margin;
+      } else if (spaceAbove >= dh) {
+        chosenTop = hy1 - dh - margin;
+      } else if (spaceBelow >= spaceAbove) {
+        chosenTop = Math.min(vh - dh - margin, hy2 + margin);
+      } else {
+        chosenTop = Math.max(margin, hy1 - dh - margin);
+      }
+    }
+
+    chosenTop = Math.max(margin, Math.min(vh - dh - margin, Math.round(chosenTop)));
+    dialog.style.top = `${chosenTop}px`;
   }
 
   private renderSpotlightHero(animate = false) {

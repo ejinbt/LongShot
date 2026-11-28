@@ -207,15 +207,6 @@
              SCREEN 2: HORSE SELECTION (PADDOCK SPOTLIGHT - DEFAULT START)
              ============================================== -->
         <section class="game-screen active" id="screen-paddock" aria-label="Select Your Horse">
-          <!-- Non-Blocking Contextual Onboarding Hint (First visit only, dismissible anytime) -->
-          <div class="paddock-coach-strip hidden" id="paddock-coach-strip" role="region" aria-label="Quick start guide">
-            <div class="coach-copy">
-              <span class="coach-step-badge" id="coach-step-badge">1/3</span>
-              <span class="coach-text" id="coach-text">Tap any horse below to check stats, track fit, and pick your winner.</span>
-            </div>
-            <button id="btn-dismiss-coach" class="coach-dismiss-btn" type="button" aria-label="Dismiss quick guide">Got it</button>
-          </div>
-
           <!-- Today's Story Headlines Plaque (U7 — hidden when card.headlines is absent) -->
           <div class="paddock-headlines hidden" id="paddock-headlines" aria-label="Today's race storylines">
             <span class="headlines-tag">STORY</span>
@@ -932,6 +923,27 @@
             <button type="button" class="btn-outline mod-btn-reset" id="btn-mod-reset-slot">Reset Slot</button>
             <span class="mod-footer-note" id="mod-studio-status">Changes apply immediately in local preview</span>
             <button type="button" class="btn-crimson mod-btn-save" id="btn-mod-save-slot">Save Horse</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- First-Time Centered Spotlight & Blur Onboarding -->
+      <div class="onboard-layer hidden" id="onboarding-spotlight" role="dialog" aria-modal="false" aria-labelledby="onboard-title">
+        <div class="onboard-blur-pane" id="onboard-blur-top" aria-hidden="true"></div>
+        <div class="onboard-blur-pane" id="onboard-blur-bottom" aria-hidden="true"></div>
+        <div class="onboard-blur-pane" id="onboard-blur-left" aria-hidden="true"></div>
+        <div class="onboard-blur-pane" id="onboard-blur-right" aria-hidden="true"></div>
+        <div class="onboard-focus-ring" id="onboard-focus-ring" aria-hidden="true"></div>
+        <div class="onboard-dialog" id="onboard-dialog">
+          <div class="onboard-dialog-top">
+            <span class="onboard-step-pill" id="onboard-step-pill">STEP 1 OF 3</span>
+            <button type="button" class="onboard-skip-btn" id="btn-onboard-skip">Skip</button>
+          </div>
+          <h3 class="onboard-title" id="onboard-title">1. Pick Your Horse</h3>
+          <p class="onboard-desc" id="onboard-desc">Tap any runner above to check Speed, Stamina, and track fit. Long-shot winners pay far more points.</p>
+          <div class="onboard-actions">
+            <span class="onboard-tap-hint" id="onboard-tap-hint">Tap a highlighted runner or Next</span>
+            <button type="button" class="btn-crimson-sm btn-sheen" id="btn-onboard-next">Next</button>
           </div>
         </div>
       </div>

@@ -6573,73 +6573,127 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
 }
 
 /* =========================================================
-   NON-BLOCKING PADDOCK CONTEXTUAL FOCUS GUIDE
+   FIRST-VISIT CENTERED SPOTLIGHT & BLUR ONBOARDING
    ========================================================= */
-.paddock-coach-strip {
+.onboard-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+}
+
+.onboard-blur-pane {
+  position: fixed;
+  background: rgba(14, 11, 8, 0.62);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  pointer-events: auto;
+  transition:
+    top 0.22s var(--spring-settle),
+    left 0.22s var(--spring-settle),
+    width 0.22s var(--spring-settle),
+    height 0.22s var(--spring-settle);
+}
+
+.onboard-focus-ring {
+  position: fixed;
+  border: 2.5px solid #DFB04C;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 2px rgba(20, 16, 13, 0.55),
+    0 0 18px rgba(223, 176, 76, 0.58);
+  pointer-events: none;
+  transition:
+    top 0.22s var(--spring-settle),
+    left 0.22s var(--spring-settle),
+    width 0.22s var(--spring-settle),
+    height 0.22s var(--spring-settle);
+}
+
+.onboard-dialog {
+  position: fixed;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: min(360px, calc(100vw - 24px));
+  background: var(--card-bg);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow:
+    0 12px 32px rgba(12, 10, 8, 0.55),
+    0 4px 0 var(--card-shadow);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: auto;
+  z-index: 68;
+  animation: stampPop 0.22s var(--spring-snappy) both;
+}
+
+.onboard-dialog-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 5px 9px;
-  margin-bottom: 4px;
-  background: var(--highlight-bg);
-  border: 1.5px solid var(--highlight-border);
-  border-radius: 7px;
-  color: var(--ink);
-  flex-shrink: 0;
-  animation: stampPop 0.2s var(--spring-snappy) both;
 }
 
-.coach-copy {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.coach-step-badge {
-  flex-shrink: 0;
-  padding: 1px 5px;
+.onboard-step-pill {
+  padding: 2px 7px;
   border-radius: 4px;
   background: var(--ink);
   color: #FAF6EC;
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
-.coach-text {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.25;
-}
-
-.coach-dismiss-btn {
-  flex-shrink: 0;
-  padding: 3px 8px;
-  border: 1px solid var(--ink);
-  border-radius: 5px;
-  background: var(--card-bg);
-  color: var(--ink);
+.onboard-skip-btn {
+  background: none;
+  border: none;
+  padding: 2px 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
+  color: var(--muted);
+  text-decoration: underline;
   cursor: pointer;
 }
 
-.coach-dismiss-btn:hover {
-  background: var(--card-soft);
+.onboard-skip-btn:hover {
+  color: var(--crimson);
 }
 
-#selector-rail.coach-focus,
-#action-toggles.coach-focus,
-#btn-lock-tip.coach-focus {
-  outline: 2.5px solid var(--brass);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(223, 176, 76, 0.24);
-  border-radius: 8px;
+.onboard-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.onboard-desc {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.onboard-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--card-lip);
+}
+
+.onboard-tap-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--brass-dim);
 }
 
 /* =========================================================
@@ -6710,13 +6764,17 @@ body:has(#local-dev-clear-storage) .app-stage {
     font-size: 10px;
   }
 
-  .paddock-coach-strip {
-    padding: 3px 8px;
-    margin-bottom: 3px;
+  .onboard-dialog {
+    padding: 10px 12px;
+    gap: 5px;
   }
 
-  .coach-text {
-    font-size: 10.5px;
+  .onboard-title {
+    font-size: 15px;
+  }
+
+  .onboard-desc {
+    font-size: 11.5px;
   }
 
   .join-prompt-strip {
@@ -6790,22 +6848,73 @@ body:has(#local-dev-clear-storage) .app-stage {
     gap: 4px;
   }
 
-  .paddock-coach-strip {
-    padding: 4px 7px;
-    gap: 6px;
+  .onboard-dialog {
+    width: calc(100vw - 16px);
+    padding: 10px 11px;
   }
 
-  .coach-text {
-    font-size: 10.5px;
+  .onboard-title {
+    font-size: 15px;
+  }
+
+  .onboard-desc {
+    font-size: 11.5px;
+  }
+
+  .onboard-tap-hint {
+    font-size: 9.5px;
   }
 
   .spotlight-body {
-    padding: 7px 8px;
-    gap: 5px;
+    padding: 5px 8px;
+    gap: 4px;
+  }
+
+  .spotlight-hero {
+    gap: 7px;
+  }
+
+  .spotlight-portrait {
+    width: 44px;
+    height: 44px;
   }
 
   .spot-name {
-    font-size: 16px;
+    font-size: 15.5px;
+  }
+
+  .spot-bio {
+    -webkit-line-clamp: 1;
+    margin: 2px 4px;
+    font-size: 11px;
+  }
+
+  .spot-crowd-bar {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+
+  .spot-stats-edges-wrap {
+    gap: 4px;
+  }
+
+  .spot-traits-grid {
+    gap: 4px;
+  }
+
+  .spot-trait-box {
+    padding: 3px 6px;
+  }
+
+  .action-chip {
+    min-height: 29px;
+    padding: 3px 6px;
+    font-size: 10.5px;
+  }
+
+  .spot-action-panel {
+    padding: 5px 8px 6px;
+    gap: 4px;
   }
 
   .results-actions {
