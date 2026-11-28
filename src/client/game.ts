@@ -79,6 +79,7 @@ const SCREEN_ORDER: ScreenId[] = ['intro', 'paddock', 'race', 'results'];
 const STORAGE_THEME_KEY = 'daily_derby_theme_v1';
 const STORAGE_SKIP_INTRO_KEY = 'daily_derby_skip_intro_v1';
 const STORAGE_OPEN_AFTER_EXPAND_KEY = 'daily_derby_open_after_expand_v1';
+const STORAGE_PADDOCK_GUIDE_DONE_KEY = 'daily_derby_paddock_guide_v1';
 
 class DerbyApp {
   private todayData!: RaceCard;
@@ -88,14 +89,18 @@ class DerbyApp {
 
   private webViewMode: 'inline' | 'expanded' = 'inline';
   private requestExpandedModeFn: ((event: MouseEvent, entry: string) => void) | null = null;
+  private navigateToFn: ((url: string) => void) | null = null;
 
-  private currentScreen: ScreenId = 'intro';
+  private currentScreen: ScreenId = 'paddock';
   private selectedHorseId = 1;
   private actionKind: 'carrot' | 'bell' | null = null;
   private bellTargetId: number | null = null;
   private lockedTip: Tip | null = null;
   private userBasePoints = 0;
   private userHandle = 'Tipster';
+  private subredditName = 'DailyDerby';
+  private creatorHandle = 'u/dailyderby';
+  private paddockGuideStep: 0 | 1 | 2 | 3 = 0;
   private standingsTab: 'players' | 'horses' = 'players';
   private activeVisualTrack: VisualTrack = 'dry';
   private stableState: StableState = { hay: 0, day: 1, horses: {}, available: false };
@@ -177,7 +182,6 @@ class DerbyApp {
       document.getElementById('loading-curtain')?.classList.add('done');
     }, 340);
 
-    const skipIntro = localStorage.getItem(STORAGE_SKIP_INTRO_KEY) === 'true';
     if (this.todayData.status === 'finished') {
       if (this.todayData.watched === true) {
         this.hasWatchedOfficialFinish = true;
@@ -200,10 +204,8 @@ class DerbyApp {
       this.selectedHorseId = this.lockedTip.horseId;
       this.refreshLockedBannerAndRail();
       this.showScreen('race', { autoStartRace: false });
-    } else if (skipIntro) {
-      this.showScreen('paddock');
     } else {
-      this.showScreen('intro');
+      this.showScreen('paddock');
     }
 
     // If the player tapped Stable Shop from inline mode to expand full screen, open it immediately
@@ -653,19 +655,77 @@ class DerbyApp {
     this.refreshShareButtonLabel();
     this.refreshHayUI();
 
-    // Prefer live Reddit Devvit username when running inside Reddit host
+    const cardMeta = this.todayData as RaceCard & {
+      subreddit?: string;
+      creator?: string;
+      by?: string;
+    };
+    if (typeof cardMeta.subreddit === 'string' && cardMeta.subreddit.trim()) {
+      this.subredditName = cardMeta.subreddit.trim().replace(/^r\//i, '');
+    }
+    const rawCreator = cardMeta.creator ?? cardMeta.by;
+    if (typeof rawCreator === 'string' && rawCreator.trim()) {
+      const cleanCreator = rawCreator.trim().replace(/^u\//i, '');
+      this.creatorHandle = `u/${cleanCreator}`;
+    }
+    this.refreshClubMetaStrip();
+
+    // Prefer live Reddit Devvit username, subreddit, and navigateTo when running inside Reddit host
     void import('@devvit/web/client')
       .then((mod) => {
-        const ctx = (mod as { context?: { username?: string } }).context;
+        const client = mod as {
+          context?: { username?: string; subredditName?: string };
+          navigateTo?: (url: string) => void;
+        };
+        if (typeof client.navigateTo === 'function') {
+          this.navigateToFn = client.navigateTo;
+        }
+        const ctx = client.context;
         if (ctx?.username && typeof ctx.username === 'string') {
           this.userHandle = `u/${ctx.username}`;
           if (userEl) userEl.textContent = this.userHandle;
           this.refreshShareButtonLabel();
         }
+        if (ctx?.subredditName && typeof ctx.subredditName === 'string') {
+          this.subredditName = ctx.subredditName.replace(/^r\//i, '');
+        }
+        this.refreshClubMetaStrip();
       })
       .catch(() => {
         // Running outside Reddit Devvit host
       });
+  }
+
+  private refreshClubMetaStrip() {
+    if (!this.todayData) return;
+    const dayStr = String(this.todayData.day).padStart(2, '0');
+    const dateStr = this.todayData.dateUtc || new Date().toISOString().slice(0, 10);
+    const dayDateEl = document.getElementById('meta-day-date');
+    const attrEl = document.getElementById('meta-attribution');
+    const ptsEl = document.getElementById('meta-points-stat');
+    const streakEl = document.getElementById('meta-streak-stat');
+    const joinTextEl = document.getElementById('join-subreddit-text');
+    const joinBtnEl = document.getElementById('btn-join-subreddit');
+
+    if (dayDateEl) {
+      dayDateEl.textContent = `DAY ${dayStr} · ${dateStr} UTC`;
+    }
+    if (attrEl) {
+      attrEl.textContent = `by ${this.creatorHandle} · r/${this.subredditName}`;
+    }
+    if (ptsEl) {
+      ptsEl.textContent = `${this.userBasePoints} pts`;
+    }
+    if (streakEl) {
+      const streak = typeof this.stableState?.streak === 'number' ? this.stableState.streak : 0;
+      streakEl.textContent = `${streak}d streak`;
+    }
+    if (joinTextEl) {
+      joinTextEl.textContent = `Join r/${this.subredditName} for tomorrow's race`;
+    }
+    if (joinBtnEl && !joinBtnEl.classList.contains('is-joined')) {
+      joinBtnEl.textContent = `Join r/${this.subredditName}`;
+    }
   }
 
   private refreshShareButtonLabel() {
@@ -727,6 +787,7 @@ class DerbyApp {
       this.refreshLockedBannerAndRail();
       this.renderSpotlightHero(true);
       this.startPaddockGallopLoop();
+      this.initPaddockGuide();
     } else if (screenId === 'race') {
       this.syncRaceCanvasResolution();
       window.requestAnimationFrame(() => {
@@ -861,6 +922,28 @@ class DerbyApp {
       this.openShareConfirmModal();
     });
 
+    document.getElementById('btn-dismiss-coach')?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      this.dismissPaddockGuide();
+    });
+
+    document.getElementById('btn-join-subreddit')?.addEventListener('click', () => {
+      sound.playButtonTap();
+      const subUrl = `https://www.reddit.com/r/${encodeURIComponent(this.subredditName)}/`;
+      const btn = document.getElementById('btn-join-subreddit');
+      if (this.navigateToFn && !IS_MOCK_MODE) {
+        this.navigateToFn(subUrl);
+      } else if (IS_MOCK_MODE) {
+        if (btn) {
+          btn.classList.add('is-joined');
+          btn.textContent = `Joined r/${this.subredditName}`;
+        }
+        this.showToast(`Local preview: opens r/${this.subredditName} on Reddit`);
+      } else {
+        window.open(subUrl, '_blank', 'noopener,noreferrer');
+      }
+    });
+
     document.getElementById('btn-report-problem')?.addEventListener('click', () => {
       sound.playSwitchClick();
       void this.openModmailReport();
@@ -962,6 +1045,7 @@ class DerbyApp {
           t.setAttribute('aria-selected', String(isAct));
         });
         this.renderSpotlightHero(true);
+        this.advancePaddockGuide(2);
       });
 
       rail.appendChild(tile);
@@ -1088,6 +1172,7 @@ class DerbyApp {
       } else {
         sound.playSwitchClick();
       }
+      this.advancePaddockGuide(3);
     });
 
     btnBell?.addEventListener('click', () => {
@@ -1109,11 +1194,87 @@ class DerbyApp {
       } else {
         sound.playSwitchClick();
       }
+      this.advancePaddockGuide(3);
     });
 
     btnLock?.addEventListener('click', async () => {
       await this.confirmAndLockTip();
     });
+  }
+
+  private isPaddockGuideDone(): boolean {
+    try {
+      return window.localStorage.getItem(STORAGE_PADDOCK_GUIDE_DONE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  private initPaddockGuide() {
+    if (this.lockedTip || this.isRaceClosed() || this.isRaceFinished() || this.isPaddockGuideDone()) {
+      this.clearPaddockGuideUI();
+      return;
+    }
+    if (this.paddockGuideStep === 0) {
+      this.paddockGuideStep = 1;
+    }
+    this.renderPaddockGuide();
+  }
+
+  private advancePaddockGuide(nextStep: 2 | 3) {
+    if (this.paddockGuideStep === 0 || this.isPaddockGuideDone() || this.lockedTip) return;
+    if (nextStep > this.paddockGuideStep) {
+      this.paddockGuideStep = nextStep;
+      this.renderPaddockGuide();
+    }
+  }
+
+  private dismissPaddockGuide() {
+    this.paddockGuideStep = 0;
+    try {
+      window.localStorage.setItem(STORAGE_PADDOCK_GUIDE_DONE_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+    this.clearPaddockGuideUI();
+  }
+
+  private clearPaddockGuideUI() {
+    document.getElementById('paddock-coach-strip')?.classList.add('hidden');
+    document.getElementById('selector-rail')?.classList.remove('coach-focus');
+    document.getElementById('action-toggles')?.classList.remove('coach-focus');
+    document.getElementById('btn-lock-tip')?.classList.remove('coach-focus');
+  }
+
+  private renderPaddockGuide() {
+    const strip = document.getElementById('paddock-coach-strip');
+    const badge = document.getElementById('coach-step-badge');
+    const text = document.getElementById('coach-text');
+    const rail = document.getElementById('selector-rail');
+    const toggles = document.getElementById('action-toggles');
+    const lockBtn = document.getElementById('btn-lock-tip');
+    if (!strip || !badge || !text) return;
+
+    if (this.paddockGuideStep === 0 || this.lockedTip || this.isRaceClosed() || this.isRaceFinished()) {
+      this.clearPaddockGuideUI();
+      return;
+    }
+
+    strip.classList.remove('hidden');
+    rail?.classList.toggle('coach-focus', this.paddockGuideStep === 1);
+    toggles?.classList.toggle('coach-focus', this.paddockGuideStep === 2);
+    lockBtn?.classList.toggle('coach-focus', this.paddockGuideStep === 3);
+
+    if (this.paddockGuideStep === 1) {
+      badge.textContent = '1/3';
+      text.textContent = 'Tap any horse below to compare Speed, Stamina & track fit.';
+    } else if (this.paddockGuideStep === 2) {
+      badge.textContent = '2/3';
+      text.textContent = 'Optional edge: Carrot boosts your horse, Bell slows a rival.';
+    } else {
+      badge.textContent = '3/3';
+      text.textContent = 'Tap Back below to lock your daily pick before gates close.';
+    }
   }
 
   private renderSpotlightHero(animate = false) {
@@ -1425,6 +1586,7 @@ class DerbyApp {
     }
 
     this.lockedTip = candidateTip;
+    this.dismissPaddockGuide();
     const prevHay = this.stableState.hay;
     if (IS_MOCK_MODE) {
       this.savePersistedTip(this.todayData.day, this.lockedTip);
@@ -1598,7 +1760,7 @@ class DerbyApp {
       changeTipBtn.textContent = 'Paddock';
     }
     if (startNowBtn) {
-      startNowBtn.classList.toggle('hidden', isClosed || (!IS_MOCK_MODE && !this.resultData));
+      startNowBtn.classList.toggle('hidden', !IS_MOCK_MODE || isClosed);
     }
 
     if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
@@ -2646,6 +2808,7 @@ class DerbyApp {
           );
           this.userBasePoints += ptsEarned;
           this.retriggerClass(mastheadScore, 'bump');
+          this.refreshClubMetaStrip();
           const hayReward = podiumHay(userRank - 1, ptsEarned);
           if (hayReward > 0) {
             const hayGain = awardMockHay(this.todayData.day, 'result', hayReward);
@@ -2668,6 +2831,7 @@ class DerbyApp {
               } else {
                 mastheadScore.textContent = `${this.userBasePoints} pts`;
               }
+              this.refreshClubMetaStrip();
             }
           })
           .catch(() => {
@@ -3500,6 +3664,7 @@ class DerbyApp {
     if (btn) btn.classList.toggle('hidden', !this.stableState.available);
     if (mastheadHay) mastheadHay.textContent = String(this.stableState.hay);
     if (modalHay) modalHay.textContent = String(this.stableState.hay);
+    this.refreshClubMetaStrip();
   }
 
   private syncStableVisualsAcrossApp() {
@@ -4849,31 +5014,33 @@ class DerbyApp {
     };
   }
 
-  /** Local dev helper only (compiled out in Reddit production builds): floating Clear Storage button outside the game UI. */
+  /** Local dev helper only (compiled out in Reddit production builds): Clear Storage bar outside the game UI. */
   private mountLocalDevResetButton() {
     if (!IS_MOCK_MODE || document.getElementById('local-dev-clear-storage')) return;
+    const bar = document.createElement('div');
+    bar.id = 'local-dev-bar';
+    Object.assign(bar.style, {
+      display: 'flex',
+      justifyContent: 'center',
+      padding: '2px 8px 4px',
+      flexShrink: '0',
+    });
     const btn = document.createElement('button');
     btn.id = 'local-dev-clear-storage';
     btn.type = 'button';
     btn.textContent = 'DEV · Clear Storage';
     btn.title = 'Local dev only: clears localStorage & sessionStorage and reloads';
     Object.assign(btn.style, {
-      position: 'fixed',
-      left: '50%',
-      bottom: '6px',
-      transform: 'translateX(-50%)',
-      zIndex: '2',
-      padding: '4px 10px',
+      padding: '3px 10px',
       borderRadius: '999px',
       border: '1.5px solid #D9A638',
       background: 'rgba(24, 19, 15, 0.92)',
       color: '#FAF6EC',
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-      fontSize: '10.5px',
+      fontSize: '10px',
       fontWeight: '700',
       letterSpacing: '0.04em',
       cursor: 'pointer',
-      boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)',
     });
     btn.addEventListener('click', () => {
       try {
@@ -4884,7 +5051,8 @@ class DerbyApp {
       }
       window.location.reload();
     });
-    document.body.appendChild(btn);
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
   }
 
   /* ------------------------------------------------------------------------

@@ -610,7 +610,7 @@ export class RaceTrackRenderer {
 
       drawHorseSprite(ctx, horse.id, kind, frameIdx, screenX, screenY, 1, {
         showShadow: true,
-        showNumber: true,
+        showNumber: false,
         outfit: this.outfits[horse.id],
       });
 
@@ -1875,7 +1875,7 @@ export class RaceTrackRenderer {
       if (screenX > -42 && screenX < CANVAS_W + 42) {
         drawHorseSprite(ctx, horse.id, kind, frameIdx, screenX, screenY, 1, {
           showShadow: true,
-          showNumber: true,
+          showNumber: false,
           outfit: this.outfits[horse.id],
         });
       }
@@ -2135,7 +2135,7 @@ export function renderSplashGateScene(
       const frame = Math.floor((tick + i * 5) / 20) % 2;
       drawHorseSprite(ctx, horse.id, 'idle', frame, 13, ly - 1, 1, {
         showShadow: true,
-        showNumber: true,
+        showNumber: false,
         outfit: outfits?.[horse.id],
       });
     }

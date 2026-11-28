@@ -120,13 +120,27 @@
         </div>
       </header>
 
+      <!-- Focused Start Strip: Day & UTC Date, Subreddit/Creator Attribution & Upfront Player Stats -->
+      <div class="club-meta-strip" id="club-meta-strip" aria-label="Race day, attribution, and player stats">
+        <div class="club-meta-left">
+          <span class="club-meta-day-date" id="meta-day-date">DAY 01 · 2026-12-01 UTC</span>
+          <span class="club-meta-sep" aria-hidden="true">·</span>
+          <span class="club-meta-attr" id="meta-attribution">by u/dailyderby · r/DailyDerby</span>
+        </div>
+        <div class="club-meta-stats" id="meta-player-stats">
+          <span id="meta-points-stat">0 pts</span>
+          <span class="club-meta-sep" aria-hidden="true">·</span>
+          <span id="meta-streak-stat">0d streak</span>
+        </div>
+      </div>
+
       <!-- Fixed Zero-Scroll 4-Screen Viewport -->
       <main class="screens-viewport" id="screens-viewport">
 
         <!-- ==============================================
-             SCREEN 1: HOW TO PLAY
+             SCREEN 1: HOW TO PLAY (Accessed via "Rules?" link)
              ============================================== -->
-        <section class="game-screen active" id="screen-intro" aria-label="How to Play Daily Derby">
+        <section class="game-screen" id="screen-intro" aria-label="How to Play Daily Derby">
           <div class="racecard intro-card">
             <div class="card-silk-strip" id="intro-ribbon-bar" aria-hidden="true"></div>
             <div class="intro-body">
@@ -190,9 +204,18 @@
         </section>
 
         <!-- ==============================================
-             SCREEN 2: HORSE SELECTION (PADDOCK SPOTLIGHT)
+             SCREEN 2: HORSE SELECTION (PADDOCK SPOTLIGHT - DEFAULT START)
              ============================================== -->
-        <section class="game-screen" id="screen-paddock" aria-label="Select Your Horse">
+        <section class="game-screen active" id="screen-paddock" aria-label="Select Your Horse">
+          <!-- Non-Blocking Contextual Onboarding Hint (First visit only, dismissible anytime) -->
+          <div class="paddock-coach-strip hidden" id="paddock-coach-strip" role="region" aria-label="Quick start guide">
+            <div class="coach-copy">
+              <span class="coach-step-badge" id="coach-step-badge">1/3</span>
+              <span class="coach-text" id="coach-text">Tap any horse below to check stats, track fit, and pick your winner.</span>
+            </div>
+            <button id="btn-dismiss-coach" class="coach-dismiss-btn" type="button" aria-label="Dismiss quick guide">Got it</button>
+          </div>
+
           <!-- Today's Story Headlines Plaque (U7 — hidden when card.headlines is absent) -->
           <div class="paddock-headlines hidden" id="paddock-headlines" aria-label="Today's race storylines">
             <span class="headlines-tag">STORY</span>
@@ -427,7 +450,7 @@
                 <span class="track-countdown-clock" id="big-timer-display">12:00</span>
                 <span class="prerace-hint" id="prerace-hint">Gates open at 00:00</span>
               </div>
-              <button id="btn-start-race-now" class="btn-crimson-sm btn-sheen" type="button">
+              <button id="btn-start-race-now" class="btn-crimson-sm btn-sheen hidden" type="button">
                 Start Race Now
               </button>
             </div>
@@ -513,6 +536,17 @@
                 <ul class="why-list" id="results-why-list"></ul>
                 <p class="why-mine hidden" id="results-why-mine"></p>
               </div>
+            </div>
+
+            <!-- Re-engagement Prompt: Join Subreddit for Tomorrow's Race (Pinned above actions) -->
+            <div class="join-prompt-strip" id="results-join-strip" aria-label="Join community for tomorrow's race">
+              <div class="join-prompt-copy">
+                <span class="join-prompt-eyebrow">TOMORROW'S RACE</span>
+                <span class="join-prompt-text" id="join-subreddit-text">Join r/DailyDerby for tomorrow's race</span>
+              </div>
+              <button id="btn-join-subreddit" class="btn-outline-sm join-prompt-btn" type="button">
+                Join r/DailyDerby
+              </button>
             </div>
 
             <div class="results-actions">
