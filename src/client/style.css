@@ -2432,6 +2432,17 @@ body {
   margin-bottom: 2px;
 }
 
+.spot-type {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass-ink, var(--muted));
+  line-height: 1.2;
+  margin-bottom: 2px;
+}
+
 .spot-weather-note {
   font-size: 12px;
   font-weight: 600;

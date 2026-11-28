@@ -2,7 +2,6 @@
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
 import { simulateRace } from '../shared/engine.js';
 import { forecastFor } from '../shared/forecast.js';
-import { HORSE_PALETTES } from './sprites/horses.js';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
@@ -72,11 +71,6 @@ export async function fetchToday(): Promise<RaceCard> {
       return card;
     }
     const card = structuredClone(todayMock) as unknown as RaceCard;
-    // Apply updated UI roster names in local mock mode without touching shared/mock files
-    card.horses = card.horses.map((h) => ({
-      ...h,
-      name: HORSE_PALETTES[h.id]?.name ?? h.name,
-    }));
     const statusParam = params.get('status');
     if (statusParam === 'finished' || statusParam === 'closed') {
       card.status = statusParam;

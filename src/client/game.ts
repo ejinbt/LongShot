@@ -24,7 +24,6 @@ import {
   renderHorsePortraitToCanvas,
   renderJockeyPortraitToCanvas,
   HORSE_PALETTES,
-  HORSE_TRACK_FIT,
   HORSE_BIOS,
   HORSE_PRONOUNS,
   type TrackFitLevel,
@@ -869,15 +868,13 @@ class DerbyApp {
     horse: RaceCard['horses'][number],
     track: VisualTrack
   ): { label: string; fit: TrackFitLevel } {
-    const ext = horse as RaceCard['horses'][number] & { snow?: TrackFitLevel; night?: TrackFitLevel };
-    const fallback = HORSE_TRACK_FIT[horse.id] ?? { mud: horse.mud, snow: 'neutral', night: 'neutral' };
     if (track === 'snow') {
-      return { label: 'SNOW FIT', fit: ext.snow ?? fallback.snow };
+      return { label: 'SNOW FIT', fit: horse.snow ?? 'neutral' };
     }
     if (track === 'night') {
-      return { label: 'NIGHT FIT', fit: ext.night ?? fallback.night };
+      return { label: 'NIGHT FIT', fit: horse.night ?? 'neutral' };
     }
-    return { label: 'MUD FIT', fit: horse.mud };
+    return { label: 'MUD FIT', fit: horse.mud ?? 'neutral' };
   }
 
   private buildPortraitRail() {
@@ -1101,6 +1098,7 @@ class DerbyApp {
     const laneEl = document.getElementById('hero-lane');
     const pronounsEl = document.getElementById('hero-pronouns');
     const nameEl = document.getElementById('hero-name');
+    const typeEl = document.getElementById('hero-type');
     const formEl = document.getElementById('hero-form');
     const weatherNote = document.getElementById('hero-weather-note');
     const bioEl = document.getElementById('hero-bio');
@@ -1113,9 +1111,24 @@ class DerbyApp {
     const nervesBox = document.getElementById('hero-nerves-box');
     const nervesVal = document.getElementById('hero-nerves-val');
 
+    const defaultName = HORSE_PALETTES[horse.id]?.name;
+    const isDefaultHorse =
+      !defaultName || horse.name.trim().toLowerCase() === defaultName.trim().toLowerCase();
+
     if (laneEl) laneEl.textContent = `#${horse.id}`;
-    if (pronounsEl) pronounsEl.textContent = HORSE_PRONOUNS[horse.id] ?? '';
+    if (pronounsEl) {
+      pronounsEl.textContent = isDefaultHorse ? (HORSE_PRONOUNS[horse.id] ?? 'they/them') : 'they/them';
+    }
     if (nameEl) nameEl.textContent = horse.name;
+    if (typeEl) {
+      if (horse.type && horse.type.trim()) {
+        typeEl.textContent = horse.type.trim();
+        typeEl.classList.remove('hidden');
+      } else {
+        typeEl.textContent = '';
+        typeEl.classList.add('hidden');
+      }
+    }
     // U7: Today's story headlines plaque + per-horse mood line (hidden when absent)
     const headlinesEl = document.getElementById('paddock-headlines');
     const headlinesText = document.getElementById('paddock-headlines-text');
@@ -1146,8 +1159,15 @@ class DerbyApp {
     }
     if (bioEl) {
       const pal = HORSE_PALETTES[horse.id];
-      bioEl.textContent = HORSE_BIOS[horse.id] ?? '';
-      if (pal) bioEl.style.borderLeftColor = pal.silk;
+      const bioText = isDefaultHorse ? (HORSE_BIOS[horse.id] ?? '') : '';
+      if (bioText) {
+        bioEl.textContent = bioText;
+        bioEl.style.borderLeftColor = horse.silk || pal?.silk || '';
+        bioEl.classList.remove('hidden');
+      } else {
+        bioEl.textContent = '';
+        bioEl.classList.add('hidden');
+      }
     }
 
     this.renderHeroCrowdBacking(horse);
