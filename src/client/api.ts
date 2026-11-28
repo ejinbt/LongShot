@@ -3,6 +3,7 @@ import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../share
 import { simulateRace } from '../shared/engine.js';
 import { forecastFor } from '../shared/forecast.js';
 import { BUILDS } from '../shared/builds.js';
+import { ROSTER } from '../shared/roster.js';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
@@ -43,21 +44,18 @@ export function loadMockModHorseSetups(): Record<number, ModHorseSetupEntry> {
   }
 }
 
-const LEGACY_MOCK_NAMES: Record<string, string> = {
-  Thunderhoof: 'Duke Thunder',
-  Mudlark: 'Bella Rose',
-  Biscuit: 'Sir Biscuit',
-  Zoom: 'Lady Zoom',
-  Old: 'King Midnight',
-  'Old Faithful': 'King Midnight',
-  Comet: 'Starlight Prism',
-};
-
 function upgradeLegacyTodayMockNames(card: RaceCard): RaceCard {
-  card.horses = card.horses.map((h) => ({
-    ...h,
-    name: LEGACY_MOCK_NAMES[h.name] ?? h.name,
-  }));
+  card.horses = card.horses.map((h) => {
+    const def = ROSTER.find((r) => r.id === h.id);
+    if (!def) return h;
+    return {
+      ...h,
+      name: def.name,
+      silk: def.silk,
+      snow: h.snow ?? def.snow,
+      night: h.night ?? def.night,
+    };
+  });
   return card;
 }
 
