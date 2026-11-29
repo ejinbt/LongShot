@@ -512,6 +512,7 @@
                 <span class="forecast-eyebrow" id="forecast-eyebrow">TOMORROW'S FORECAST</span>
                 <span class="forecast-summary" id="forecast-summary"></span>
               </div>
+              <div class="forecast-strip hidden" id="results-sharpest-progress"></div>
             </div>
 
             <!-- Re-engagement Prompt: Join Subreddit for Tomorrow's Race (Slim hairline strip) -->
@@ -674,12 +675,15 @@
 
           <div class="standings-tabs" role="tablist">
             <button id="tab-standings-players" class="standings-tab active" type="button" role="tab" aria-selected="true">
-              Top Tipsters
+              Season
             </button>
+            <button id="tab-standings-sharpest" class="standings-tab" type="button" role="tab" aria-selected="false">Sharpest</button>
             <button id="tab-standings-horses" class="standings-tab" type="button" role="tab" aria-selected="false">
               Top Runners
             </button>
           </div>
+
+          <p id="standings-sharpest-note" class="standings-sub hidden">Ranked by how often your tip finishes top 3. Needs 7 races.</p>
 
           <div class="standings-list" id="standings-list">
             <!-- Populated with season tipsters or top runners -->
@@ -787,7 +791,7 @@
                   <strong class="stable-name-new" id="stable-name-headline">u/Tipster</strong>
                 </div>
                 <p class="stable-name-desc" id="stable-name-desc">
-                  Shown to everyone today · Locked all day · 3-day cooldown
+                  Shown to everyone today · One name claim per day
                 </p>
               </div>
             </div>

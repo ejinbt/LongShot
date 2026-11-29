@@ -103,7 +103,9 @@ class DerbyApp {
   private creatorHandle = 'u/dailyderby';
   private lastCrowdImpactText = '';
   private paddockGuideStep: 0 | 1 | 2 | 3 | 4 = 0;
-  private standingsTab: 'players' | 'horses' = 'players';
+  private standingsTab: 'players' | 'sharpest' | 'horses' = 'players';
+  private sharpestPage = 0;
+  private hasRedditUser = IS_MOCK_MODE;
   private activeVisualTrack: VisualTrack = 'dry';
   private stableState: StableState = { hay: 0, day: 1, horses: {}, available: false };
   private baseHorseNames: Record<number, string> = {};
@@ -684,6 +686,7 @@ class DerbyApp {
         }
         const ctx = client.context;
         if (ctx?.username && typeof ctx.username === 'string') {
+          this.hasRedditUser = true;
           this.userHandle = `u/${ctx.username}`;
           if (userEl) userEl.textContent = this.userHandle;
           this.refreshShareButtonLabel();
@@ -707,6 +710,7 @@ class DerbyApp {
     const streakEl = document.getElementById('meta-streak-stat');
     const joinTextEl = document.getElementById('join-subreddit-text');
     const joinBtnEl = document.getElementById('btn-join-subreddit');
+    document.getElementById('results-join-strip')?.classList.toggle('hidden', !!this.todayData.joined || !this.hasRedditUser);
 
     if (dayDateEl) {
       dayDateEl.textContent = `DAY ${dayStr} · ${dateStr}`;
@@ -957,20 +961,20 @@ class DerbyApp {
       }
     });
 
-    document.getElementById('btn-join-subreddit')?.addEventListener('click', () => {
+    document.getElementById('btn-join-subreddit')?.addEventListener('click', async () => {
       sound.playButtonTap();
-      const subUrl = `https://www.reddit.com/r/${encodeURIComponent(this.subredditName)}/`;
-      const btn = document.getElementById('btn-join-subreddit');
-      if (this.navigateToFn && !IS_MOCK_MODE) {
-        this.navigateToFn(subUrl);
-      } else if (IS_MOCK_MODE) {
-        if (btn) {
-          btn.classList.add('is-joined');
-          btn.textContent = `Joined r/${this.subredditName}`;
-        }
-        this.showToast(`Local preview: opens r/${this.subredditName} on Reddit`);
-      } else {
-        window.open(subUrl, '_blank', 'noopener,noreferrer');
+      const btn = document.getElementById('btn-join-subreddit') as HTMLButtonElement | null;
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      try {
+        const data = IS_MOCK_MODE ? { ok: true, error: '' } : await (await fetch('/api/subscribe', { method: 'POST' })).json() as { ok: boolean; error?: string };
+        if (!data.ok) throw new Error(data.error || 'Could not join right now.');
+        this.todayData.joined = true;
+        btn.classList.add('is-joined');
+        btn.textContent = 'Joined, see you tomorrow';
+      } catch (err) {
+        btn.disabled = false;
+        this.showToast(err instanceof Error ? err.message : 'Could not join right now.');
       }
     });
 
@@ -1325,8 +1329,8 @@ class DerbyApp {
       stepPill.textContent = 'STEP 4 OF 4';
       titleEl.textContent = 'Lock In Your Daily Tip';
       descEl.textContent =
-        'Tap Back below to print your daily ticket. Come back when the gates open at 00:00 UTC to watch the race!';
-      hintEl.textContent = 'Tap Back to tip or finish guide';
+        'Tap the lock-in button below to make your daily tip. Come back when the gates open to watch the race!';
+      hintEl.textContent = 'Lock in your tip or finish the guide';
       nextBtn.textContent = "Got it, Let's Play";
     }
 
@@ -2842,6 +2846,7 @@ class DerbyApp {
   }
 
   private renderOfficialResults() {
+    this.renderSharpestProgress();
     if (!this.resultData) return;
     const result = this.resultData;
     const winnerId = result.order[0];
@@ -2966,6 +2971,7 @@ class DerbyApp {
         void fetchLeaderboard()
           .then((lb) => {
             this.leaderboardData = lb;
+            this.renderSharpestProgress();
             if (lb.me) {
               const prevPts = this.userBasePoints;
               this.userBasePoints = lb.me.points;
@@ -3192,6 +3198,7 @@ class DerbyApp {
     // Stable Shop modal trigger, category tabs & claim CTA
     document.getElementById('btn-open-stable')?.addEventListener('click', (event) => {
       if (!this.todayData) return;
+      if (!this.lockedTip) { this.showToast('Tip a horse to style it'); return; }
       sound.playCardFlip();
       if (!IS_MOCK_MODE && this.webViewMode === 'inline' && this.requestExpandedModeFn) {
         try {
@@ -3226,6 +3233,10 @@ class DerbyApp {
       if (this.standingsTab === 'players') return;
       sound.playSwitchClick();
       this.standingsTab = 'players';
+      this.renderStandingsList();
+    });
+    document.getElementById('tab-standings-sharpest')?.addEventListener('click', () => {
+      this.standingsTab = 'sharpest';
       this.renderStandingsList();
     });
     document.getElementById('tab-standings-horses')?.addEventListener('click', () => {
@@ -3706,6 +3717,7 @@ class DerbyApp {
     const listEl = document.getElementById('standings-list');
     const tabPlayers = document.getElementById('tab-standings-players');
     const tabHorses = document.getElementById('tab-standings-horses');
+    const tabSharpest = document.getElementById('tab-standings-sharpest');
     const meBar = document.getElementById('standings-me-bar');
     const meRank = document.getElementById('standings-me-rank');
     const mePts = document.getElementById('standings-me-pts');
@@ -3714,8 +3726,15 @@ class DerbyApp {
     const isPlayers = this.standingsTab === 'players';
     tabPlayers?.classList.toggle('active', isPlayers);
     tabPlayers?.setAttribute('aria-selected', String(isPlayers));
-    tabHorses?.classList.toggle('active', !isPlayers);
-    tabHorses?.setAttribute('aria-selected', String(!isPlayers));
+    tabHorses?.classList.toggle('active', this.standingsTab === 'horses');
+    tabHorses?.setAttribute('aria-selected', String(this.standingsTab === 'horses'));
+    tabSharpest?.classList.toggle('active', this.standingsTab === 'sharpest');
+    tabSharpest?.setAttribute('aria-selected', String(this.standingsTab === 'sharpest'));
+    const sharpestNote = document.getElementById('standings-sharpest-note');
+    if (sharpestNote) {
+      sharpestNote.classList.toggle('hidden', this.standingsTab !== 'sharpest');
+      sharpestNote.textContent = `Ranked by how often your tip finishes top 3. Needs ${this.leaderboardData?.sharpMinRaces ?? 7} races.`;
+    }
 
     listEl.innerHTML = '';
 
@@ -3761,6 +3780,43 @@ class DerbyApp {
       } else {
         meBar?.classList.add('hidden');
       }
+    } else if (this.standingsTab === 'sharpest') {
+      meBar?.classList.add('hidden');
+      const entries = this.leaderboardData?.sharpest ?? [];
+      if (!entries.length) {
+        listEl.textContent = 'Sharpest tipsters will appear after seven races.';
+      }
+      entries.slice(this.sharpestPage * 5, this.sharpestPage * 5 + 5).forEach((entry, index) => {
+        const idx = this.sharpestPage * 5 + index;
+        const row = document.createElement('div');
+        row.className = 'standings-row';
+        const name = document.createElement('span');
+        name.className = 'standings-name';
+        name.textContent = `#${idx + 1}  u/${entry.user}`;
+        const score = document.createElement('span');
+        score.className = 'standings-pts';
+        score.textContent = `${entry.hitRate}% top 3 · ${entry.races} races`;
+        row.append(name, score);
+        listEl.appendChild(row);
+      });
+      if (entries.length > 5) {
+        const pager = document.createElement('button');
+        pager.type = 'button';
+        pager.className = 'standings-tab';
+        pager.textContent = this.sharpestPage === 0 ? 'Show ranks 6–10' : 'Show ranks 1–5';
+        pager.addEventListener('click', () => {
+          this.sharpestPage = this.sharpestPage === 0 ? 1 : 0;
+          this.renderStandingsList();
+        });
+        listEl.appendChild(pager);
+      }
+      const me = this.leaderboardData?.me;
+      if (meBar && me?.sharpRank !== undefined) {
+        meBar.classList.remove('hidden');
+        if (meRank) meRank.textContent = `YOUR RANK: #${me.sharpRank}`;
+        if (mePts) mePts.textContent = `${me.hitRate ?? 0}% TOP 3`;
+        document.getElementById('standings-me-streak')?.classList.add('hidden');
+      }
     } else {
       meBar?.classList.add('hidden');
       const horses = this.leaderboardData?.horses ?? [];
@@ -3788,6 +3844,21 @@ class DerbyApp {
         });
       }
     }
+  }
+
+  private renderSharpestProgress() {
+    const el = document.getElementById('results-sharpest-progress');
+    const me = this.leaderboardData?.me;
+    if (!el) return;
+    if (me?.races === undefined || me.top3 === undefined || me.hitRate === undefined) {
+      el.classList.add('hidden');
+      return;
+    }
+    const needed = Math.max(0, (this.leaderboardData.sharpMinRaces ?? 7) - me.races);
+    el.textContent = needed > 0
+      ? `${needed} more ${needed === 1 ? 'race' : 'races'} to join the Sharpest table`
+      : `Top 3 in ${me.top3} of your ${me.races} races (${me.hitRate}%)`;
+    el.classList.remove('hidden');
   }
 
   /* ------------------------------------------------------------------------
@@ -3840,9 +3911,13 @@ class DerbyApp {
   }
 
   private openStableShopModal() {
+    if (!this.lockedTip) {
+      this.showToast('Tip a horse to style it');
+      return;
+    }
     const scrim = document.getElementById('stable-shop-scrim');
     if (!scrim || !this.todayData) return;
-    this.stableHorseId = this.selectedHorseId || 1;
+    this.stableHorseId = this.lockedTip.horseId;
     this.stablePreviewAccId = null;
     this.refreshHayUI();
     this.renderStableShop();
@@ -4312,6 +4387,7 @@ class DerbyApp {
         const hasGear = Boolean(hc && (hc.head || hc.neck || hc.hooves || hc.customName));
         const btn = document.createElement('button');
         btn.type = 'button';
+        btn.disabled = h.id !== this.lockedTip?.horseId;
         btn.className = `stable-horse-pill ${h.id === horse.id ? 'active' : ''} ${hasGear ? 'has-gear' : ''}`;
         btn.setAttribute('role', 'tab');
         btn.setAttribute('aria-selected', String(h.id === horse.id));
@@ -4399,7 +4475,7 @@ class DerbyApp {
       const origName = this.baseHorseNames[horse.id] ?? HORSE_PALETTES[horse.id]?.name ?? horse.name;
       const cooldownActive =
         typeof this.stableState.myClaimedNameDay === 'number' &&
-        this.todayData.day - this.stableState.myClaimedNameDay < 3;
+        this.todayData.day === this.stableState.myClaimedNameDay;
 
       if (nameOld) nameOld.textContent = `#${horse.id} ${origName}`;
 
@@ -4416,11 +4492,10 @@ class DerbyApp {
       } else {
         if (nameHead) nameHead.textContent = displayHandle;
         if (nameDesc) {
-          nameDesc.textContent = `Shown to everyone on Day ${dayStr} · Locked all day · 3-day cooldown`;
+          nameDesc.textContent = `Shown to everyone on Day ${dayStr} · One name claim per day`;
         }
         if (cooldownActive) {
-          const readyDay = (this.stableState.myClaimedNameDay ?? 0) + 3;
-          if (footerNote) footerNote.textContent = `Cooldown until Day ${String(readyDay).padStart(2, '0')}`;
+          if (footerNote) footerNote.textContent = 'You have already claimed a name today';
           if (claimBtn) {
             claimBtn.disabled = true;
             claimBtn.innerHTML = hayBtnPrice('Claim', NAME_CLAIM_COST_HAY);
@@ -4707,11 +4782,23 @@ class DerbyApp {
     });
 
     resetBtn?.addEventListener('click', () => {
-      void this.handleModStudioReset();
+      void this.handleModStudioReset().catch((error: unknown) => {
+        const errorEl = document.getElementById('mod-studio-name-error');
+        if (errorEl) {
+          errorEl.textContent = error instanceof Error ? error.message : 'Could not reset horse setup';
+          errorEl.classList.remove('hidden');
+        }
+      });
     });
 
     saveBtn?.addEventListener('click', () => {
-      void this.handleModStudioSave();
+      void this.handleModStudioSave().catch((error: unknown) => {
+        const errorEl = document.getElementById('mod-studio-name-error');
+        if (errorEl) {
+          errorEl.textContent = error instanceof Error ? error.message : 'Could not save horse setup';
+          errorEl.classList.remove('hidden');
+        }
+      });
     });
   }
 
@@ -4736,7 +4823,7 @@ class DerbyApp {
 
   private loadModStudioSlot(slotId: number) {
     this.modStudioSlotId = slotId;
-    const horse = this.todayData.horses.find((h) => h.id === slotId) ?? this.todayData.horses[0];
+    const horse = this.todayData.pendingHorses?.find((h) => h.id === slotId) ?? this.todayData.horses.find((h) => h.id === slotId) ?? this.todayData.horses[0];
     const pal = resolveHorsePalette(horse.id);
     const matchedBuild =
       BUILDS.find((b) => b.label === horse.type) ??
@@ -4781,6 +4868,11 @@ class DerbyApp {
       btn.type = 'button';
       btn.className = `mod-slot-btn ${h.id === this.modStudioSlotId ? 'active' : ''}`;
       btn.innerHTML = `<span class="mod-slot-dot" style="background:${pal.silk}"></span><span class="mod-slot-name">#${h.id} ${this.getShortHorseLabel(h.name)}</span>`;
+      if (this.todayData.pendingHorses?.some((pending) => pending.id === h.id)) {
+        const badge = document.createElement('span');
+        badge.textContent = 'Tomorrow';
+        btn.appendChild(badge);
+      }
       btn.addEventListener('click', () => {
         sound.playCardFlip();
         this.loadModStudioSlot(h.id);
@@ -5010,7 +5102,7 @@ class DerbyApp {
   private async handleModStudioSave() {
     const otherNames = this.todayData.horses
       .filter((h) => h.id !== this.modStudioSlotId)
-      .map((h) => h.name);
+      .map((h) => this.todayData.pendingHorses?.find((pending) => pending.id === h.id)?.name ?? h.name);
     const cleaned = cleanName(this.modStudioDraft.name, otherNames);
     const errEl = document.getElementById('mod-studio-name-error');
     if ('error' in cleaned) {
@@ -5032,6 +5124,7 @@ class DerbyApp {
       bootColor: this.modStudioDraft.bootColor,
       build: this.modStudioDraft.build,
     });
+    if (!res.ok) throw new Error(res.message || 'Could not save horse setup');
 
     if (res.appliedImmediately) {
       const prevName = this.todayData.horses.find((h) => h.id === this.modStudioSlotId)?.name;
@@ -5079,6 +5172,8 @@ class DerbyApp {
       }
     }
 
+    if (res.pendingHorses) this.todayData.pendingHorses = res.pendingHorses;
+    this.closeModStudio();
     sound.playTicketStamp();
     this.renderModSlotBar();
     this.showToast(res.message || `Saved #${this.modStudioSlotId} ${cleaned.name}!`);
@@ -5086,6 +5181,8 @@ class DerbyApp {
 
   private async handleModStudioReset() {
     const res = await saveModHorseSetup({ horseId: this.modStudioSlotId, reset: true });
+    if (!res.ok) throw new Error(res.message || 'Could not reset horse setup');
+    if (res.pendingHorses) this.todayData.pendingHorses = res.pendingHorses;
     if (res.appliedImmediately) {
       const prevName = this.todayData.horses.find((h) => h.id === this.modStudioSlotId)?.name;
       const pal = HORSE_PALETTES[this.modStudioSlotId] || HORSE_PALETTES[1];
@@ -5130,6 +5227,7 @@ class DerbyApp {
       }
     }
     sound.playSwitchClick();
+    this.closeModStudio();
     this.showToast(res.message || `Reset slot #${this.modStudioSlotId} to default.`);
   }
 
