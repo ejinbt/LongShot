@@ -230,8 +230,11 @@ chance against expected popularity), 30- and 90-day seasons, engine 1.4, current
 - **What a pro does:** tip every day (a missed day is 0 and the season adds up), read the going (who loves
   today's track, distance and crowd), back a strong horse the crowd is ignoring rather than the obvious
   favourite, never spam longshots.
-- **Ideas (decide later):** a "sharpest tipsters" view ranked by points per race (minimum ~7 races), and the
-  player's own hit rate on the results card, so consistent players get credit even without a big upset.
+- **Done 29 Nov: "Sharpest tipsters" standings, ranked by top-3 rate** (minimum 7 races; ties: points per
+  race). Ranking by points per race would copy the season table (in the sim everyone plays every day).
+  Ranked by top-3 rate, the best readers of the going reach #1 most often (5.7%), steady
+  favourite-backers get credit (2% #1, 7.5% top 3, up from under 1%), and one lucky upset matters less.
+  The season table stays as it is (totals reward showing up every day). Hit rate also shown per player.
 
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.

@@ -55,6 +55,7 @@ export async function onCommentDeleted(commentId: string, postId: string): Promi
 export async function forgetUser(userId: string): Promise<void> {
   await redis.del(keys.userStats(userId));
   await redis.zRem(keys.season, [userId]);
+  await redis.zRem(keys.sharpest, [userId]);
   await redis.hDel(keys.userNames, [userId]);
   await redis.hDel(keys.flairOptIn, [userId]);
   const latest = await getLatestDay();

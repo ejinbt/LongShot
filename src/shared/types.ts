@@ -181,7 +181,20 @@ export interface Leaderboard {
   me?: {
     rank: number;
     points: number;
+    /** Races tipped this season, top-3 finishes of your tip, top-3 rate (whole %), points per race. */
+    races?: number;
+    top3?: number;
+    hitRate?: number;
+    perRace?: number;
+    /** Your place in `sharpest` (absent until you have SHARP_MIN_RACES races). */
+    sharpRank?: number;
   };
+  /**
+   * "Sharpest tipsters": top 10 by top-3 rate (how often their tip finished top 3; ties: points per race),
+   * players with at least `sharpMinRaces` races. Rewards steady reading of the race; `season` rewards totals.
+   */
+  sharpest?: { user: string; hitRate: number; top3: number; races: number; perRace: number }[];
+  sharpMinRaces?: number;
   horses: {
     horseId: number;
     wins: number;

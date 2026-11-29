@@ -11,6 +11,7 @@ import { displayNames } from './stable.ts';
 import { awardRaceHay, revokeDayHay } from './stable.ts';
 import { parseTip } from '../../shared/tip.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
+import { SHARP_MIN_RACES, sharpScore } from '../../shared/sharpest.ts';
 import { ensureCard } from './card.ts';
 import { deleteResultsComment } from './comments.ts';
 import { refreshFlairs } from './flair.ts';
@@ -103,8 +104,10 @@ export async function resetRace(day: number): Promise<{ hadResult: boolean; tips
       const pts = Number(points[userId]) || 0;
       const races = await redis.hIncrBy(keys.userStats(userId), 'races', -1);
       if (result.order[0] === tip.horseId) await redis.hIncrBy(keys.userStats(userId), 'winners', -1);
+      if (result.order.indexOf(tip.horseId) <= 2) await redis.hIncrBy(keys.userStats(userId), 'top3', -1);
       if (pts > 0) await redis.hIncrBy(keys.userStats(userId), 'points', -pts);
       await redis.zIncrBy(keys.season, userId, -pts);
+      await updateSharpest(userId);
       // Nobody stays on the standings with zero races after a reset.
       if (races <= 0) await redis.zRem(keys.season, [userId]);
     }
@@ -171,8 +174,10 @@ async function awardPoints(
     // Single-command atomic increments: no read-modify-write, safe without a transaction.
     await redis.hIncrBy(keys.userStats(userId), 'races', 1);
     if (place === 0) await redis.hIncrBy(keys.userStats(userId), 'winners', 1);
+    if (place >= 0 && place <= 2) await redis.hIncrBy(keys.userStats(userId), 'top3', 1);
     if (pts > 0) await redis.hIncrBy(keys.userStats(userId), 'points', pts);
     await redis.zIncrBy(keys.season, userId, pts);
+    await updateSharpest(userId);
     if (name) await redis.hSet(keys.userNames, { [userId]: name });
   }
 
@@ -181,6 +186,17 @@ async function awardPoints(
     await redis.expire(keys.dayPoints(day), DAY_DATA_TTL_SECONDS);
   }
   await awardRaceHay(day, hay);
+}
+
+/** Keeps the "sharpest tipsters" standings (top-3 rate, SHARP_MIN_RACES+ races) in step with userStats. */
+async function updateSharpest(userId: string): Promise<void> {
+  const stats = await redis.hGetAll(keys.userStats(userId));
+  const races = Number(stats.races) || 0;
+  if (races < SHARP_MIN_RACES) {
+    await redis.zRem(keys.sharpest, [userId]);
+    return;
+  }
+  await redis.zAdd(keys.sharpest, { member: userId, score: sharpScore(Number(stats.top3) || 0, Number(stats.points) || 0, races) });
 }
 
 async function recordForm(order: number[]): Promise<void> {

@@ -219,6 +219,20 @@ hardcoded by id any more. **Full spec, fields and checklist: [horse-setup.md](ho
 - Reddit allows subscribing only on a tap: never call it automatically.
 - Done when: the button shows once per player, joins show in "Daily Derby usage stats" (`joined`).
 
+### U12. "Sharpest tipsters" tab on the leaderboard + your hit rate
+
+`/api/leaderboard` now also has:
+- `sharpest`: top 10 by **top-3 rate** (how often their tip finished top 3), players with at least
+  `sharpMinRaces` (7) races. Each row: `user`, `hitRate` (whole %), `top3`, `races`, `perRace`.
+- `me.races`, `me.top3`, `me.hitRate`, `me.perRace`, and `me.sharpRank` (absent until 7 races).
+
+UI:
+- Leaderboard: two tabs, **🏆 Season** (total points, as now) and **🎯 Sharpest** ("71% top 3 · 12 races").
+  Under Sharpest, one line: "Ranked by how often your tip finishes top 3. Needs 7 races."
+- Results card / profile: "🎯 Top 3 in 9 of your 12 races (75%)". Before 7 races: "3 more races to join
+  the Sharpest table".
+- Done when: both tabs readable at 320 px; a player with under 7 races sees the countdown line, not a rank.
+
 ## 4. Test fixtures (how you test without waiting for real races)
 
 `npm run fixtures` (in `src/tools/fixtures.ts`) runs the **real engine** on chosen seeds and writes

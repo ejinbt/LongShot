@@ -59,6 +59,8 @@ export const keys = {
   horseSetup: 'derby:horseSetup',
   /** userId -> epoch ms: players who joined the subreddit with the game's Join button (hides the button). */
   joined: 'derby:joined',
+  /** userId -> top-3 rate (players with SHARP_MIN_RACES+ races): the "sharpest tipsters" standings. */
+  sharpest: 'derby:sharpest',
   /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */
   flairOptIn: 'derby:flairOptIn',
   /** userId -> Hay balance. Separate from season points: spending Hay never changes the leaderboard. */
