@@ -1,0 +1,73 @@
+# Alen: UI to do (from Dec 2)
+
+Written 29 Nov while Alen's Gemini limit is out until **Dec 2**. Feature freeze is **Dec 3**, so this is about
+one day: do it top to bottom and stop where time runs out. The backend for every item is already on `main`
+(pull first). Full specs are in `docs/replay-guide.md` (U-numbers) and `docs/horse-setup.md`.
+
+Reddit playtest: `npm run dev` must be running to upload to r/daily_derby_dev (it had stopped on 29 Nov, which
+is why Reddit looked older than `npm run dev:ui`). The "Updating…" step can take ~20 minutes.
+
+## Must do (each is small, and the server already depends on it)
+
+### 1. Stable Shop: only the tipped horse
+Since e9647d8 the server refuses accessories and name claims on any horse except the one you tipped today, with
+`{ error }` ("Tip a horse first…" / "You can only style or name the horse you tipped (#n)").
+- Before a tip: show "Tip a horse to style it" instead of the shop.
+- After a tip: open the shop on the tipped horse, other horses disabled.
+- Remove any "3-day cooldown" text: now one name claim a day, on your tipped horse, 500 Hay.
+
+### 2. Join button really subscribes (U11)
+It now only opens the subreddit page. Instead:
+- Tap → `POST /api/subscribe` (no body). `{ ok: true }` → "✓ Joined, see you tomorrow". `{ ok: false, error }` → toast.
+- Hide the button when `/api/today` has `joined: true`, and for logged-out players.
+- Reddit only allows this on a tap, never automatically.
+
+### 3. 💬 Post your take (U13)
+After the player tips, while tips are open:
+- Button **💬 Post your take**; hide it when `/api/today` has `myTake: true`, before a tip, after tips close.
+- Tap → sheet: preview + one optional line ("Why this horse?", max 200). Preview =
+  `takeText({ horseName, action: { kind, horseName }, note })` from `src/shared/take.ts` (the server uses the
+  same function, so the preview matches the posted comment).
+- Post → `POST /api/take` with `{ note }` → `{ status: 'posted' }`: toast "Your take is in the thread 💬";
+  `{ error }`: show it.
+- Posted as the player under the app's pinned "pre-race takes" comment: only when they tap Post.
+
+### 4. Mod Studio after Save
+- On `ok: true`: close the popup, show the server's `message` ("Saved … Starts from the next race day.").
+- `appliedImmediately` is always `false` on Reddit: nothing changes on today's card.
+- "🕒 Tomorrow" badge on slots listed in `/api/today` `pendingHorses` (mods only); opening such a slot loads
+  the draft from `pendingHorses`, so the mod sees what they saved.
+- Wrap `saveModHorseSetup` in try/catch: on error, keep the popup open and show `error` under the name field.
+
+## Should do
+
+### 5. 🎯 Sharpest tipsters tab (U12)
+`/api/leaderboard` has `sharpest` (top 10 by top-3 rate, 7+ races: `user`, `hitRate`, `top3`, `races`,
+`perRace`) and `me.hitRate`, `me.top3`, `me.races`, `me.sharpRank`.
+- Leaderboard tabs: **🏆 Season** (as now) and **🎯 Sharpest** ("71% top 3 · 12 races"), with
+  "Ranked by how often your tip finishes top 3. Needs 7 races."
+- Results card: "🎯 Top 3 in 9 of your 12 races (75%)"; under 7 races: "3 more races to join the Sharpest table".
+
+### 6. Onboarding touch-ups
+- Step 4 says "Tap **Back** below to print your daily ticket": should name the lock-in button ("Back" sounds
+  like leaving).
+- If the "How to Play" rules page still opens before the paddock on a first visit, skip it then (keep the
+  "Rules?" link). The spotlight already teaches it; judges warn against wall-of-text instructions.
+- Test on Reddit on a phone (private window + an account that hasn't tipped): the spotlight lines up with the
+  horse cards, stats and carrot/bell buttons, and never shows again after a tip.
+
+### 7. Mobile check
+iPhone and Android, inside the Reddit app: paddock, race, results, shop, leaderboard at 320 px.
+
+## Already done on the backend, nothing needed from the UI
+- Near-miss lines: `whyMine` now says "placed 2nd, a nose behind Starlight Prism" / "It was 4th at the final
+  stretch". Same field you already show.
+- Results comment marks photo finishes and lists who "Called it".
+
+## Question for Alen
+Horse numbers on the track are off (`showNumber: false`, 54bad56). On purpose? Fine if so; race calls and
+results use names, so check nothing still says only "#3".
+
+## After the freeze (not for Dec 2)
+- `docs/gameplay.md` point 6: simpler first visit (decide later).
+- Point 7: daily matchup (shelved until after the hackathon).
