@@ -201,6 +201,14 @@ the **first visit**:
 Backend: `/api/today` returns how many races the player has tipped, so the UI picks the simple or full view.
 Matches judging points 1 (onboarding) and 4 (focus). **Decide later.**
 
+### 7. Daily matchup (29 Nov), shelved until after the hackathon
+
+A second optional tap: "🆚 Duke Thunder vs Bella Rose: who finishes ahead?" The server picks the two horses
+closest to 50/50 under today's conditions (engine win chances), a few points for a right call, the replay
+highlights their duel, the results comment says "Bella beat Duke by a neck, 58% called it". Gives every
+player a second race to watch when their winner pick is out of it. Ejin likes it; shelved (freeze Dec 3).
+Near-miss lines (point 1 follow-up) are done: `whyMine` gives the true margin and the run.
+
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
