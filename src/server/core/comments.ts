@@ -79,7 +79,7 @@ async function resultsText(day: number, result: RaceResult): Promise<string> {
     `🏆 **Race Day ${day} results** (watch the race in the post first, or tap to reveal)`,
     '',
     ...(stories.length ? [`The story going in: ${stories.join(' · ')}`, ''] : []),
-    `Winner: >!${horseName(winner)}, ${result.margin}!<`,
+    `Winner: >!${horseName(winner)}, ${result.margin}${result.replay?.photo ? ' (photo finish 📸)' : ''}!<`,
     '',
     crowdLine,
     '',

@@ -1,11 +1,13 @@
 // src/shared/why.ts — "Why it happened": 2-3 plain, TRUE lines about a finished race, and one line about
 // the player's own tip. The crowd line comes from a counterfactual re-run: the same seed without any carrots
 // or bells. The engine draws the same random numbers either way, so that re-run is exactly "this race, no crowd".
-// Pure and deterministic. Never mentions the viewer's pick in `explainRace` (same text for everyone),
-// and `explainTip` states the result plainly: no "so close", no "try again".
+// Pure and deterministic. Never mentions the viewer's pick in `explainRace` (same text for everyone).
+// `explainTip` states the result plainly, with the TRUE margin and how the horse ran ("a nose behind
+// Lady Zoom", "5th at the final stretch"): facts only, never "so close" or "try again".
 
 import { DEFAULT_TUNING, simulateRace, type Conditions, type Effects, type Tuning } from './engine.ts';
 import type { Horse, RaceResult } from './types.ts';
+import { gapBetween } from './replay.ts';
 
 export type WhyContext = {
   /** Today's horses, with today's display names (claimed names included). */
@@ -52,13 +54,43 @@ export function explainRace(result: RaceResult, ctx: WhyContext): string[] {
   return lines;
 }
 
-/** One plain line about the player's tip: where it finished and what it scored. */
-export function explainTip(result: RaceResult, horseName: string, horseId: number, points: number): string {
+/**
+ * One plain line about the player's tip: where it finished, how close, how it ran, what it scored.
+ * `cardIds` = horse ids in card order (the frames' order); without it, only place and points.
+ */
+export function explainTip(result: RaceResult, horseName: string, horseId: number, points: number, cardIds?: readonly number[], names?: (id: number) => string): string {
   const place = result.order.indexOf(horseId);
   if (place < 0) return '';
-  if (place === 0) return `Your tip, ${horseName}: won, +${points} points.`;
-  if (place <= 2) return `Your tip, ${horseName}: placed ${PLACE[place]}, +${points} points.`;
-  return `Your tip, ${horseName}: finished ${PLACE[place]}.`;
+  const pts = place <= 2 && points > 0 ? `, +${points} points` : '';
+  const detail = cardIds && result.replay ? tipDetail(result, horseId, place, cardIds, names ?? ((id) => `#${id}`)) : {};
+  if (place === 0) return `Your tip, ${horseName}: won${detail.won ?? ''}${pts}.${detail.run ?? ''}`;
+  const head = place <= 2 ? `placed ${PLACE[place]}` : `finished ${PLACE[place]}`;
+  return `Your tip, ${horseName}: ${head}${detail.gap ?? ''}${pts}.${detail.run ?? ''}`;
+}
+
+/** Close margins and the run itself, only when they're worth saying. */
+function tipDetail(result: RaceResult, horseId: number, place: number, cardIds: readonly number[], names: (id: number) => string) {
+  const i = cardIds.indexOf(horseId);
+  const out: { won?: string; gap?: string; run?: string } = {};
+  if (i < 0) return out;
+  const s = result.replay!;
+  if (place === 0) {
+    if (s.margin.lengths < 1) out.won = ` by ${s.margin.text}${s.photo ? ' in a photo finish' : ''}`;
+  } else {
+    const aheadId = result.order[place - 1];
+    const gap = gapBetween(result.frames, i, cardIds.indexOf(aheadId));
+    // Within a length of the horse in front: say exactly how close (true margin, nothing more).
+    if (gap && gap.lengths < 1) out.gap = `, ${gap.text} behind ${names(aheadId)}`;
+  }
+  // How it ran: a big move or a fade from the final stretch to the line.
+  const stretch = s.phases.stretch;
+  if (stretch < s.finishTick) {
+    const was = rankOf(result.frames[stretch], i);
+    const now = place + 1;
+    if (was - now >= 2) out.run = ` It was ${PLACE[was - 1]} at the final stretch.`;
+    else if (now - was >= 2) out.run = ` It was ${was === 1 ? 'leading' : PLACE[was - 1]} at the final stretch.`;
+  }
+  return out;
 }
 
 // ---------- helpers ----------

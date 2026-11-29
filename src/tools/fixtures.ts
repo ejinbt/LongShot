@@ -185,7 +185,7 @@ for (const spec of SPECS) {
     events: call.events,
     day: DAY,
     ...(why.length ? { why } : {}),
-    ...(tip ? { myPlace: place(result, tip.horseId), myPoints, whyMine: explainTip(result, myName, tip.horseId, myPoints) } : {}),
+    ...(tip ? { myPlace: place(result, tip.horseId), myPoints, whyMine: explainTip(result, myName, tip.horseId, myPoints, ids, (id) => named.find((h) => h.id === id)?.name ?? `#${id}`) } : {}),
   };
   const out = spec.old ? stripNew(full) : full;
   const s = result.replay!;

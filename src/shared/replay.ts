@@ -191,6 +191,19 @@ function buildPace(p: ReplayPhaseStarts, finishTick: number, last: number, targe
 // ---------- helpers ----------
 
 /** Position of horse i at fractional tick `time` (linear between frames). */
+/**
+ * How far horse `behind` was from the line when horse `ahead` crossed it, as margin words
+ * ("a nose", "2½ lengths"). Frame indices are card order. Undefined if `ahead` never finished.
+ */
+export function gapBetween(frames: number[][], behind: number, ahead: number): ReplayMargin | undefined {
+  const t = frames.findIndex((f) => f[ahead] >= RACE_LENGTH);
+  if (t < 0) return undefined;
+  const prev = t > 0 ? frames[t - 1][ahead] : 0;
+  const step = frames[t][ahead] - prev;
+  const time = t - 1 + (step > 0 ? (RACE_LENGTH - prev) / step : 1);
+  return marginWords((RACE_LENGTH - positionAt(frames, behind, Math.max(0, time))) / LENGTH_UNITS);
+}
+
 function positionAt(frames: number[][], i: number, time: number): number {
   if (!Number.isFinite(time)) return frames[frames.length - 1][i];
   const t0 = Math.max(0, Math.min(frames.length - 1, Math.floor(time)));

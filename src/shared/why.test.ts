@@ -55,13 +55,34 @@ test('why: "led all the way" means the winner led from the early part to the lin
   }
 });
 
-test('whyMine: plain result, never a near-miss nudge', () => {
+test('whyMine: true margins and runs, never a near-miss nudge', () => {
+  const ids = HORSES.map((h) => h.id);
+  const nameOf = (id: number) => HORSES.find((h) => h.id === id)!.name;
+  let gaps = 0;
+  let runs = 0;
   for (const seed of SEEDS.slice(0, 60)) {
     const r = simulateRace(HORSES, conditionsFromSeed(seed), CROWD, seed);
     for (const h of HORSES) {
-      const line = explainTip(r, h.name, h.id, 20);
-      assert.ok(line.startsWith(`Your tip, ${h.name}:`));
-      assert.ok(!/close|nearly|almost|unlucky|try again|next time|so near/i.test(line), line);
+      for (const line of [explainTip(r, h.name, h.id, 20), explainTip(r, h.name, h.id, 20, ids, nameOf)]) {
+        assert.ok(line.startsWith(`Your tip, ${h.name}:`));
+        assert.ok(!/close|nearly|almost|unlucky|try again|next time|so near/i.test(line), line);
+      }
+      const line = explainTip(r, h.name, h.id, 20, ids, nameOf);
+      const place = r.order.indexOf(h.id);
+      const gap = line.match(/, (.+) behind (.+?)[,.]/);
+      if (gap) {
+        gaps++;
+        // The named horse really finished just ahead.
+        assert.equal(gap[2], nameOf(r.order[place - 1]), line);
+      }
+      const run = line.match(/It was (leading|\d)(?:st|nd|rd|th)? at the final stretch/);
+      if (run) {
+        runs++;
+        // A stated run is a real move of 2+ places.
+        const was = run[1] === 'leading' ? 1 : Number(run[1]);
+        assert.ok(Math.abs(was - (place + 1)) >= 2, line);
+      }
     }
   }
+  assert.ok(gaps > 20 && runs > 5, `near-miss lines should show up: gaps ${gaps}, runs ${runs}`);
 });
