@@ -209,6 +209,30 @@ highlights their duel, the results comment says "Bella beat Duke by a neck, 58% 
 player a second race to watch when their winner pick is out of it. Ejin likes it; shelved (freeze Dec 3).
 Near-miss lines (point 1 follow-up) are done: `whyMine` gives the true margin and the run.
 
+### 8. Do the best players end up on top? (29 Nov), measured
+
+Season sim: 50 players (30 crowd bots of 6 styles, 5 random, 5 favourite-backers, 10 "pros" who weigh true
+chance against expected popularity), 30- and 90-day seasons, engine 1.4, current scoring.
+
+| Player | Points per day | Finishes #1 | Top 3 |
+|---|---|---|---|
+| Reads the going (track/distance/crowd fit) | 31.4 | 4-5% | 12-14% |
+| Value (strong horse the crowd ignores) | 30.3-30.7 | 5-6% | 15% |
+| Always the favourite | 31.1-31.8 | under 1% | 1-4% |
+| Random pick | 16 | never | never (in 300+ seasons) |
+| Always a longshot + carrot | 4.5 | never | never |
+
+- **Skill clearly beats luck:** a good player scores about twice a random one; random and longshot-spam
+  players never reached the top 3.
+- **But #1 among good players is partly luck:** "always the favourite" scores as much as the best styles yet
+  almost never finishes #1. The top spot goes to good players who also hit a big upset (a winner pays up
+  to 110, 2nd pays 20). Longer seasons (90 days) and a smaller upset bonus (50) did not change that.
+- **What a pro does:** tip every day (a missed day is 0 and the season adds up), read the going (who loves
+  today's track, distance and crowd), back a strong horse the crowd is ignoring rather than the obvious
+  favourite, never spam longshots.
+- **Ideas (decide later):** a "sharpest tipsters" view ranked by points per race (minimum ~7 races), and the
+  player's own hit rate on the results card, so consistent players get credit even without a big upset.
+
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
