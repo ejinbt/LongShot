@@ -27,6 +27,7 @@ export async function onRacePostDeleted(postId: string): Promise<number | null> 
     keys.dayPoints(day),
     keys.watched(day),
     keys.shares(day),
+    keys.takes(day),
     keys.visitors(day),
     keys.stats(day),
     keys.stable(day),
@@ -48,6 +49,10 @@ export async function onCommentDeleted(commentId: string, postId: string): Promi
   const shares = await redis.hGetAll(keys.shares(day));
   const sharers = Object.entries(shares).filter(([, id]) => id === commentId).map(([userId]) => userId);
   if (sharers.length) await redis.hDel(keys.shares(day), sharers);
+  // A deleted take is forgotten: never credited in "Called it".
+  const takes = await redis.hGetAll(keys.takes(day));
+  const takers = Object.entries(takes).filter(([, id]) => id === commentId).map(([userId]) => userId);
+  if (takers.length) await redis.hDel(keys.takes(day), takers);
   // The results comment id is kept on purpose (see above): a moderator's removal is respected.
 }
 
@@ -62,7 +67,7 @@ export async function forgetUser(userId: string): Promise<void> {
   const days: number[] = [];
   for (let day = Math.max(1, latest - 31); day <= latest; day++) {
     days.push(day);
-    for (const key of [keys.tips(day), keys.dayPoints(day), keys.watched(day), keys.shares(day), keys.visitors(day)]) {
+    for (const key of [keys.tips(day), keys.dayPoints(day), keys.watched(day), keys.shares(day), keys.takes(day), keys.visitors(day)]) {
       await redis.hDel(key, [userId]);
     }
   }

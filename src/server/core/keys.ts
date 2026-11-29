@@ -39,6 +39,10 @@ export const keys = {
   commentClaims: 'derby:commentClaims',
   /** userId -> comment id of the result they shared that day (one share per player per race). */
   shares: (day: number) => `day:${day}:shares`,
+  /** userId -> comment id ('pending' while posting): pre-race takes. One per player per race. */
+  takes: (day: number) => `day:${day}:takes`,
+  /** The app's pinned "Pre-race takes" comment that takes reply to. */
+  takesComment: (day: number) => `day:${day}:takesComment`,
   /** userId -> timestamp: players who have watched (or skipped) that day's replay. Prevents result spoilers. */
   watched: (day: number) => `day:${day}:watched`,
   /** Anonymous usage counters for a race day (see core/stats.ts). */

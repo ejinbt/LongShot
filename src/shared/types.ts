@@ -59,6 +59,8 @@ export interface RaceCard {
   pendingHorses?: PendingHorse[];
   /** /api/today: true once this player joined the subreddit with the game's Join button (hide the button). */
   joined?: boolean;
+  /** /api/today: true once this player posted their pre-race take for today (hide the button). */
+  myTake?: boolean;
 }
 
 /** A horse as a moderator's saved setup will make it (no form: a renamed horse starts fresh). */

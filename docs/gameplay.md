@@ -236,6 +236,14 @@ chance against expected popularity), 30- and 90-day seasons, engine 1.4, current
   favourite-backers get credit (2% #1, 7.5% top 3, up from under 1%), and one lucky upset matters less.
   The season table stays as it is (totals reward showing up every day). Hit rate also shown per player.
 
+### 9. Pre-race takes (29 Nov), built
+
+Ejin: games like Ruin It get people commenting; ours should keep the thread busy before the race too.
+After tipping, "Post your take" posts the player's tip (+ one optional line) as their own comment under the
+app's pinned "pre-race takes" comment. After the race, the results comment names who called the winner and
+the first 10 get a "Called it" reply (spoiler tagged). One per player per race, no links, 200 characters.
+Backend done (`POST /api/take`); UI is U13 in replay-guide.
+
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players

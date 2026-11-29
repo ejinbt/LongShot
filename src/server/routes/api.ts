@@ -7,7 +7,8 @@ import { cardStatus, ensureCard, publicCard, resolveDay, seedForDay, type Stored
 import { forecastFor } from '../../shared/forecast.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from '../core/keys.ts';
 import { getLeaderboard } from '../core/leaderboard.ts';
-import { shareResult } from '../core/comments.ts';
+import { postTake, shareResult } from '../core/comments.ts';
+import { cleanNote } from '../../shared/take.ts';
 import { getFlairOptIn, setFlairOptIn } from '../core/flair.ts';
 import { count, countVisitor } from '../core/stats.ts';
 import { claimStable, displayNames, getStable, isSlot, onTipped } from '../core/stable.ts';
@@ -27,7 +28,7 @@ api.get('/today', async (c) => {
   const day = await resolveDay(now);
   const userId = context.userId;
   // Everything after the day is independent: run it in parallel (this is the first call every post open makes).
-  const [card, resultCount, tipJson, watchedAt, nextSeed, , , isMod, joinedAt] = await Promise.all([
+  const [card, resultCount, tipJson, watchedAt, nextSeed, , , isMod, joinedAt, takeId] = await Promise.all([
     ensureCard(day, now),
     redis.exists(keys.result(day)),
     userId ? redis.hGet(keys.tips(day), userId) : undefined,
@@ -37,6 +38,7 @@ api.get('/today', async (c) => {
     userId ? countVisitor(day, userId) : undefined,
     userId ? isModerator() : false,
     userId ? redis.hGet(keys.joined, userId) : undefined,
+    userId ? redis.hGet(keys.takes(day), userId) : undefined,
   ]);
   const hasResult = resultCount > 0;
   const myTip = parseStoredTip(tipJson);
@@ -52,7 +54,28 @@ api.get('/today', async (c) => {
     forecast,
     ...(isMod ? { isMod: true, pendingHorses: pending } : {}),
     ...(joinedAt ? { joined: true } : {}),
+    ...(takeId && takeId !== 'pending' ? { myTake: true } : {}),
   });
+});
+
+// POST /api/take — body { note? }. Posts the caller's pre-race take AS THE USER, replying to the pinned
+// "Pre-race takes" comment. Only from the game's button after the player confirms; after a tip, while open.
+api.post('/take', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Log in to post your take.' }, 401);
+  const cleaned = cleanNote(((await c.req.json().catch(() => null)) as { note?: unknown } | null)?.note);
+  if ('error' in cleaned) return c.json({ error: cleaned.error }, 400);
+
+  const now = Date.now();
+  const day = await resolveDay(now);
+  const card = await ensureCard(day, now);
+  const hasResult = (await redis.exists(keys.result(day))) > 0;
+  if (cardStatus(card, hasResult, now) !== 'open') return c.json({ error: 'Tips are closed: takes are for before the race.' }, 409);
+
+  const outcome = await postTake(day, userId, cleaned.note, now);
+  if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status);
+  await count(day, 'takes');
+  return c.json({ status: 'posted', commentId: outcome.commentId });
 });
 
 // POST /api/subscribe — the player tapped "Join r/… for tomorrow's race". Reddit allows this only on a tap.

@@ -36,7 +36,7 @@ export async function restartDerby(): Promise<{ posts: number; days: number }> {
   for (let day = 1; day <= lastDay; day++) {
     await redis.del(
       keys.card(day), keys.tips(day), keys.counts(day), keys.carrots(day), keys.bells(day), keys.result(day),
-      keys.postId(day), keys.dayPoints(day), keys.resultComment(day), keys.shares(day), keys.watched(day),
+      keys.postId(day), keys.dayPoints(day), keys.resultComment(day), keys.shares(day), keys.takes(day), keys.takesComment(day), keys.watched(day),
       keys.stats(day), keys.visitors(day), keys.postRemoved(day), keys.stable(day), keys.stylers(day),
       keys.namers(day), keys.hayLog(day)
     );

@@ -233,6 +233,23 @@ UI:
   the Sharpest table".
 - Done when: both tabs readable at 320 px; a player with under 7 races sees the countdown line, not a rank.
 
+### U13. "Post your take" before the race (comments in the thread, judging point 5)
+
+After the player tips, while tips are open, show **💬 Post your take**. Hide it when `/api/today` has
+`myTake: true`, before a tip, and once tips close.
+
+- Tap → a small sheet: the preview of the comment + one optional text line ("Why this horse?", max 200
+  characters). Build the preview with `takeText()` from `src/shared/take.ts` (same function the server uses):
+  `takeText({ horseName, action: { kind, horseName }, note })` gives
+  "🏇 My tip: **Sir Biscuit** 🥕 carrot for Sir Biscuit" + the note as a quote.
+- **Post** → `POST /api/take` with `{ note }`. Reply `{ status: 'posted', commentId }` → toast "Your take is
+  in the thread 💬" and hide the button. `{ error }` → show it (too long, link, already posted, closed).
+- It is posted AS THE PLAYER, as a reply to the app's pinned "🏇 Race Day N: pre-race takes" comment. Never
+  post without the player tapping Post (Reddit rules).
+- After the race the results comment lists "🎯 Called it" (players whose take backed the winner, spoiler
+  tagged), and the first 10 get a spoiler-tagged reply under their take (Reddit notifies them).
+- Done when: one take per player per race, the preview matches the posted comment, works at 320 px.
+
 ## 4. Test fixtures (how you test without waiting for real races)
 
 `npm run fixtures` (in `src/tools/fixtures.ts`) runs the **real engine** on chosen seeds and writes
