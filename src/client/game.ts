@@ -723,7 +723,7 @@ class DerbyApp {
       streakEl.textContent = `${streak}d streak`;
     }
     if (joinTextEl) {
-      joinTextEl.textContent = `Join r/${this.subredditName} for tomorrow's race`;
+      joinTextEl.textContent = 'Join for tomorrow’s race';
     }
     if (joinBtnEl && !joinBtnEl.classList.contains('is-joined')) {
       joinBtnEl.textContent = `Join r/${this.subredditName}`;
@@ -1360,7 +1360,7 @@ class DerbyApp {
             : 'btn-lock-tip';
     const target = document.getElementById(targetId);
     if (!target) return;
-    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // Inline posts must not move the surrounding Reddit feed when the guide advances.
 
     const r = target.getBoundingClientRect();
     const vw = window.innerWidth;
@@ -1492,7 +1492,10 @@ class DerbyApp {
     // U7: Today's story headlines plaque + per-horse mood line (hidden when absent)
     const headlinesEl = document.getElementById('paddock-headlines');
     const headlinesText = document.getElementById('paddock-headlines-text');
-    const headlines = (this.todayData.headlines ?? []).filter((s) => Boolean(s?.trim()));
+    const selectedGuest = (this.todayData as RaceCard & { wildcard?: { id: string; votes: number; total: number } }).wildcard;
+    const guest = selectedGuest && this.todayData.horses.find(horse => horse.id === 6);
+    const chosen = guest && selectedGuest ? `Community wildcard: ${guest.name} (${Math.round(100 * selectedGuest.votes / selectedGuest.total)}% of votes)` : '';
+    const headlines = [chosen, ...(this.todayData.headlines ?? [])].filter((s) => Boolean(s?.trim()));
     if (headlinesEl && headlinesText) {
       if (headlines.length > 0) {
         headlinesText.textContent = headlines.slice(0, 2).join(' · ');

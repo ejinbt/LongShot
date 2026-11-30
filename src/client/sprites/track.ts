@@ -1565,26 +1565,6 @@ export class RaceTrackRenderer {
       }
     }
 
-    // 4. Stenciled lane numbers near the starting gate
-    for (let i = 0; i < 6; i++) {
-      const nx = START_WORLD_X + 20 - camX;
-      if (nx > -10 && nx < this.viewW + 10) {
-        drawTinyDigit(
-          ctx,
-          i + 1,
-          nx,
-          TRACK_TOP + i * LANE_H + 9,
-          isSnow
-            ? 'rgba(72, 94, 118, 0.48)'
-            : isNight
-              ? 'rgba(255, 232, 180, 0.42)'
-              : isMuddy
-                ? 'rgba(250, 246, 236, 0.30)'
-                : 'rgba(250, 246, 236, 0.48)',
-          1
-        );
-      }
-    }
   }
 
   private drawStartingGate(ctx: CanvasRenderingContext2D, camX: number, gatesOpen: boolean) {
@@ -1615,11 +1595,6 @@ export class RaceTrackRenderer {
       ctx.fillRect(gx - 22, ly, 2, LANE_H);
       ctx.fillStyle = '#FAF6EC';
       ctx.fillRect(gx + 8, ly, 2, LANE_H);
-
-      // Dark numbered stall header plate on each stall
-      ctx.fillStyle = '#1F1B17';
-      ctx.fillRect(gx - 2, ly + 1, 7, 7);
-      drawTinyDigit(ctx, i + 1, gx, ly + 2, '#E9C46A', 1);
 
       // Gate door bars (closed vertically before start, swung open outward once racing)
       if (!gatesOpen) {
