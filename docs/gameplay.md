@@ -244,6 +244,25 @@ app's pinned "pre-race takes" comment. After the race, the results comment names
 the first 10 get a "Called it" reply (spoiler tagged). One per player per race, no links, 200 characters.
 Backend done (`POST /api/take`); UI is U13 in replay-guide.
 
+### 10. Community vote on tomorrow's race (30 Nov), idea, after the freeze
+
+Research on past Devvit winners and top Reddit games (Games with a Hook winners, Pixelary, Riddonkulous,
+Delta-V Racing, Gradient Descent): they share a daily hook, doing it together, leaderboards and an easy start,
+and most also let **players make the content**. We have the rest; that last one is our gap (only mods shape horses).
+
+Idea: after today's race, the results screen asks one question about tomorrow, one tap per player:
+- track (dry / wet / night / snow), or
+- which of 3 wildcard horses joins the field, or
+- a horse name from 3 player suggestions.
+
+At the daily rollover the winning option goes on tomorrow's card, shown as
+"🗳️ Track chosen by r/daily_derby: Snow (62%)". Why: part of the race is made by the community, voters
+come back to see their pick play out, and the vote gets argued in the thread.
+
+Watch out: a track vote changes which horses are strong, so players may vote for their planned tip's
+conditions (fun, but check it in the season sim first). New backend + UI work, so not before the Dec 3
+freeze. Decide at the end with the other points.
+
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
