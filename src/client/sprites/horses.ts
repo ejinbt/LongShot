@@ -6,6 +6,7 @@ import {
   drawPortraitAccessories,
   type HorseOutfit,
 } from './accessories.ts';
+import { GUEST_HORSES, guestHorseById, guestPalette, type GuestMarking } from './guest-horses.ts';
 
 export type SilkPattern = 'sash' | 'hoops' | 'chevron' | 'diamond' | 'stripes' | 'star';
 export type HorseEyeStyle = 'classic' | 'glowing' | 'starry' | 'fierce';
@@ -73,6 +74,7 @@ export interface HorsePalette {
   hasGlowingRedEyes?: boolean;
   eyeStyle?: HorseEyeStyle;
   isUnicorn?: boolean;
+  guestMarking?: GuestMarking;
 }
 
 export type TrackFitLevel = 'loves' | 'neutral' | 'hates';
@@ -129,6 +131,13 @@ export interface HorseColorOverride {
 }
 
 const activeHorseColorOverrides: Record<number, HorseColorOverride> = {};
+const activeGuestsByLane = new Map<number, string>();
+
+/** Selects the temporary runner occupying lane six on a guest race card. */
+export function setActiveGuestHorse(id: string | null, lane = 6): void {
+  if (id && guestHorseById(id)) activeGuestsByLane.set(lane, id);
+  else activeGuestsByLane.delete(lane);
+}
 
 function parseHexRgb(hex: string | undefined): [number, number, number] | null {
   if (!hex) return null;
@@ -173,6 +182,7 @@ function relativeLum([r, g, b]: [number, number, number]): number {
 export function setHorseColorOverrides(
   horses: readonly {
     id: number;
+    name?: string;
     coat?: string;
     silk?: string;
     eyeColor?: string;
@@ -180,10 +190,13 @@ export function setHorseColorOverrides(
     bootColor?: string;
   }[]
 ): void {
+  activeGuestsByLane.clear();
   for (const k of Object.keys(activeHorseColorOverrides)) {
     delete activeHorseColorOverrides[Number(k)];
   }
   for (const h of horses) {
+    const guest = GUEST_HORSES.find(candidate => candidate.name === h.name);
+    if (guest) activeGuestsByLane.set(h.id, guest.id);
     if (h.coat || h.silk || h.eyeColor || h.eyeStyle || h.bootColor) {
       activeHorseColorOverrides[h.id] = {
         coat: h.coat,
@@ -204,7 +217,9 @@ export function resolveHorsePalette(
   horseId: number,
   override?: HorseColorOverride
 ): HorsePalette {
-  const base = HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
+  const guestId = activeGuestsByLane.get(horseId);
+  const guest = guestId ? guestHorseById(guestId) : undefined;
+  const base = guest ? guestPalette(guest, HORSE_PALETTES[horseId]) : HORSE_PALETTES[horseId] || HORSE_PALETTES[1];
   const reg = activeHorseColorOverrides[horseId];
   const coatHex = override?.coat ?? reg?.coat;
   const silkHex = override?.silk ?? reg?.silk;
@@ -865,6 +880,10 @@ function resolvePixelColor(
     case 'O':
       return pal.outline;
     case 'B': {
+      if (pal.guestMarking) {
+        const marking = guestCoatPixel(pal, row, col, isPortrait);
+        if (marking) return marking;
+      }
       if (pal.hasDapples) {
         const inDappleZone = isPortrait ? row >= 14 && row <= 29 : row >= 11 && row <= 16;
         if (inDappleZone && ((row * 3 + col * 5) % 11 === 0 || (row + col) % 7 === 0)) {
@@ -937,6 +956,26 @@ function resolvePixelColor(
       return pal.dust;
     default:
       return null;
+  }
+}
+
+function guestCoatPixel(pal: HorsePalette, row: number, col: number, portrait: boolean): string | null {
+  const body = portrait ? row >= 19 && row <= 28 && col <= 20 : row >= 12 && row <= 16 && col >= 9 && col <= 27;
+  const face = portrait ? row >= 7 && row <= 16 && col >= 19 : row >= 7 && row <= 12 && col >= 29;
+  switch (pal.guestMarking) {
+    case 'wide-blaze': return face && col % 3 !== 0 ? pal.marking : null;
+    case 'roan': return body && (row + col * 3) % 4 === 0 ? pal.coatLight : null;
+    case 'dorsal': return body && row === (portrait ? 19 : 12) ? pal.coatDark : null;
+    case 'pinto': return body && (col <= (portrait ? 12 : 18) || (col >= (portrait ? 16 : 22) && row % 3 !== 0)) ? pal.marking : null;
+    case 'grey': return face && row % 3 === 0 ? pal.coatLight : null;
+    case 'flame': return face && (row + col) % 4 === 0 ? pal.marking : null;
+    case 'buckskin': return body && row === (portrait ? 21 : 13) ? pal.coatLight : null;
+    case 'leopard': return body && ((col * 3 + row * 5) % 13 < 3) ? pal.marking : null;
+    case 'flaxen': return face && row % 4 === 0 ? pal.coatLight : null;
+    case 'dun': return body && (row === (portrait ? 20 : 12) || col === (portrait ? 9 : 18)) ? pal.coatDark : null;
+    case 'dapple': return body && ((col * 5 + row * 3) % 11 < 3) ? pal.coatLight : null;
+    case 'frost': return body && ((col + row * 2) % 9 === 0) ? pal.coatLight : null;
+    default: return null;
   }
 }
 
@@ -1313,6 +1352,18 @@ const JOCKEY_PORTRAIT_GRID: string[] = [
   '..OKJXXJJXXJKO..',
   '................',
 ];
+
+/** Render a ballot candidate with the same portrait art used on its race card. */
+export function renderGuestPortraitToCanvas(canvas: HTMLCanvasElement, guestId: string, scale = 2): void {
+  if (!guestHorseById(guestId)) return;
+  const previous = activeGuestsByLane.get(6) ?? null;
+  setActiveGuestHorse(guestId);
+  try {
+    renderHorsePortraitToCanvas(canvas, 6, scale);
+  } finally {
+    setActiveGuestHorse(previous);
+  }
+}
 
 export function renderJockeyPortraitToCanvas(
   canvas: HTMLCanvasElement,

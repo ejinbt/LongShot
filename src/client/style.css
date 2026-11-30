@@ -6651,6 +6651,14 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
     height 0.22s var(--spring-settle);
 }
 
+.onboard-focus-blocker {
+  position: fixed;
+  z-index: 67;
+  pointer-events: auto;
+  background: transparent;
+  touch-action: auto;
+}
+
 .onboard-dialog {
   position: fixed;
   left: 0;
@@ -7190,6 +7198,7 @@ body:has(#local-dev-clear-storage) .app-stage {
 .wildcard-vote-options { display: grid; gap: 6px; }
 .wildcard-option { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; text-align: left; border: 1px solid var(--card-sub-border); border-radius: 7px; color: var(--ink); background: var(--card-soft); cursor: pointer; }
 .wildcard-option strong, .wildcard-option small { display: block; }
+.wildcard-option-portrait { width: 48px; height: 48px; flex: none; image-rendering: pixelated; }
 .wildcard-option small { color: var(--muted); margin-top: 2px; }
 .wildcard-option.selected { border: 2px solid var(--crimson); background: var(--highlight-bg); }
 .wildcard-option:disabled { cursor: default; opacity: 1; }

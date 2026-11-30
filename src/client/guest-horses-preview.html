@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Derby Guest Stable Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px; background: #1c1717; color: #f4e9d5; font: 15px Georgia, serif; }
+    main { max-width: 1060px; margin: auto; }
+    h1 { margin: 0 0 6px; }
+    p { margin: 0 0 18px; color: #d6c9b3; }
+    #stable { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 12px; }
+    article { background: #f4ead6; color: #25201c; border: 3px solid #bf9d52; padding: 12px; }
+    article h2 { margin: 0; font-size: 20px; }
+    .sub { font: 12px system-ui, sans-serif; color: #675f58; margin: 2px 0 8px; }
+    .art { display: flex; align-items: end; gap: 6px; background: #caa47b; padding: 10px; min-height: 116px; overflow: hidden; }
+    canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+    .portrait { width: 72px; height: 72px; }
+    .runner { width: 120px; height: 84px; }
+    .stats { font: 12px system-ui, sans-serif; margin: 10px 0 6px; }
+    .bio { font: 12px/1.45 system-ui, sans-serif; color: #51483c; margin: 0; }
+  </style>
+</head>
+<body>
+  <main><h1>Guest stable</h1><p>Race sprites and portraits shown at crisp display scale.</p><div id="stable"></div></main>
+  <script type="module" src="./guest-horses-preview.ts"></script>
+</body>
+</html>

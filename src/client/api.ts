@@ -5,6 +5,7 @@ import { explainRace } from '../shared/why.js';
 import { forecastFor } from '../shared/forecast.js';
 import { BUILDS } from '../shared/builds.js';
 import { ROSTER } from '../shared/roster.js';
+import { rotateMockField } from './daily-guest-rotation.js';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
@@ -227,10 +228,10 @@ export async function fetchToday(): Promise<RaceCard> {
       } else if (params.get('watched') === 'false') {
         card.watched = false;
       }
-      return applyMockModSetupsToCard(card);
+      return rotateMockField(applyMockModSetupsToCard(card), Number(params.get('day') || card.day));
     }
     const card = upgradeLegacyTodayMockNames(structuredClone(todayMock) as unknown as RaceCard);
-    const withModSetup = applyMockModSetupsToCard(card);
+    const withModSetup = rotateMockField(applyMockModSetupsToCard(card), Number(params.get('day') || card.day));
     const localSeed = getOrCreateLocalMockSeed(withModSetup.horses);
     withModSetup.conditions = conditionsFromSeed(localSeed);
     const statusParam = params.get('status');

@@ -23,6 +23,7 @@ import {
   type StableClaimSlot,
 } from './api.js';
 import { extractPaletteFromFile } from './sprites/colorExtract.js';
+import { GUEST_HORSES } from './sprites/guest-horses.js';
 import {
   drawHorseSprite,
   renderHorsePortraitToCanvas,
@@ -949,6 +950,17 @@ class DerbyApp {
       }
     });
 
+    // The cutout is a visual demonstration. Its controls must not run while the guide is open,
+    // including a keyboard-generated click on an already focused button.
+    document.addEventListener('click', event => {
+      const overlay = document.getElementById('onboarding-spotlight');
+      if (!overlay || overlay.classList.contains('hidden')) return;
+      const dialog = document.getElementById('onboard-dialog');
+      if (event.target instanceof Node && dialog?.contains(event.target)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+
     window.addEventListener('resize', () => {
       if (this.paddockGuideStep > 0 && this.currentScreen === 'paddock') {
         this.positionOnboardingSpotlight();
@@ -1308,29 +1320,29 @@ class DerbyApp {
       stepPill.textContent = 'STEP 1 OF 4';
       titleEl.textContent = 'Pick Your Winner';
       descEl.textContent =
-        'Tap any of the 6 runners above to inspect their card. Long-shot winners earn far more points than favorites.';
-      hintEl.textContent = 'Tap a highlighted horse or Next';
+        'After the guide, tap any of the 6 runners above to inspect their card. Long-shot winners earn far more points than favorites.';
+      hintEl.textContent = 'Look at the highlighted runners, then tap Next';
       nextBtn.textContent = 'Next';
     } else if (this.paddockGuideStep === 2) {
       stepPill.textContent = 'STEP 2 OF 4';
       titleEl.textContent = 'Read Stats & Track Fit';
       descEl.textContent =
         'Speed sets early burst pace, Stamina holds the finish, Mud/Snow/Night Fit shows track boost or drag, and Nerves show calm vs easily rattled.';
-      hintEl.textContent = 'Tap any stat box anytime for details';
+      hintEl.textContent = 'Tap Next to continue';
       nextBtn.textContent = 'Next';
     } else if (this.paddockGuideStep === 3) {
       stepPill.textContent = 'STEP 3 OF 4';
       titleEl.textContent = 'Play a Free Edge (Optional)';
       descEl.textContent =
         'Feed a Carrot to boost your horse late, or ring a Bell to rattle a rival. Adding an edge is completely free.';
-      hintEl.textContent = 'Tap Carrot / Bell or Next';
+      hintEl.textContent = 'Tap Next to continue';
       nextBtn.textContent = 'Next';
     } else {
       stepPill.textContent = 'STEP 4 OF 4';
       titleEl.textContent = 'Lock In Your Daily Tip';
       descEl.textContent =
-        'Tap the lock-in button below to make your daily tip. Come back when the gates open to watch the race!';
-      hintEl.textContent = 'Lock in your tip or finish the guide';
+        'Finish the guide, then tap the lock-in button below to make your daily tip. Come back when the gates open to watch the race!';
+      hintEl.textContent = 'Finish the guide to lock in your tip';
       nextBtn.textContent = "Got it, Let's Play";
     }
 
@@ -1345,8 +1357,9 @@ class DerbyApp {
     const leftPane = document.getElementById('onboard-blur-left');
     const rightPane = document.getElementById('onboard-blur-right');
     const ring = document.getElementById('onboard-focus-ring');
+    const blocker = document.getElementById('onboard-focus-blocker');
     const dialog = document.getElementById('onboard-dialog');
-    if (!overlay || overlay.classList.contains('hidden') || !topPane || !bottomPane || !leftPane || !rightPane || !ring || !dialog) {
+    if (!overlay || overlay.classList.contains('hidden') || !topPane || !bottomPane || !leftPane || !rightPane || !ring || !blocker || !dialog) {
       return;
     }
 
@@ -1400,6 +1413,12 @@ class DerbyApp {
 
     // Crisp focus ring directly around the highlighted UI target
     Object.assign(ring.style, {
+      top: `${hy1}px`,
+      left: `${hx1}px`,
+      width: `${Math.max(0, hx2 - hx1)}px`,
+      height: `${Math.max(0, hy2 - hy1)}px`,
+    });
+    Object.assign(blocker.style, {
       top: `${hy1}px`,
       left: `${hx1}px`,
       width: `${Math.max(0, hx2 - hx1)}px`,
@@ -1472,12 +1491,13 @@ class DerbyApp {
     }
 
     const defaultName = HORSE_PALETTES[horse.id]?.name;
+    const guestProfile = GUEST_HORSES.find(candidate => candidate.name === horse.name);
     const isDefaultHorse =
       !defaultName || horse.name.trim().toLowerCase() === defaultName.trim().toLowerCase();
 
     if (laneEl) laneEl.textContent = `#${horse.id}`;
     if (pronounsEl) {
-      pronounsEl.textContent = isDefaultHorse ? (HORSE_PRONOUNS[horse.id] ?? 'they/them') : 'they/them';
+      pronounsEl.textContent = guestProfile?.pronouns ?? (isDefaultHorse ? (HORSE_PRONOUNS[horse.id] ?? 'they/them') : 'they/them');
     }
     if (nameEl) nameEl.textContent = horse.name;
     if (typeEl) {
@@ -1522,7 +1542,7 @@ class DerbyApp {
     }
     if (bioEl) {
       const pal = HORSE_PALETTES[horse.id];
-      const bioText = isDefaultHorse ? (HORSE_BIOS[horse.id] ?? '') : '';
+      const bioText = guestProfile?.bio ?? (isDefaultHorse ? (HORSE_BIOS[horse.id] ?? '') : '');
       if (bioText) {
         bioEl.textContent = bioText;
         bioEl.style.borderLeftColor = horse.silk || pal?.silk || '';

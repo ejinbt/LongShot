@@ -1,11 +1,8 @@
 import { IS_MOCK_MODE } from './api.ts';
+import { GUEST_HORSES } from './sprites/guest-horses.ts';
+import { renderGuestPortraitToCanvas } from './sprites/horses.ts';
 
 // Demo choices are local only. On Reddit the API supplies the available horses.
-const WILDCARDS = [
-  { id: 'comet', name: 'Copper Comet', type: 'Quick starter' },
-  { id: 'river', name: 'River Dancer', type: 'Mud & snow stayer' },
-  { id: 'ember', name: 'Ember Star', type: 'Dry-track star' },
-] as const;
 type WildcardId = string;
 
 type VoteState = {
@@ -31,12 +28,13 @@ function localState(choice?: WildcardId): VoteState {
   const dayText = document.querySelector('#meta-day-date')?.textContent ?? '';
   const day = Number(dayText.match(/DAY\s+(\d+)/i)?.[1] ?? 1);
   const key = `daily_derby_mock_wildcard_${day}`;
+  const candidates = Array.from({ length: 3 }, (_, index) => GUEST_HORSES[((day - 1) * 3 + index) % GUEST_HORSES.length]);
   if (choice) localStorage.setItem(key, choice);
   const myVote = localStorage.getItem(key) as WildcardId | null;
   return {
     targetDay: day + 2, closesAt: Date.now() + 86400000, open: true,
-    options: WILDCARDS.map(h => ({ id: h.id, name: h.name, type: h.type })),
-    counts: WILDCARDS.map(h => h.id === myVote ? 1 : 0), total: myVote ? 1 : 0, myVote,
+    options: candidates.map(h => ({ id: h.id, name: h.name, type: `Speed ${h.speed} · Stamina ${h.stamina} · Mud ${h.mud}` })),
+    counts: candidates.map(h => h.id === myVote ? 1 : 0), total: myVote ? 1 : 0, myVote,
   };
 }
 
@@ -53,7 +51,7 @@ async function requestVote(choice?: WildcardId): Promise<VoteState> {
 function render() {
   options.replaceChildren();
   if (!state) return;
-  description.textContent = `Choose a guest for Day ${state.targetDay}. The regular #6 sits out that race.`;
+  description.textContent = `Choose a guest for Day ${state.targetDay}. The winner takes lane six for that race.`;
   state.options.forEach((horse, index) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -61,6 +59,14 @@ function render() {
     button.classList.toggle('selected', state!.myVote === horse.id);
     button.disabled = busy || !state!.open || !!state!.myVote;
     const info = document.createElement('span');
+    const guest = GUEST_HORSES.find(candidate => candidate.id === horse.id || candidate.name === horse.name);
+    if (guest) {
+      const portrait = document.createElement('canvas');
+      portrait.className = 'wildcard-option-portrait';
+      portrait.setAttribute('aria-hidden', 'true');
+      renderGuestPortraitToCanvas(portrait, guest.id, 2);
+      button.append(portrait);
+    }
     const name = document.createElement('strong');
     const detail = document.createElement('small');
     name.textContent = horse.name;
