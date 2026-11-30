@@ -10,7 +10,7 @@ is why Reddit looked older than `npm run dev:ui`). The "Updating…" step can ta
 **Go-public plan (decided 30 Nov):** Dec 2 Alen finishes and `ui/new-updates` is merged into main. Dec 3
 freeze: remove the "(test)" menu items and bots, restart from Day 1, `devvit publish`, make the subreddit public.
 Status 30 Nov (merged to main as d13ad06, live as v0.0.1.185): 1, 2, 4, 5 done, and 6's wording + rules skip
-done. **Left: 3 (Post your take), the phone spotlight test in 6, 7 (mobile check), the horse-numbers question.**
+done. **Left: 3 (Post your take), the phone spotlight test in 6, 7 (mobile check).**
 
 ## Must do (each is small, and the server already depends on it)
 
@@ -69,9 +69,8 @@ iPhone and Android, inside the Reddit app: paddock, race, results, shop, leaderb
   stretch". Same field you already show.
 - Results comment marks photo finishes and lists who "Called it".
 
-## Question for Alen
-Horse numbers on the track are off (`showNumber: false`, 54bad56). On purpose? Fine if so; race calls and
-results use names, so check nothing still says only "#3".
+## Horse numbers on the track: answered
+Off on purpose (`showNumber: false`, 54bad56): the positions already show at the top of the race. Nothing to do.
 
 ## After the freeze (not for Dec 2)
 - `docs/gameplay.md` point 6: simpler first visit (decide later).
