@@ -8,8 +8,19 @@
   ],
   "me": {
     "rank": 2,
-    "points": 290
+    "points": 290,
+    "races": 12,
+    "top3": 9,
+    "hitRate": 75,
+    "perRace": 24.17,
+    "sharpRank": 1
   },
+  "sharpMinRaces": 7,
+  "sharpest": [
+    { "user": "Trickstreet955", "hitRate": 75, "top3": 9, "races": 12, "perRace": 24.17 },
+    { "user": "DerbyKing99", "hitRate": 71, "top3": 10, "races": 14, "perRace": 24.29 },
+    { "user": "TurfWhisperer", "hitRate": 64, "top3": 7, "races": 11, "perRace": 24.09 }
+  ],
   "horses": [
     { "horseId": 2, "wins": 3, "top3": 5 },
     { "horseId": 4, "wins": 2, "top3": 4 },

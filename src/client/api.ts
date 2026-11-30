@@ -678,10 +678,9 @@ export async function claimStableItem(payload: {
       }
       if (
         typeof store.myClaimedNameDay === 'number' &&
-        payload.day - store.myClaimedNameDay < 3
+        payload.day === store.myClaimedNameDay
       ) {
-        const readyDay = store.myClaimedNameDay + 3;
-        throw new Error(`Name cooldown active (available Day ${String(readyDay).padStart(2, '0')})`);
+        throw new Error('You have already claimed a name today');
       }
       if (store.hay < NAME_CLAIM_COST_HAY) {
         throw new Error(`Need ${NAME_CLAIM_COST_HAY} Hay to claim a horse name`);
@@ -782,6 +781,7 @@ export interface SaveModHorseSetupPayload {
 
 export interface SaveModHorseSetupResult {
   ok: boolean;
+  pendingHorses?: RaceCard['pendingHorses'];
   appliedImmediately?: boolean;
   winRates?: number[];
   message?: string;

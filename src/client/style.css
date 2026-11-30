@@ -4259,7 +4259,7 @@ body {
 
 .standings-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -4287,6 +4287,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-height: 0;
 }
 
 .standings-row {
@@ -6154,6 +6155,7 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
 
 .mod-slot-btn {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 5px;
@@ -6778,6 +6780,27 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
 /* Keep inline 512px and mobile Results strictly zero-scroll */
 .results-body {
   overflow: hidden;
+}
+
+#results-sharpest-progress {
+  font-size: 10px;
+  line-height: 1.2;
+  padding: 3px 6px;
+}
+
+.stable-horse-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#standings-sharpest-note {
+  margin: 0 0 6px;
+  line-height: 1.3;
+}
+
+.mod-slot-btn span:last-child:not(.mod-slot-name) {
+  font-size: 9px;
+  color: var(--crimson);
 }
 
 .why-modal-card {
