@@ -9,8 +9,8 @@ is why Reddit looked older than `npm run dev:ui`). The "Updating…" step can ta
 
 **Go-public plan (decided 30 Nov):** Dec 2 Alen finishes and `ui/new-updates` is merged into main. Dec 3
 freeze: remove the "(test)" menu items and bots, restart from Day 1, `devvit publish`, make the subreddit public.
-Status 30 Nov: `ui/new-updates` (5580f97) already does 1, 2, 4, 5 and the step 4 wording; **3 (Post your take)
-is still missing**.
+Status 30 Nov (merged to main as d13ad06, live as v0.0.1.185): 1, 2, 4, 5 done, and 6's wording + rules skip
+done. **Left: 3 (Post your take), the phone spotlight test in 6, 7 (mobile check), the horse-numbers question.**
 
 ## Must do (each is small, and the server already depends on it)
 
