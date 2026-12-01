@@ -17,10 +17,13 @@ Subreddit ⋯ menu → **Set up the horses** (moderators only):
      links, `r/`, `u/`, `@`, and a name another horse already has.
    - **Coat colour**: 12 choices.
    - **Rider colour** (silks): 12 choices.
-   - **Build** (stats): one of 6 templates. No free numbers, so every build is one we have balanced.
    - **Reset this horse to its default**.
-3. After saving: each horse's win chance over all tracks and distances (no crowd), with a warning if one
-   horse would win over 35% or under 5%. It warns, it doesn't block: each subreddit can find its own "meta".
+3. After saving: the six horses as they'll race from the next race day.
+
+**Stats are locked (decided 1 Dec).** Mods change looks only: name, colours, eyes, boots. Each slot keeps its
+own build (the table below), so a mod can never make a horse stronger or weaker or tilt the races they tip on.
+Variety comes from the 12 guest horses rotating in (`src/shared/rotation.ts`). A `build` sent by an older
+client, or stored by an older save, is ignored.
 
 Changes start from the **next race day**. Today's card is frozen.
 

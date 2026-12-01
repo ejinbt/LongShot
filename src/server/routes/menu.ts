@@ -18,8 +18,8 @@ import { grantTestHay } from '../core/stable.ts';
 import { getSetups, saveSetup } from '../core/horseSetup.ts';
 import { ROSTER } from '../../shared/roster.ts';
 import {
-  BUILDS, COATS, SILKS, NAME_MAX, NAME_MIN,
-  buildOf, cleanName, coatOf, fieldWinRates, minimalSetup, setUpField, silkOf, type Colour, type HorseSetup,
+  COATS, SILKS, NAME_MAX, NAME_MIN,
+  buildOf, cleanName, coatOf, minimalSetup, setUpField, silkOf, type Colour, type HorseSetup,
 } from '../../shared/builds.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -331,7 +331,7 @@ async function findDayOfPost(postId: string): Promise<number | null> {
   return null;
 }
 
-// ---- Moderator: "Set up the horses". Name, coat, rider colour and build (from fixed templates) per horse. ----
+// ---- Moderator: "Set up the horses". Name, coat and rider colour per horse (looks only: stats are locked). ----
 // Step 1 picks a horse, step 2 edits it, step 3 shows how the next field would race. Used from the next race day.
 
 const horseLine = (h: { name: string; type?: string }) => `${h.name}${h.type ? ` (${h.type})` : ''}`;
@@ -344,7 +344,7 @@ menu.post('/horses', async (c) => {
       name: 'horsePickForm',
       form: {
         title: 'Set up the horses',
-        description: "Name each horse, pick its coat, rider colour and build. Changes start from the next race day; today's race is not affected.",
+        description: "Name each horse and pick its coat and rider colour. Stats stay the same, so the races stay fair. Changes start from the next race day; today's race is not affected.",
         acceptLabel: 'Next',
         fields: [
           {
@@ -383,12 +383,11 @@ function horseEditForm(id: number, setup: HorseSetup | undefined, error?: string
         title: `Horse ${id}: ${setup?.name ?? base.name}`,
         description: error
           ? `⚠ ${error}`
-          : `Default: ${base.name}. The build sets the stats: each build is one of the six balanced horses.`,
+          : `Default: ${base.name} (${buildOf(id).label}). Looks only: the stats never change.`,
         acceptLabel: 'Save',
         fields: [
           { type: 'select', name: 'horseId', label: 'Horse slot', options: [{ label: `Horse ${id}`, value: String(id) }], defaultValue: [String(id)], required: true },
           { type: 'string', name: 'name', label: `Name (${NAME_MIN}-${NAME_MAX} characters)`, defaultValue: typedName ?? setup?.name ?? base.name },
-          { type: 'select', name: 'build', label: 'Build (stats)', options: BUILDS.map((b) => ({ label: `${b.label}: ${b.about}`, value: b.id })), defaultValue: [buildOf(id, setup).id] },
           { type: 'select', name: 'coat', label: 'Coat colour', options: colourOptions(COATS, coatOf(id, setup)), defaultValue: [coatOf(id, setup).id] },
           { type: 'select', name: 'silk', label: 'Rider colour', options: colourOptions(SILKS, silkOf(id, setup)), defaultValue: [silkOf(id, setup).id] },
           { type: 'boolean', name: 'reset', label: 'Reset this horse to its default', defaultValue: false },
@@ -400,7 +399,7 @@ function horseEditForm(id: number, setup: HorseSetup | undefined, error?: string
 
 menu.post('/horses-save', async (c) => {
   try {
-    type Values = { horseId?: string[] | string; name?: string; build?: string[] | string; coat?: string[] | string; silk?: string[] | string; reset?: boolean };
+    type Values = { horseId?: string[] | string; name?: string; coat?: string[] | string; silk?: string[] | string; reset?: boolean };
     const values = await c.req.json<Values>();
     const id = Number(one(values.horseId));
     const base = ROSTER.find((h) => h.id === id);
@@ -413,7 +412,7 @@ menu.post('/horses-save', async (c) => {
     } else {
       const others = setUpField(setups).filter((h) => h.id !== id).map((h) => h.name);
       const named = cleanName(String(values.name ?? ''), others);
-      const draft: HorseSetup = { build: one(values.build), coat: one(values.coat), silk: one(values.silk) };
+      const draft: HorseSetup = { coat: one(values.coat), silk: one(values.silk) };
       if ('error' in named) return c.json<UiResponse>(horseEditForm(id, { ...setups[id], ...draft }, named.error, String(values.name ?? '')));
       // Eyes and boots are set in the Mod Studio only: keep them.
       const { eyeColor, eyeStyle, bootColor } = setups[id] ?? {};
@@ -422,27 +421,17 @@ menu.post('/horses-save', async (c) => {
       setups[id] = setup ?? undefined;
     }
 
-    // How the next field would race, so a lopsided field is visible before it goes live (a warning, not a block).
-    const field = setUpField(setups).map(({ startForm: _s, ...h }) => ({ ...h, form: [] as number[] }));
-    const rates = fieldWinRates(field);
-    const lines = field.map((h, i) => `${horseLine(h)}: wins ${Math.round(rates[i] * 100)}%`);
-    const top = Math.max(...rates);
-    const low = Math.min(...rates);
-    const note =
-      top > 0.35
-        ? `⚠ ${field[rates.indexOf(top)].name} would win ${Math.round(top * 100)}% of races: predictable. Give another horse a build that can beat it.`
-        : low < 0.05
-          ? `⚠ ${field[rates.indexOf(low)].name} would almost never win (${Math.round(low * 100)}%).`
-          : 'Balanced: every horse has days it can win.';
-    console.log(`[horses] slot ${id} saved: ${JSON.stringify(setups[id] ?? 'default')}; field ${lines.join(' · ')}`);
+    const field = setUpField(setups);
+    const lines = field.map((h) => `${h.id}. ${horseLine(h)}`);
+    console.log(`[horses] slot ${id} saved: ${JSON.stringify(setups[id] ?? 'default')}`);
     return c.json<UiResponse>({
       showForm: {
         name: 'horseSavedForm',
         form: {
           title: values.reset ? `Horse ${id} reset to ${base.name}` : `Saved horse ${id}`,
-          description: `Used from the next race day. ${note}`,
+          description: 'Used from the next race day. Stats stay the same, so the races stay fair.',
           acceptLabel: 'Close',
-          fields: [{ type: 'paragraph', name: 'field', label: 'Win chances over all tracks and distances, no crowd', defaultValue: lines.join('\n'), lineHeight: 8 }],
+          fields: [{ type: 'paragraph', name: 'field', label: 'The six horses from the next race day', defaultValue: lines.join('\n'), lineHeight: 6 }],
         },
       },
     });

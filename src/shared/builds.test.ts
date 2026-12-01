@@ -15,11 +15,11 @@ test('builds: with no setup the field is exactly the default horses (balance unc
   assert.equal(new Set(Object.values(DEFAULT_BUILD)).size, BUILDS.length, 'each default horse has its own build');
 });
 
-test('builds: a moderator setup changes name, colours and stats; a new horse has no made-up form', () => {
+test('builds: a moderator setup changes name and colours, never stats; a new name has no made-up form', () => {
   const doom = setUpHorse(ROSTER[4], { name: 'Doctor Doom', build: 'sprinter', coat: 'green', silk: 'black' });
   assert.equal(doom.name, 'Doctor Doom');
-  assert.equal(doom.speed, 5);
-  assert.equal(doom.stamina, 2);
+  for (const k of ['speed', 'stamina', 'mud', 'snow', 'night', 'nerves'] as const) assert.equal(doom[k], ROSTER[4][k], `stats locked: ${k}`);
+  assert.equal(minimalSetup(5, { name: 'Doctor Doom', build: 'sprinter' })?.build, undefined, 'a build is never saved');
   assert.equal(doom.coat, COATS.find((x) => x.id === 'green')!.hex);
   assert.equal(doom.silk, SILKS.find((x) => x.id === 'black')!.hex);
   assert.deepEqual(doom.startForm, []);
@@ -41,9 +41,9 @@ test('field check: the default field is balanced, a lopsided one shows up', () =
   const even = fieldWinRates(race({}), 30);
   assert.ok(Math.abs(even.reduce((a, b) => a + b, 0) - 1) < 0.01);
   for (const p of even) assert.ok(p > 0.08 && p < 0.3, `default ${even}`);
-  // One star against five plodders: the check must flag it.
-  const lopsided = fieldWinRates(race({ 1: { build: 'star' }, 2: { build: 'mudlark' }, 3: { build: 'mudlark' }, 4: { build: 'mudlark' }, 5: { build: 'mudlark' }, 6: { build: 'mudlark' } }), 30);
-  assert.ok(Math.max(...lopsided) > 0.35, `lopsided ${lopsided}`);
+  // Saved builds (old saves, or a client that still sends one) can't tilt the field.
+  const tried = fieldWinRates(race({ 1: { build: 'star' }, 2: { build: 'mudlark' }, 3: { build: 'mudlark' }, 4: { build: 'mudlark' }, 5: { build: 'mudlark' }, 6: { build: 'mudlark' } }), 30);
+  assert.deepEqual(tried, even);
 });
 
 test('mod studio: custom hex colours, eyes and boots; looks keep the form history', () => {
@@ -79,7 +79,7 @@ test('mod studio: pending horses are the saved changes not on the card yet', () 
   const pending = pendingHorses(today, saved);
   assert.deepEqual(pending.map((h) => h.id), [2, 5]);
   assert.equal(pending[1].name, 'Doctor Doom');
-  assert.equal(pending[1].speed, 5);
+  assert.equal(pending[1].speed, ROSTER[4].speed, 'stats locked');
   // Next day the card has it: nothing waiting.
   assert.deepEqual(pendingHorses(race(saved), saved), []);
   // A reset that hasn't raced yet is still waiting (back to the default).

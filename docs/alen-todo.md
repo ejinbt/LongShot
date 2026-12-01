@@ -26,6 +26,14 @@ Mod Studio horses are never benched unless there's no other choice; no regular s
 4. The **Vote** button: no vote API is coming (we pick), so it stays hidden; remove it when convenient.
    Your `rotateMockField` keeps the local preview working; the live card comes from the server.
 
+## New 1 Dec: Mod Studio is looks only (stats locked)
+Decided with Ejin: mods can change a horse's name, coat, rider colour, eyes and boots, never its stats. With
+the 12 guests rotating in there's enough variety, and a mod can't tilt races. The server already ignores
+`build` (sending it is harmless) and no longer returns `winRates` or a balance warning.
+1. Remove the **BUILD TEMPLATE** picker from Mod Studio (`#mod-studio-builds`); show the horse's type
+   ("Sprinter") as plain text if you like.
+2. Optional line under the name: "Looks only: stats stay the same, so races stay fair."
+
 ## New 1 Dec: no genders on horses
 Decided with Ejin: horses have no gender in the game, and text uses the horse's **name** instead of he/she/it
 (the server's commentary and "why" lines already do).

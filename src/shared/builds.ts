@@ -1,6 +1,7 @@
 // src/shared/builds.ts — What a moderator can change about the six horses: name, coat colour, rider (silk)
-// colour, eyes and boots (looks only), and the horse's build (its stats), picked from fixed templates. Only whole templates, never free
-// numbers, so every build is one we have balanced. Pure: used by the server (card, menu) and the tests.
+// colour, eyes and boots. Looks only: the stats are locked to each slot's own build (decided 1 Dec), so a mod can
+// never make a horse stronger or weaker and the field stays the balanced one we tested (with the guests rotating
+// in for variety). Pure: used by the server (card, menu) and the tests.
 
 import type { Horse, PendingHorse } from './types.ts';
 import { ROSTER, type RosterHorse } from './roster.ts';
@@ -80,7 +81,8 @@ export interface HorseSetup {
   name?: string;
   coat?: string; // Colour id from COATS, or a custom "#RRGGBB"
   silk?: string; // Colour id from SILKS, or a custom "#RRGGBB"
-  build?: string; // Build id from BUILDS
+  /** Ignored: stats are locked. Older saves may still have it. */
+  build?: string;
   eyeColor?: string; // "#RRGGBB"
   eyeStyle?: EyeStyle;
   bootColor?: string; // "#RRGGBB"
@@ -105,7 +107,8 @@ export function cleanName(raw: string, takenByOthers: readonly string[]): { name
 const byId = <T extends { id: string }>(list: readonly T[], id: string | undefined, fallback: string): T =>
   list.find((x) => x.id === id) ?? list.find((x) => x.id === fallback)!;
 
-export const buildOf = (horseId: number, setup?: HorseSetup): Build => byId(BUILDS, setup?.build, DEFAULT_BUILD[horseId]);
+/** Always the slot's own build: moderators change looks, never stats. */
+export const buildOf = (horseId: number, _setup?: HorseSetup): Build => byId(BUILDS, undefined, DEFAULT_BUILD[horseId]);
 /** A preset colour by id, or a custom "#RRGGBB" (the Mod Studio's picker and image extractor). */
 const colourOf = (list: readonly Colour[], value: string | undefined, fallback: string): Colour =>
   isHex(value) ? { id: value.toUpperCase(), label: value.toUpperCase(), hex: value.toUpperCase() } : byId(list, value, fallback);
@@ -128,7 +131,6 @@ export function minimalSetup(horseId: number, draft: HorseSetup): HorseSetup | n
   const silk = colour(SILKS, draft.silk, DEFAULT_SILK[horseId]);
   const setup: HorseSetup = {
     ...(draft.name && draft.name !== base.name ? { name: draft.name } : {}),
-    ...(draft.build && draft.build !== DEFAULT_BUILD[horseId] && BUILDS.some((b) => b.id === draft.build) ? { build: draft.build } : {}),
     ...(coat ? { coat } : {}),
     ...(silk ? { silk } : {}),
     ...(isHex(draft.eyeColor) ? { eyeColor: draft.eyeColor.toUpperCase() } : {}),
@@ -153,8 +155,8 @@ export function setUpHorse(base: RosterHorse, setup?: HorseSetup): Omit<Horse, '
     ...(isHex(setup?.eyeColor) ? { eyeColor: setup.eyeColor.toUpperCase() } : {}),
     ...(isEyeStyle(setup?.eyeStyle) ? { eyeStyle: setup.eyeStyle } : {}),
     ...(isHex(setup?.bootColor) ? { bootColor: setup.bootColor.toUpperCase() } : {}),
-    // A horse with a moderator's name or build is a new horse: no made-up backstory form.
-    startForm: setup?.name || (setup?.build && setup.build !== DEFAULT_BUILD[base.id]) ? [] : base.startForm,
+    // A horse with a moderator's name is a new horse: no made-up backstory form.
+    startForm: setup?.name ? [] : base.startForm,
   };
 }
 

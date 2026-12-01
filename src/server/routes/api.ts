@@ -15,7 +15,7 @@ import { claimStable, displayNames, getStable, isSlot, onTipped } from '../core/
 import { explainTip } from '../../shared/why.ts';
 import { ROSTER } from '../../shared/roster.ts';
 import { isModerator } from '../core/mods.ts';
-import { BUILDS, COATS, SILKS, cleanName, fieldWinRates, isEyeStyle, isHex, minimalSetup, pendingHorses, setUpField, type HorseSetup } from '../../shared/builds.ts';
+import { COATS, SILKS, cleanName, isEyeStyle, isHex, minimalSetup, pendingHorses, setUpField, type HorseSetup } from '../../shared/builds.ts';
 import { getSetups, saveSetup } from '../core/horseSetup.ts';
 
 export const api = new Hono();
@@ -95,7 +95,8 @@ api.post('/subscribe', async (c) => {
 });
 
 // POST /api/mod/horse-setup — the Mod Studio saves one horse (moderators only). Body: horseId, reset?, name?,
-// coat?, silk? (preset id or "#RRGGBB"), eyeColor?, eyeStyle?, bootColor?, build?. Used from the next race day.
+// coat?, silk? (preset id or "#RRGGBB"), eyeColor?, eyeStyle?, bootColor?. Used from the next race day.
+// A `build` in the body is ignored: stats are locked (looks only).
 api.post('/mod/horse-setup', async (c) => {
   if (!context.userId || !(await isModerator())) return c.json({ ok: false, error: 'Only moderators can set up the horses.' }, 403);
   const body = (await c.req.json().catch(() => null)) as (HorseSetup & { horseId?: unknown; reset?: unknown }) | null;
@@ -113,7 +114,6 @@ api.post('/mod/horse-setup', async (c) => {
     if ('error' in named) return c.json({ ok: false, error: named.error }, 400);
     // Refuse bad values instead of silently dropping them, so the studio never shows a look that wasn't saved.
     const bad =
-      (body.build !== undefined && !BUILDS.some((b) => b.id === body.build) && 'build') ||
       (body.coat !== undefined && !isHex(body.coat) && !COATS.some((x) => x.id === body.coat) && 'coat') ||
       (body.silk !== undefined && !isHex(body.silk) && !SILKS.some((x) => x.id === body.silk) && 'rider colour') ||
       (body.eyeColor !== undefined && !isHex(body.eyeColor) && 'eye colour') ||
@@ -122,7 +122,6 @@ api.post('/mod/horse-setup', async (c) => {
     if (bad) return c.json({ ok: false, error: `Invalid ${bad}.` }, 400);
     const setup = minimalSetup(id, {
       name: named.name,
-      build: body.build,
       coat: body.coat,
       silk: body.silk,
       eyeColor: body.eyeColor,
@@ -133,16 +132,7 @@ api.post('/mod/horse-setup', async (c) => {
     setups[id] = setup ?? undefined;
   }
 
-  const field = setUpField(setups).map(({ startForm: _s, ...h }) => ({ ...h, form: [] as number[] }));
-  const winRates = fieldWinRates(field);
-  const top = Math.max(...winRates);
-  const low = Math.min(...winRates);
-  const note =
-    top > 0.35
-      ? ` Warning: ${field[winRates.indexOf(top)].name} would win ${Math.round(top * 100)}% of races.`
-      : low < 0.05
-        ? ` Warning: ${field[winRates.indexOf(low)].name} would almost never win (${Math.round(low * 100)}%).`
-        : '';
+  const field = setUpField(setups);
   console.log(`[horses] studio: slot ${id} saved ${JSON.stringify(setups[id] ?? 'default')}`);
   const day = await resolveDay(Date.now());
   const todayCard = await ensureCard(day, Date.now());
@@ -150,8 +140,7 @@ api.post('/mod/horse-setup', async (c) => {
     ok: true,
     appliedImmediately: false,
     pendingHorses: pendingHorses(todayCard.horses, setups),
-    winRates,
-    message: `${body.reset === true ? `Horse ${id} reset to ${base.name}.` : `Saved ${field[id - 1].name}.`} Starts from the next race day.${note}`,
+    message: `${body.reset === true ? `Horse ${id} reset to ${base.name}.` : `Saved ${field[id - 1].name}.`} Starts from the next race day.`,
   });
 });
 

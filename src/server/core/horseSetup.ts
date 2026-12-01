@@ -1,6 +1,6 @@
-// src/server/core/horseSetup.ts — The moderator's horse setup (name, coat, rider colour, build), stored per slot.
-// Saved any time; used from the next race card created (today's card is frozen). When a slot's name or build
-// changes, it's a new horse: its form history starts again, so storylines never credit it with another horse's wins.
+// src/server/core/horseSetup.ts — The moderator's horse setup (name, coat, rider colour; looks only, stats are
+// locked), stored per slot. Saved any time; used from the next race card created (today's card is frozen). When a
+// slot's name changes, it's a new horse: its form history starts again, so storylines never credit it with another horse's wins.
 
 import { redis } from '@devvit/web/server';
 import { ROSTER } from '../../shared/roster.ts';
