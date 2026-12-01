@@ -26,6 +26,9 @@ Mod Studio horses are never benched unless there's no other choice; no regular s
 4. The **Vote** button: no vote API is coming (we pick), so it stays hidden; remove it when convenient.
    Your `rotateMockField` keeps the local preview working; the live card comes from the server.
 
+**Status 1 Dec evening (f3e4732 on main):** pronouns removed ✓. Still left: 3 Post your take, Top Runners
+`entry.name` (game.ts ~3854 still reads today's card), Vote button, Mod Studio build picker, phone + mobile checks.
+
 ## New 1 Dec: Mod Studio is looks only (stats locked)
 Decided with Ejin: mods can change a horse's name, coat, rider colour, eyes and boots, never its stats. With
 the 12 guests rotating in there's enough variety, and a mod can't tilt races. The server already ignores
