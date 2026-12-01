@@ -2,7 +2,7 @@
 // Used by the 00:00 UTC scheduler job (step 3) and the moderator "Run this race now (test)" menu item.
 
 import { redis } from '@devvit/web/server';
-import type { RaceResult, Tip } from '../../shared/types.ts';
+import type { Horse, RaceResult, Tip } from '../../shared/types.ts';
 import { crowdShares, pointsFor, simulateRace } from '../../shared/engine.ts';
 import { podiumHay } from '../../shared/stable.ts';
 import { callRace } from '../../shared/commentary.ts';
@@ -66,7 +66,7 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
       shares: crowdShares(counts),
       bells,
       players: tips.length,
-      history: alignHistories(await Promise.all(card.horses.map(async (h) => parseNumbers(await redis.get(keys.form(h.id)))))),
+      history: await raceHistories(card.horses),
       recent: await recentLines(day),
     });
     // "Why it happened": true lines, the crowd's effect measured by re-running the same seed without it.
@@ -79,7 +79,7 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
     await redis.expire(keys.result(day), DAY_DATA_TTL_SECONDS);
 
     await awardPoints(day, tips, result.order, crowdShares(counts), card.horses.map((h) => h.id));
-    await recordForm(result.order);
+    await recordForm(card.horses, result.order);
     await refreshFlairs(tips.map((t) => t.userId));
 
     return { result, ran: true };
@@ -111,11 +111,11 @@ export async function resetRace(day: number): Promise<{ hadResult: boolean; tips
       // Nobody stays on the standings with zero races after a reset.
       if (races <= 0) await redis.zRem(keys.season, [userId]);
     }
-    // Remove this race's finish from each horse's form (it was the last entry appended).
-    for (let place = 0; place < result.order.length; place++) {
-      const key = keys.form(result.order[place]);
+    // Remove this race's entries from the form histories (they were the last ones appended).
+    const card = await ensureCard(day, Date.now());
+    for (const { key, entry } of formEntries(card.horses, result.order)) {
       const history = parseNumbers(await redis.get(key));
-      if (history.at(-1) === place + 1) history.pop();
+      if (history.at(-1) === entry) history.pop();
       await redis.set(key, JSON.stringify(history));
     }
   }
@@ -200,13 +200,33 @@ async function updateSharpest(userId: string): Promise<void> {
   await redis.zAdd(keys.sharpest, { member: userId, score: sharpScore(Number(stats.top3) || 0, Number(stats.points) || 0, races) });
 }
 
-async function recordForm(order: number[]): Promise<void> {
-  for (let place = 0; place < order.length; place++) {
-    const key = keys.form(order[place]);
+/**
+ * What one race adds to the form histories: each runner's place under its own identity (a guest's id, never
+ * the lane it ran in), and 0 for each regular who sat the race out, so the regulars stay aligned race by race.
+ */
+function formEntries(horses: readonly Horse[], order: readonly number[]): { key: string; entry: number }[] {
+  return horses.flatMap((h) => {
+    const place = order.indexOf(h.id) + 1;
+    return h.guest
+      ? [{ key: keys.guestForm(h.guest), entry: place }, { key: keys.form(h.id), entry: 0 }]
+      : [{ key: keys.form(h.id), entry: place }];
+  });
+}
+
+async function recordForm(horses: readonly Horse[], order: number[]): Promise<void> {
+  for (const { key, entry } of formEntries(horses, order)) {
     const history = parseNumbers(await redis.get(key));
-    history.push(place + 1);
+    history.push(entry);
     await redis.set(key, JSON.stringify(history.slice(-FORM_HISTORY)));
   }
+}
+
+/** Storyline histories for today's field: the regulars aligned by race (0 = sat out); guests have none. */
+async function raceHistories(horses: readonly Horse[]): Promise<number[][]> {
+  const regular = await Promise.all(horses.map(async (h) => (h.guest ? null : parseNumbers(await redis.get(keys.form(h.id))))));
+  const aligned = alignHistories(regular.filter((r): r is number[] => r !== null));
+  let i = 0;
+  return regular.map((r) => (r === null ? [] : aligned[i++]));
 }
 
 /** Commentary line ids used on the 3 race days before `day`. */

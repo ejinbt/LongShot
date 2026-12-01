@@ -12,6 +12,20 @@ freeze: remove the "(test)" menu items and bots, restart from Day 1, `devvit pub
 Status 30 Nov (merged to main as d13ad06, live as v0.0.1.185): 1, 2, 4, 5 done, and 6's wording + rules skip
 done. **Left: 3 (Post your take), the phone spotlight test in 6, 7 (mobile check).**
 
+## New 1 Dec: guest horses rotate in (server picks, no player vote)
+Decided with Ejin: we choose the field, not the players. From the next race day, `/api/today` has **two guests**
+from your 12 in two lanes every day (`src/shared/rotation.ts`), chosen for the most open race in that day's
+track, distance and crowd. A guest horse has `guest: "<id>"` (your ids), your exact `name`, its stats, `coat`,
+`silk` and a `type` like "Snow stayer"; `id` is still the lane (tips, carrots, shop all work as before).
+Mod Studio horses are never benched unless there's no other choice; no regular sits out two days running.
+1. **Top Runners:** use the new `entry.name` from `/api/leaderboard` `horses` (the regular's own name). Today the
+   tab reads the name from today's card, so on a guest day it shows the guest's name with the regular's wins.
+2. **Mod Studio on a guest lane:** `pendingHorses` now always lists that slot's own horse, so opening the slot
+   shows the mod's horse, not the guest (the "Tomorrow" badge appears there too; fine, or say "Sitting out today").
+3. Optional: a small "Guest" tag on guest cards (`horse.guest` set).
+4. The **Vote** button: no vote API is coming (we pick), so it stays hidden; remove it when convenient.
+   Your `rotateMockField` keeps the local preview working; the live card comes from the server.
+
 ## Must do (each is small, and the server already depends on it)
 
 ### 1. Stable Shop: only the tipped horse

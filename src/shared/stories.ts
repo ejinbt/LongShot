@@ -21,7 +21,8 @@ export type StoryContext = {
   shares: number[];
   bells: number[];
   players: number;
-  /** Finishing places per horse index from earlier races, oldest first, all the same length (aligned by race). */
+  /** Finishing places per horse index from earlier races, oldest first, all the same length (aligned by race).
+   * 0 = sat that race out; guests have []. */
   history: number[][];
 };
 
@@ -45,7 +46,7 @@ export function storyFlags(result: Pick<RaceResult, 'order' | 'crowdImpact' | 'r
 
   if ((ctx.bells[w] ?? 0) > 0 && ctx.bells[w] === Math.max(...ctx.bells)) flags.push({ kind: 'mostBelled', horseId: winnerId });
 
-  const past = ctx.history[w] ?? [];
+  const past = (ctx.history[w] ?? []).filter((p) => p > 0);
   let streak = 0;
   for (let i = past.length - 1; i >= 0 && past[i] === 1; i--) streak++;
   if (streak >= 1) flags.push({ kind: 'streak', horseId: winnerId, n: streak + 1 });
@@ -71,6 +72,7 @@ export function storyFlags(result: Pick<RaceResult, 'order' | 'crowdImpact' | 'r
     for (let i = 1; i <= len; i++) {
       const pa = a[a.length - i];
       const pb = b[b.length - i];
+      if (!pa || !pb) continue; // one of them sat this race out
       if (pa < pb) wins++;
       else if (pb < pa) losses++;
     }

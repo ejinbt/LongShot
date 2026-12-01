@@ -244,7 +244,7 @@ app's pinned "pre-race takes" comment. After the race, the results comment names
 the first 10 get a "Called it" reply (spoiler tagged). One per player per race, no links, 200 characters.
 Backend done (`POST /api/take`); UI is U13 in replay-guide.
 
-### 10. Community vote on tomorrow's race (30 Nov), idea, after the freeze
+### 10. Community vote on tomorrow's race (30 Nov), replaced by point 11
 
 Research on past Devvit winners and top Reddit games (Games with a Hook winners, Pixelary, Riddonkulous,
 Delta-V Racing, Gradient Descent): they share a daily hook, doing it together, leaderboards and an easy start,
@@ -262,6 +262,19 @@ come back to see their pick play out, and the vote gets argued in the thread.
 Watch out: a track vote changes which horses are strong, so players may vote for their planned tip's
 conditions (fun, but check it in the season sim first). New backend + UI work, so not before the Dec 3
 freeze. Decide at the end with the other points.
+
+### 11. Guest horses rotate in, picked by us (1 Dec), built
+
+Ejin: the same six get boring early; rotate horses by the race and the weather to make races closer, our side,
+not a player vote. Each day two of Alen's 12 guest horses take two regulars' lanes. The server tries 36
+line-ups against the day's track, distance and crowd (120 simulated races each) and keeps the most open one
+(widest spread of win chances). Rules: Mod Studio horses run unless there's no choice; a regular benched
+yesterday runs today; a guest who ran in the last 2 days rests. Guests keep their own form (by guest id);
+a benched regular gets 0 for that race, and storylines skip it.
+
+200-day sim (scratchpad rotation_sim.ts): favourite's win chance 47% → 36%, horses with a real (10%+) chance
+3.0 → 3.9. Skill still pays: tipping the model's favourite makes the top 3 78% of the time (89% with the fixed
+six), random picks 47%. Each regular sits out 16–40% of days, each guest runs 12–20% of days.
 
 ## Things that work (keep)
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.

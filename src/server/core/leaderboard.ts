@@ -4,6 +4,8 @@ import { redis } from '@devvit/web/server';
 import type { Leaderboard } from '../../shared/types.ts';
 import { HORSE_IDS } from '../../shared/roster.ts';
 import { keys } from './keys.ts';
+import { setUpField } from '../../shared/builds.ts';
+import { getSetups } from './horseSetup.ts';
 import { SHARP_MIN_RACES, hitRate, perRace } from '../../shared/sharpest.ts';
 
 /** How many players the standings show. */
@@ -69,11 +71,13 @@ async function sharpestPlayers(): Promise<NonNullable<Leaderboard['sharpest']>> 
 
 /** Wins and top-3 finishes per horse, counted from its real form history. */
 async function horseRecords(): Promise<Leaderboard['horses']> {
+  const field = setUpField(await getSetups());
   const records = await Promise.all(
     HORSE_IDS.map(async (horseId) => {
       const places = parsePlaces(await redis.get(keys.form(horseId)));
       return {
         horseId,
+        name: field.find((h) => h.id === horseId)?.name,
         wins: places.filter((p) => p === 1).length,
         top3: places.filter((p) => p <= 3).length,
       };

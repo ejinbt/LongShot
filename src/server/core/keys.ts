@@ -15,6 +15,8 @@ export const keys = {
   result: (day: number) => `day:${day}:result`,
   /** Real finishing positions for a horse (JSON number[]), oldest first. */
   form: (horseId: number) => `horse:${horseId}:form`,
+  /** Same for a guest horse (by guest id, never by the lane it ran in). Regulars get 0 on days they sat out. */
+  guestForm: (guestId: string) => `guest:${guestId}:form`,
   /** Reddit post id (t3_…) of a day's race post. */
   postId: (day: number) => `day:${day}:postId`,
   /** Reverse lookup: which race day a post belongs to (for menu actions on a post). */

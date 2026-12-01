@@ -4,6 +4,7 @@
 import { redis, reddit } from '@devvit/web/server';
 import type { T3 } from '@devvit/web/shared';
 import { ROSTER } from '../../shared/roster.ts';
+import { GUESTS } from '../../shared/guests.ts';
 import { keys } from './keys.ts';
 import { forgetApplied } from './horseSetup.ts';
 import { getLatestDay } from './post.ts';
@@ -43,7 +44,7 @@ export async function restartDerby(): Promise<{ posts: number; days: number }> {
   }
 
   // 4. Every global key (launch date last: the next request starts Day 1 today).
-  await redis.del(...ROSTER.map((h) => keys.form(h.id)));
+  await redis.del(...ROSTER.map((h) => keys.form(h.id)), ...GUESTS.map((g) => keys.guestForm(g.guest)));
   await forgetApplied(); // the moderator's horse setup itself is kept
   await redis.del(
     keys.latestDay, keys.raceClaims, keys.postClaims, keys.commentClaims, keys.season, keys.sharpest, keys.userNames,

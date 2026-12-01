@@ -193,6 +193,7 @@ export function pendingHorses(today: readonly Partial<Horse>[], setups: Readonly
     .filter((next) => {
       const now = today.find((h) => h.id === next.id);
       if (!now) return false;
+      if (now.guest) return true; // a guest runs in this lane today: Mod Studio shows the slot's own horse
       return LOOK_KEYS.some((k) => {
         const a = next[k];
         const b = now[k];

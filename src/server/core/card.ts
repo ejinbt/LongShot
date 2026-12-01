@@ -7,6 +7,8 @@ import { conditionsFromSeed, hashString } from '../../shared/engine.ts';
 import { FORM_LENGTH, ROSTER } from '../../shared/roster.ts';
 import { headlines, moods } from '../../shared/paddock.ts';
 import { setUpField } from '../../shared/builds.ts';
+import { GUESTS } from '../../shared/guests.ts';
+import { pickField, RECENT_DAYS } from '../../shared/rotation.ts';
 import { getSetups, startNewHorses } from './horseSetup.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 
@@ -45,7 +47,7 @@ export async function ensureCard(day: number, now: number): Promise<StoredCard> 
 
   const { date, seed } = await seedForDay(day, now);
   const conditions = conditionsFromSeed(seed);
-  const { horses: base, history } = await horsesWithForm();
+  const { horses: base, history } = await horsesWithForm(day, conditions, seed);
   // Paddock flavour, frozen with the card: true storylines from real results, and how today suits each horse.
   const mood = moods(base, conditions, seed);
   const horses = base.map((h, i) => ({ ...h, mood: mood[i] }));
@@ -68,17 +70,48 @@ export async function ensureCard(day: number, now: number): Promise<StoredCard> 
   return stored ? (JSON.parse(stored) as StoredCard) : card;
 }
 
-/** Horses with their shown form, plus the REAL results only, aligned by race (for storylines). */
-// The field is the moderator's setup (names, colours, builds), read when the card is made.
-async function horsesWithForm(): Promise<{ horses: Horse[]; history: number[][] }> {
+/** Today's six runners with their shown form, plus REAL results aligned by race (for storylines). */
+// The regulars are the moderator's setup (names, colours, builds), read when the card is made. Then two guests
+// take the lanes of two regulars for the day (rotation.ts), chosen for the most open race in today's conditions.
+async function horsesWithForm(day: number, conditions: StoredCard['conditions'], seed: number): Promise<{ horses: Horse[]; history: number[][] }> {
   const setups = await getSetups();
   const fresh = await startNewHorses(setups);
   if (fresh.length) console.log(`[card] new horses in slots ${fresh.join(',')}: form starts again`);
   const raw = await redis.mGet(ROSTER.map((h) => keys.form(h.id)));
-  const real = ROSTER.map((_, i) => parseForm(raw[i]));
+  const real = ROSTER.map((_, i) => parseForm(raw[i])); // 0 = sat that race out
+  const regulars = setUpField(setups).map(({ startForm, ...horse }, i) => ({ ...horse, form: [...startForm, ...real[i].filter((p) => p > 0)].slice(-FORM_LENGTH) }));
+
+  const guestRaw = await redis.mGet(GUESTS.map((g) => keys.guestForm(g.guest)));
+  const guestForm = Object.fromEntries(GUESTS.map((g, i) => [g.guest, parseForm(guestRaw[i]).slice(-FORM_LENGTH)]));
+  const recent = await recentCards(day);
+  const field = pickField({
+    regulars,
+    conditions,
+    seed,
+    protectedLanes: ROSTER.filter((h) => setups[h.id]).map((h) => h.id),
+    recentGuests: recent.flatMap((c) => c.horses.flatMap((h) => (h.guest ? [h.guest] : []))),
+    benchedYesterday: recent[0]?.day === day - 1 ? recent[0].horses.filter((h) => h.guest).map((h) => h.id) : [],
+    guestForm,
+  });
+  console.log(`[card] day ${day}: guests ${field.guests.map((g) => `${g.guest} in lane ${g.lane}`).join(', ')} (openness ${field.spread.toFixed(2)})`);
+
+  // Storylines compare horses race by race, so only the regulars (one entry per race, 0 when out) are aligned.
   const len = Math.min(...real.map((r) => r.length));
-  const horses = setUpField(setups).map(({ startForm, ...horse }, i) => ({ ...horse, form: [...startForm, ...real[i]].slice(-FORM_LENGTH) }));
-  return { horses, history: real.map((r) => r.slice(r.length - len)) };
+  const history = field.horses.map((h) => (h.guest ? [] : real[h.id - 1].slice(real[h.id - 1].length - len)));
+  return { horses: field.horses, history };
+}
+
+/** The cards of the RECENT_DAYS days before `day` that exist, newest first. */
+async function recentCards(day: number): Promise<StoredCard[]> {
+  const days = Array.from({ length: RECENT_DAYS }, (_, i) => day - 1 - i).filter((d) => d >= 1);
+  const raw = days.length ? await redis.mGet(days.map((d) => keys.card(d))) : [];
+  return raw.flatMap((r) => {
+    try {
+      return r ? [JSON.parse(r) as StoredCard] : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 function parseForm(value: string | null | undefined): number[] {

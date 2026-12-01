@@ -23,13 +23,14 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 /**
  * Today's storylines, strongest first (at most 2).
  * `history[i]` = horse i's REAL finishing places, oldest first, all the same length (aligned by race).
+ * 0 = the horse sat that race out (a guest ran in its lane): skipped for streaks, droughts and head-to-heads.
  */
 export function headlines(horses: readonly Horse[], conditions: Conditions, history: readonly number[][], seed: number): string[] {
   const rand = mulberry32(hashString(`headlines:${seed}`));
   const out: { score: number; text: string }[] = [];
 
   horses.forEach((h, i) => {
-    const past = history[i] ?? [];
+    const past = (history[i] ?? []).filter((p) => p > 0);
     let streak = 0;
     for (let k = past.length - 1; k >= 0 && past[k] === 1; k--) streak++;
     if (streak >= STREAK_MIN) {
@@ -49,13 +50,16 @@ export function headlines(horses: readonly Horse[], conditions: Conditions, hist
       const pa = history[a] ?? [];
       const pb = history[b] ?? [];
       const len = Math.min(pa.length, pb.length);
-      if (len < RIVAL_MIN_MEETINGS) continue;
       let wa = 0;
       let wb = 0;
       for (let k = 1; k <= len; k++) {
-        if (pa[pa.length - k] < pb[pb.length - k]) wa++;
+        const x = pa[pa.length - k];
+        const y = pb[pb.length - k];
+        if (!x || !y) continue; // one of them sat this race out
+        if (x < y) wa++;
         else wb++;
       }
+      if (wa + wb < RIVAL_MIN_MEETINGS) continue;
       const gap = Math.abs(wa - wb);
       if (gap <= 1 && (!rival || gap < Math.abs(rival.wa - rival.wb))) rival = { a, b, wa, wb };
     }

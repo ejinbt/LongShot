@@ -27,6 +27,8 @@ export interface Horse {
   eyeColor?: string;
   eyeStyle?: 'classic' | 'glowing' | 'starry' | 'fierce';
   bootColor?: string;
+  /** Set when a guest horse (src/shared/guests.ts) runs in this lane today: its permanent id. */
+  guest?: string;
   form: number[]; // last finishing positions, newest last
   /** Paddock Report line for today (truthful flavour from track/distance fit). */
   mood?: string;
@@ -199,6 +201,8 @@ export interface Leaderboard {
   sharpMinRaces?: number;
   horses: {
     horseId: number;
+    /** The regular's own name (on guest days today's card has a guest in this lane: don't use the card's name). */
+    name?: string;
     wins: number;
     top3: number;
   }[];
