@@ -50,7 +50,7 @@
       },
       {
         "label": "Set up the horses",
-        "description": "Name the six horses, pick their coat, rider colour and build. Starts from the next race day.",
+        "description": "Name the six horses and pick their coat and rider colour (looks only). Starts from the next race day.",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/horses"
