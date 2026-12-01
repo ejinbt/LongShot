@@ -7099,7 +7099,6 @@ body:has(#local-dev-clear-storage) .app-stage {
 }
 /* Compact inline layouts; lists use buttons instead of internal scrolling. */
 .concept-off-page { display: none !important; }
-#btn-open-mod-studio { display: none !important; }
 .spot-bio { border: 0; text-align: left; width: 100%; cursor: pointer; }
 .spot-bio::after { content: '  · Tap to read'; font-weight: 700; font-style: normal; }
 .spot-bio:focus-visible, .concept-pager button:focus-visible, .concept-studio-tabs button:focus-visible { outline: 2px solid var(--crimson); outline-offset: 2px; }
