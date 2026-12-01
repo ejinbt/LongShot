@@ -7503,7 +7503,7 @@ body:has(#local-dev-clear-storage) .app-stage {
 /* A short expanded desktop needs a smaller print beside all six finish rows. */
 @media (min-width: 541px) and (min-height: 561px) and (max-height: 650px) {
   .results-spread .photo-print-card {
-    width: min(100%, 280px);
+    width: min(100%, 264px);
     justify-self: center;
   }
 }
@@ -7543,4 +7543,41 @@ body:has(#local-dev-clear-storage) .app-stage {
     overflow: hidden;
     background: #1B1714;
   }
+}
+
+/* Keep the finish report together in taller Reddit views. */
+@media (min-height: 600px) {
+  [data-webview-mode="expanded"] #screen-results {
+    justify-content: center;
+  }
+
+  [data-webview-mode="expanded"] .results-card {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+
+  [data-webview-mode="expanded"] .results-body,
+  [data-webview-mode="expanded"] .results-spread {
+    flex: 0 1 auto;
+  }
+
+  [data-webview-mode="expanded"] .results-spread {
+    margin-block: 0;
+  }
+}
+
+@media (max-width: 540px) and (min-height: 600px) {
+  [data-webview-mode="expanded"] .results-spread {
+    row-gap: 10px;
+  }
+}
+
+/* Spectators have two full-width actions; players retain the three-button row. */
+.results-actions.two-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.results-actions.two-actions #btn-replay-race {
+  grid-column: auto;
 }

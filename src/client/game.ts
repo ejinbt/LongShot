@@ -2919,6 +2919,7 @@ class DerbyApp {
 
     document.getElementById('btn-open-ticket-results')?.classList.toggle('hidden', !hasTip);
     document.getElementById('btn-share-reddit')?.classList.toggle('hidden', !hasTip);
+    document.querySelector('.results-actions')?.classList.toggle('two-actions', !hasTip);
 
     const portrait = document.getElementById('winner-portrait') as HTMLCanvasElement | null;
     if (portrait) renderHorsePortraitToCanvas(portrait, winner.id, 2, this.getHorseOutfit(winner.id));
