@@ -1,6 +1,7 @@
 import { IS_MOCK_MODE } from './api.ts';
 import { GUEST_HORSES } from './sprites/guest-horses.ts';
 import { renderGuestPortraitToCanvas } from './sprites/horses.ts';
+import { displayHorseName } from './horse-display.ts';
 
 // Demo choices are local only. On Reddit the API supplies the available horses.
 type WildcardId = string;
@@ -69,7 +70,7 @@ function render() {
     }
     const name = document.createElement('strong');
     const detail = document.createElement('small');
-    name.textContent = horse.name;
+    name.textContent = displayHorseName(horse.name);
     detail.textContent = horse.type;
     info.append(name, detail);
     const result = document.createElement('span');

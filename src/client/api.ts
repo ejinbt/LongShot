@@ -6,6 +6,7 @@ import { forecastFor } from '../shared/forecast.js';
 import { BUILDS } from '../shared/builds.js';
 import { ROSTER } from '../shared/roster.js';
 import { rotateMockField } from './daily-guest-rotation.js';
+import { displayRaceCard, displayRaceResult } from './horse-display.js';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
@@ -228,7 +229,7 @@ export async function fetchToday(): Promise<RaceCard> {
       } else if (params.get('watched') === 'false') {
         card.watched = false;
       }
-      return rotateMockField(applyMockModSetupsToCard(card), Number(params.get('day') || card.day));
+      return displayRaceCard(rotateMockField(applyMockModSetupsToCard(card), Number(params.get('day') || card.day)));
     }
     const card = upgradeLegacyTodayMockNames(structuredClone(todayMock) as unknown as RaceCard);
     const withModSetup = rotateMockField(applyMockModSetupsToCard(card), Number(params.get('day') || card.day));
@@ -257,11 +258,11 @@ export async function fetchToday(): Promise<RaceCard> {
       }
     }
     withModSetup.forecast = forecastFor(withModSetup.day + 1, (localSeed + 1) >>> 0);
-    return withModSetup;
+    return displayRaceCard(withModSetup);
   }
   const res = await fetch('/api/today');
   if (!res.ok) throw new Error('Failed to load today race card');
-  return res.json();
+  return displayRaceCard(await res.json() as RaceCard);
 }
 
 export async function markRaceWatched(day: number, how: 'replay' | 'skip' = 'replay'): Promise<void> {
@@ -353,7 +354,7 @@ export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdVie
     const fixture = await loadActiveFixture();
     if (fixture) {
       const cloned = structuredClone(fixture.result);
-      return card ? rewriteResultHorseNames(cloned, fixture.card.horses, card.horses) : cloned;
+      return displayRaceResult(card ? rewriteResultHorseNames(cloned, fixture.card.horses, card.horses) : cloned);
     }
     // Generate full ~280-tick deterministic frames from the shared engine so the mock replay
     // renders real gallops, stumbles, and commentary synced to today's conditions.
@@ -372,20 +373,20 @@ export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdVie
         seed,
         tuning: LOCAL_UNPREDICTABLE_TUNING,
       });
-      return {
+      return displayRaceResult({
         ...sim,
         day,
         ...(why.length > 0 ? { why } : {}),
         myPoints: (resultMock as RaceResult).myPoints,
         myPlace: (resultMock as RaceResult).myPlace,
-      };
+      });
     }
-    return structuredClone(resultMock) as RaceResult;
+    return displayRaceResult(structuredClone(resultMock) as RaceResult);
   }
   const res = await fetch(`/api/result/${day}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('Failed to load race result');
-  return res.json();
+  return displayRaceResult(await res.json() as RaceResult);
 }
 
 export async function fetchLeaderboard(): Promise<Leaderboard> {

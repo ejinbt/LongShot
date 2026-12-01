@@ -7,6 +7,7 @@ import {
   type HorseOutfit,
 } from './accessories.ts';
 import { GUEST_HORSES, guestHorseById, guestPalette, type GuestMarking } from './guest-horses.ts';
+import { displayHorseName } from '../horse-display.ts';
 
 export type SilkPattern = 'sash' | 'hoops' | 'chevron' | 'diamond' | 'stripes' | 'star';
 export type HorseEyeStyle = 'classic' | 'glowing' | 'starry' | 'fierce';
@@ -186,7 +187,7 @@ export function setHorseColorOverrides(
     delete activeHorseColorOverrides[Number(k)];
   }
   for (const h of horses) {
-    const guest = GUEST_HORSES.find(candidate => candidate.name === h.name);
+    const guest = GUEST_HORSES.find(candidate => displayHorseName(candidate.name) === displayHorseName(h.name ?? ''));
     if (guest) activeGuestsByLane.set(h.id, guest.id);
     if (h.coat || h.silk || h.eyeColor || h.eyeStyle || h.bootColor) {
       activeHorseColorOverrides[h.id] = {

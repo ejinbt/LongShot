@@ -1,4 +1,5 @@
 import { GUEST_HORSES } from './sprites/guest-horses.ts';
+import { displayHorseName } from './horse-display.ts';
 import { drawHorseSprite, renderHorsePortraitToCanvas, setActiveGuestHorse } from './sprites/horses.ts';
 
 const stable = document.querySelector<HTMLElement>('#stable');
@@ -7,7 +8,7 @@ if (!stable) throw new Error('Missing guest stable');
 for (const horse of GUEST_HORSES) {
   const card = document.createElement('article');
   const name = document.createElement('h2');
-  name.textContent = horse.name;
+  name.textContent = displayHorseName(horse.name);
   const art = document.createElement('div');
   art.className = 'art';
   const portrait = document.createElement('canvas');

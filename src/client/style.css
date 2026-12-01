@@ -3794,11 +3794,15 @@ body {
 
 .results-actions {
   display: grid;
-  grid-template-columns: 1.15fr 0.9fr 0.95fr 0.95fr;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr);
   gap: 7px;
   padding-top: 8px;
   border-top: 1.5px dashed var(--card-lip);
   flex-shrink: 0;
+}
+
+.results-actions #btn-wildcard-vote:not(.hidden) {
+  grid-column: 1 / -1;
 }
 
 .results-actions button {
@@ -5014,9 +5018,14 @@ body {
   }
 
   .results-actions {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
     padding-top: 4px;
+  }
+
+  .results-actions #btn-replay-race {
+    grid-column: 1 / -1;
   }
 
   .results-actions button {
@@ -7085,7 +7094,7 @@ body:has(#local-dev-clear-storage) .app-stage {
   }
 
   .results-actions {
-    display: flex;
+    display: grid;
     gap: 4px;
     padding-top: 3px;
   }

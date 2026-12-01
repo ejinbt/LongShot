@@ -24,6 +24,7 @@ import {
 } from './api.js';
 import { extractPaletteFromFile } from './sprites/colorExtract.js';
 import { GUEST_HORSES } from './sprites/guest-horses.js';
+import { displayHorseName } from './horse-display.js';
 import {
   drawHorseSprite,
   renderHorsePortraitToCanvas,
@@ -1023,6 +1024,7 @@ class DerbyApp {
      SCREEN 2: 6-PORTRAIT RAIL + ANIMATED SPOTLIGHT CARD
      ------------------------------------------------------------------------ */
   private getShortHorseLabel(name: string): string {
+    if (/^Mr\.\s*/i.test(name)) return name.replace(/^Mr\.\s*/i, '');
     const parts = name.trim().split(/\s+/);
     if (parts.length >= 2 && /^(Duke|Sir|King|Queen|Lady|Princess|Prince|Bella)$/i.test(parts[0])) {
       return parts[0].toLowerCase() === 'bella' ? 'Bella' : parts[1];
@@ -1489,7 +1491,7 @@ class DerbyApp {
     }
 
     const defaultName = HORSE_PALETTES[horse.id]?.name;
-    const guestProfile = GUEST_HORSES.find(candidate => candidate.name === horse.name);
+    const guestProfile = GUEST_HORSES.find(candidate => displayHorseName(candidate.name) === horse.name);
     const isDefaultHorse =
       !defaultName || horse.name.trim().toLowerCase() === defaultName.trim().toLowerCase();
 
