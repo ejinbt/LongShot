@@ -859,8 +859,19 @@
             </div>
 
             <div class="mod-extracted-row hidden" id="mod-studio-extracted-row" aria-label="Image color picker">
-              <strong class="mod-palette-title">Choose 4 image colors</strong>
-              <p class="mod-palette-hint">Tap a slot, then a color. You can reuse a color.</p>
+              <div class="mod-palette-heading">
+                <strong class="mod-palette-title">Choose 4 image colors</strong>
+                <p class="mod-palette-hint">Tap a slot, then a color. You can reuse a color.</p>
+              </div>
+              <div class="mod-palette-preview">
+                <div class="mod-preview-stage mod-palette-preview-stage">
+                  <canvas id="mod-studio-palette-preview" width="160" height="96" role="img" aria-label="Horse preview with selected image colors"></canvas>
+                </div>
+                <div class="mod-palette-preview-copy">
+                  <strong id="mod-studio-palette-horse"></strong>
+                  <span>Preview only · Updates as you choose</span>
+                </div>
+              </div>
               <div class="mod-palette-slots" id="mod-studio-palette-slots" role="group" aria-label="Colors to apply"></div>
               <div class="mod-extracted-chips" id="mod-studio-extracted-chips" role="group" aria-label="Colors found in image"></div>
               <div class="mod-extracted-actions">

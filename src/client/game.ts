@@ -5112,7 +5112,12 @@ class DerbyApp {
     if (!row || !chips || !slots || !card) return;
     row.classList.toggle('hidden', !this.modPaletteOpen);
     card.classList.toggle('palette-picking', this.modPaletteOpen);
-    if (!this.modPaletteOpen) return;
+    if (!this.modPaletteOpen) {
+      this.drawModPreviewFrame();
+      return;
+    }
+    const horseLabel = document.getElementById('mod-studio-palette-horse');
+    if (horseLabel) horseLabel.textContent = `#${this.modStudioSlotId} ${this.modStudioDraft.name}`;
     const labels = ['Coat', 'Silks', 'Eyes', 'Hooves'];
     slots.replaceChildren();
     labels.forEach((label, index) => {
@@ -5132,7 +5137,7 @@ class DerbyApp {
     for (const hex of this.modExtractedPalette) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'mod-extracted-chip';
+      btn.className = `mod-extracted-chip ${this.modImageChoices[this.modImageTarget] === hex ? 'active' : ''}`;
       btn.style.background = hex;
       btn.title = hex;
       btn.setAttribute('aria-label', `Use ${hex} for ${labels[this.modImageTarget]}`);
@@ -5147,6 +5152,7 @@ class DerbyApp {
     }
     const apply = document.getElementById('btn-mod-apply-palette') as HTMLButtonElement | null;
     if (apply) apply.disabled = this.modImageChoices.some((color) => color === null);
+    this.drawModPreviewFrame();
   }
 
   private syncModStudioControls() {
@@ -5185,21 +5191,30 @@ class DerbyApp {
   }
 
   private drawModPreviewFrame() {
-    const canvas = document.getElementById('mod-studio-preview') as HTMLCanvasElement | null;
+    const canvasId = this.modPaletteOpen ? 'mod-studio-palette-preview' : 'mod-studio-preview';
+    const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Temporarily preview draft coat, silk, eye, and boot on this slot
+    // Unassigned image slots retain the current draft color in the live preview.
+    const previewColors = this.modPaletteOpen
+      ? {
+          coat: this.modImageChoices[0] ?? this.modStudioDraft.coat,
+          silk: this.modImageChoices[1] ?? this.modStudioDraft.silk,
+          eyeColor: this.modImageChoices[2] ?? this.modStudioDraft.eyeColor,
+          bootColor: this.modImageChoices[3] ?? this.modStudioDraft.bootColor,
+        }
+      : this.modStudioDraft;
     const previewHorses = this.todayData.horses.map((h) =>
       h.id === this.modStudioSlotId
         ? {
             ...h,
-            coat: this.modStudioDraft.coat,
-            silk: this.modStudioDraft.silk,
-            eyeColor: this.modStudioDraft.eyeColor,
+            coat: previewColors.coat,
+            silk: previewColors.silk,
+            eyeColor: previewColors.eyeColor,
             eyeStyle: this.modStudioDraft.eyeStyle,
-            bootColor: this.modStudioDraft.bootColor,
+            bootColor: previewColors.bootColor,
           }
         : h
     );

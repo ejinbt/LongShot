@@ -7256,20 +7256,28 @@ body:has(#local-dev-clear-storage) .app-stage {
 .mod-studio-footer { padding: 5px 8px; flex-shrink: 0; }
 .mod-btn-reset, .mod-btn-save { min-height: 36px; min-width: 92px; flex-shrink: 0; white-space: nowrap; }
 .mod-studio-card.palette-picking .concept-studio-tabs,
+.mod-studio-card.palette-picking .mod-slot-bar,
 .mod-studio-card.palette-picking .mod-studio-left,
 .mod-studio-card.palette-picking .mod-studio-right,
 .mod-studio-card.palette-picking .mod-studio-footer { display: none; }
 .mod-studio-card.palette-picking .mod-studio-body { padding: 8px; }
 .mod-studio-card.palette-picking .mod-extracted-row { display: flex !important; }
 .mod-extracted-row { min-width: 0; min-height: 0; gap: 6px; padding: 8px; }
+.mod-palette-heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mod-palette-title { font-family: var(--font-display); font-size: 15px; }
 .mod-palette-hint { margin: 0; font-size: 11px; color: var(--muted); }
+.mod-palette-preview { display: grid; grid-template-columns: minmax(96px, 38%) minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; }
+.mod-palette-preview-stage { height: 78px; aspect-ratio: auto; }
+.mod-palette-preview-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mod-palette-preview-copy strong { font-family: var(--font-display); font-size: 12px; line-height: 1.1; overflow-wrap: anywhere; }
+.mod-palette-preview-copy span { font-size: 10px; line-height: 1.2; color: var(--muted); }
 .mod-palette-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .mod-palette-slot { min-width: 0; min-height: 48px; border: 1px solid var(--card-sub-border); border-radius: 6px; background: var(--card-bg); color: var(--ink); font: 700 10px var(--font-mono); cursor: pointer; }
 .mod-palette-slot::before { content: ''; display: block; width: 24px; height: 15px; margin: 0 auto 3px; border: 1px solid var(--card-sub-border); border-radius: 2px; background: var(--picked-color); }
 .mod-palette-slot.active { outline: 2px solid var(--crimson); outline-offset: -2px; }
 .mod-extracted-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); gap: 5px; }
 .mod-extracted-chip { width: 100%; height: 34px; }
+.mod-extracted-chip.active { outline: 2px solid var(--crimson); outline-offset: 2px; }
 .mod-extracted-chip:focus-visible,
 .mod-palette-slot:focus-visible { outline: 2px solid var(--crimson); outline-offset: 2px; }
 .mod-extracted-actions { margin-top: auto; }
@@ -7278,6 +7286,24 @@ body:has(#local-dev-clear-storage) .app-stage {
 .btn-mod-apply:disabled { opacity: .5; cursor: not-allowed; }
 [data-webview-mode="expanded"] .mod-studio-body { overflow-y: auto !important; }
 [data-webview-mode="expanded"] .stable-content { overflow-y: auto !important; }
+
+@media (min-width: 600px) {
+  .mod-studio-card.palette-picking .mod-extracted-row {
+    display: grid !important;
+    grid-template-columns: minmax(150px, 180px) minmax(0, 1fr);
+    align-items: start;
+  }
+  .mod-studio-card.palette-picking .mod-palette-preview { grid-column: 1; grid-row: 1 / span 4; display: flex; flex-direction: column; align-items: stretch; }
+  .mod-studio-card.palette-picking .mod-palette-preview-stage { width: 100%; height: 108px; }
+  .mod-studio-card.palette-picking .mod-palette-heading,
+  .mod-studio-card.palette-picking .mod-palette-slots,
+  .mod-studio-card.palette-picking .mod-extracted-chips,
+  .mod-studio-card.palette-picking .mod-extracted-actions { grid-column: 2; }
+  .mod-studio-card.palette-picking .mod-palette-heading { grid-row: 1; }
+  .mod-studio-card.palette-picking .mod-palette-slots { grid-row: 2; }
+  .mod-studio-card.palette-picking .mod-extracted-chips { grid-row: 3; }
+  .mod-studio-card.palette-picking .mod-extracted-actions { grid-row: 4; }
+}
 
 @media (max-width: 480px) {
   .theater-track-strip { padding: 3px 5px; }
@@ -7299,6 +7325,7 @@ body:has(#local-dev-clear-storage) .app-stage {
   .track-ticket-btns .btn-outline-sm { min-height: 36px; }
 }
 @media (max-width: 340px) {
+  .mod-studio-card.palette-picking .mod-palette-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mod-eyestyle-btn { font-size: 8px; }
   .mod-independent-box { padding: 4px; gap: 3px; }
   .mod-independent-box .mod-field { gap: 3px; }
