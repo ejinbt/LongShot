@@ -34,10 +34,7 @@
   "forms": {
     "tuningForm": "/internal/menu/tuning-submit",
     "statsForm": "/internal/menu/stats-close",
-    "restartForm": "/internal/menu/restart-submit",
-    "horsePickForm": "/internal/menu/horses-pick",
-    "horseEditForm": "/internal/menu/horses-save",
-    "horseSavedForm": "/internal/menu/horses-close"
+    "restartForm": "/internal/menu/restart-submit"
   },
   "menu": {
     "items": [
@@ -47,13 +44,6 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
-      },
-      {
-        "label": "Set up the horses",
-        "description": "Name the six horses and pick their coat and rider colour (looks only). Starts from the next race day.",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/horses"
       },
       {
         "label": "Run this race now (test)",

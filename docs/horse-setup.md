@@ -9,7 +9,8 @@ Status (28 Nov): **backend done**, **Mod Studio UI done (Alen, 54d46e8)**, **stu
 
 ## What a moderator can change
 
-Subreddit ⋯ menu → **Set up the horses** (moderators only):
+In the game: the **🛡 Mod Studio** button in the header (moderators only). The old subreddit-menu form was
+removed on 1 Dec, so there's one place to do it.
 
 1. Pick a horse (slot 1-6).
 2. Edit it:
@@ -140,13 +141,9 @@ Mod Studio: open today's post as a moderator → Mod Studio button shows → edi
 eyes) → Save: the toast says "starts from the next race day". Open as a normal user: no button.
 Then **Start next race day (test)**: horse 1 has the new look and the same form.
 
-Menu form:
-
-1. Subreddit ⋯ → **Set up the horses** → pick horse 5 → name "Doctor Doom", build Sprinter, coat green,
-   rider black → Save. Check the win-chance list.
-2. Subreddit ⋯ → **Start next race day (test)**. The log shows `[card] new horses in slots 5`.
-3. Add bots, run the race: the race calls, "why" lines and results comment say "Doctor Doom".
-4. Reset horse 5 when done.
+Renamed horse: in Mod Studio name horse 5 "Doctor Doom" → Save → **Start next race day (test)**: the log shows
+`[card] new horses in slots 5`; add bots, run the race: calls, "why" lines and results comment say "Doctor Doom".
+Reset horse 5 when done.
 
 ## Later (if time)
 
