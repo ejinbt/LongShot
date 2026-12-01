@@ -87,8 +87,8 @@ function tipDetail(result: RaceResult, horseId: number, place: number, cardIds: 
   if (stretch < s.finishTick) {
     const was = rankOf(result.frames[stretch], i);
     const now = place + 1;
-    if (was - now >= 2) out.run = ` It was ${PLACE[was - 1]} at the final stretch.`;
-    else if (now - was >= 2) out.run = ` It was ${was === 1 ? 'leading' : PLACE[was - 1]} at the final stretch.`;
+    if (was - now >= 2) out.run = ` ${names(horseId)} was ${PLACE[was - 1]} at the final stretch.`;
+    else if (now - was >= 2) out.run = ` ${names(horseId)} was ${was === 1 ? 'leading' : PLACE[was - 1]} at the final stretch.`;
   }
   return out;
 }

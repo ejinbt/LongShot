@@ -118,7 +118,7 @@ test('big posts: thousands of bells cannot break a horse', () => {
     assert.ok(stumbles <= 5, `seed ${seed}: ${stumbles} stumbles`);
     assert.ok(r.frames.length < 600, 'race still finishes normally');
   }
-  // Half the players belling Duke Thunder hurts him, but he can still win.
+  // Half the players belling Duke Thunder hurts Duke Thunder, but Duke Thunder can still win.
   assert.ok(winChances(HORSES, c, pile, 5, 400)[0] > 0.05, 'still a contender');
 });
 

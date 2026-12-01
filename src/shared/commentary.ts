@@ -217,7 +217,7 @@ const P: Record<string, Pool> = {
   ],
   bell: [
     '🔔 The bell rings out! {H} spooks and stumbles!',
-    '🔔 That bell has spooked {H}, and it stumbles!',
+    '🔔 That bell has spooked {H}! {H} stumbles!',
     '🔔 {H} jumps at the bell and stumbles!',
     '🔔 Ding ding! {H} is rattled and stumbles!',
     '🔔 {H} is startled by the bell, and stumbles!',
@@ -227,13 +227,13 @@ const P: Record<string, Pool> = {
   ],
   hesitate: [
     '🔔 {H} hears the bell and hesitates!',
-    '🔔 Ding! {H} checks its stride!',
+    '🔔 Ding! {H} checks stride!',
     '🔔 {H} flinches at the bell!',
     '🔔 Bell! {H} slows for a moment!',
-    '🔔 The crowd rings at {H}, and it hesitates!',
+    '🔔 The crowd rings at {H}, and {H} hesitates!',
     '🔔 {H} is distracted by the bell!',
     '🔔 Ding ding! {H} loses a little ground!',
-    '🔔 {H} pricks its ears at the bell and eases!',
+    '🔔 {H} pricks up at the bell and eases!',
   ],
 };
 

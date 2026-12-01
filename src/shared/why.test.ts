@@ -75,9 +75,10 @@ test('whyMine: true margins and runs, never a near-miss nudge', () => {
         // The named horse really finished just ahead.
         assert.equal(gap[2], nameOf(r.order[place - 1]), line);
       }
-      const run = line.match(/It was (leading|\d)(?:st|nd|rd|th)? at the final stretch/);
+      const run = line.match(/ was (leading|\d)(?:st|nd|rd|th)? at the final stretch/);
       if (run) {
         runs++;
+        assert.ok(line.includes(`${h.name} was`), `names the horse, not "it": ${line}`);
         // A stated run is a real move of 2+ places.
         const was = run[1] === 'leading' ? 1 : Number(run[1]);
         assert.ok(Math.abs(was - (place + 1)) >= 2, line);

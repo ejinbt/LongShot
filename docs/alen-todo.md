@@ -26,6 +26,14 @@ Mod Studio horses are never benched unless there's no other choice; no regular s
 4. The **Vote** button: no vote API is coming (we pick), so it stays hidden; remove it when convenient.
    Your `rotateMockField` keeps the local preview working; the live card comes from the server.
 
+## New 1 Dec: no genders on horses
+Decided with Ejin: horses have no gender in the game, and text uses the horse's **name** instead of he/she/it
+(the server's commentary and "why" lines already do).
+1. Remove the pronoun stamp on the horse card (`#hero-pronouns` in `game.html`) and the `pronouns` field in
+   `sprites/horses.ts` and `sprites/guest-horses.ts`.
+2. Rewrite the bios without he/she/him/his/her: use the name, or no pronoun at all ("Explodes out of the gate
+   like a cannonball, then dares the field to catch Duke Thunder…"; "Carries speed well past the final bend").
+
 ## Must do (each is small, and the server already depends on it)
 
 ### 1. Stable Shop: only the tipped horse
