@@ -35,7 +35,6 @@ import {
   resolveHorsePalette,
   setHorseColorOverrides,
   HORSE_BIOS,
-  HORSE_PRONOUNS,
   type HorseEyeStyle,
   type TrackFitLevel,
 } from './sprites/horses.js';
@@ -1469,7 +1468,6 @@ class DerbyApp {
     if (pedestal && animate) this.retriggerClass(pedestal, 'anim-pop');
 
     const laneEl = document.getElementById('hero-lane');
-    const pronounsEl = document.getElementById('hero-pronouns');
     const nameEl = document.getElementById('hero-name');
     const typeEl = document.getElementById('hero-type');
     const formEl = document.getElementById('hero-form');
@@ -1496,9 +1494,6 @@ class DerbyApp {
       !defaultName || horse.name.trim().toLowerCase() === defaultName.trim().toLowerCase();
 
     if (laneEl) laneEl.textContent = `#${horse.id}`;
-    if (pronounsEl) {
-      pronounsEl.textContent = guestProfile?.pronouns ?? (isDefaultHorse ? (HORSE_PRONOUNS[horse.id] ?? 'they/them') : 'they/them');
-    }
     if (nameEl) nameEl.textContent = horse.name;
     if (typeEl) {
       if (horse.type && horse.type.trim()) {
@@ -3424,7 +3419,7 @@ class DerbyApp {
       eyebrow.textContent = 'PRE-RACE EDGE · BRASS BELL';
       title.textContent = 'Ring a Bell on a Rival';
       body.textContent =
-        'Ring a brass paddock bell next to a dangerous rival stall. Rattles their focus and raises their stumble chance mid-race.';
+        'Ring a brass paddock bell next to a dangerous rival stall. Rattles the rival and raises the chance of a stumble mid-race.';
       meta.textContent = 'Most effective against Nervous favorites with heavy crowd backing.';
     }
 

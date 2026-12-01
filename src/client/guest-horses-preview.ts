@@ -8,9 +8,6 @@ for (const horse of GUEST_HORSES) {
   const card = document.createElement('article');
   const name = document.createElement('h2');
   name.textContent = horse.name;
-  const sub = document.createElement('div');
-  sub.className = 'sub';
-  sub.textContent = horse.pronouns;
   const art = document.createElement('div');
   art.className = 'art';
   const portrait = document.createElement('canvas');
@@ -30,7 +27,7 @@ for (const horse of GUEST_HORSES) {
   const ctx = runner.getContext('2d');
   if (ctx) drawHorseSprite(ctx, 6, 'gallop', 0, 0, 0, 3, { showNumber: false });
   art.append(portrait, runner);
-  card.append(name, sub, art, stats, bio);
+  card.append(name, art, stats, bio);
   stable.append(card);
 }
 setActiveGuestHorse(null);

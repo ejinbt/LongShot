@@ -32,7 +32,7 @@ The frontend probes `GET /api/wildcard-vote` only after results become visible. 
 }
 ```
 
-`POST /api/wildcard-vote` accepts `{ "choice": "mr-overtime" }` and returns the same updated shape. Use non-2xx responses with `{ "error": "..." }` for invalid, closed or duplicate votes. `counts` must match the order of `options`; `myVote` is the chosen option ID or `null`. Guest names and stable IDs are defined in `src/client/sprites/guest-horses.ts`; provide those names exactly in `/api/today` so the client picks the right race sprite, portrait, pronouns and bio.
+`POST /api/wildcard-vote` accepts `{ "choice": "mr-overtime" }` and returns the same updated shape. Use non-2xx responses with `{ "error": "..." }` for invalid, closed or duplicate votes. `counts` must match the order of `options`; `myVote` is the chosen option ID or `null`. Guest names and stable IDs are defined in `src/client/sprites/guest-horses.ts`; provide those names exactly in `/api/today` so the client picks the right race sprite, portrait and bio.
 
 For the race card where the wildcard actually runs, `/api/today` can provide `wildcard: { id, votes, total }`; the UI then shows the slot 6 horse's name and winning percentage in the story strip. Only include this when `total > 0`.
 
