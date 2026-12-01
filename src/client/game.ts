@@ -654,6 +654,7 @@ class DerbyApp {
     }
 
     this.userHandle = resolvedHandle;
+    document.getElementById('btn-open-mod-studio')?.classList.toggle('hidden', !(IS_MOCK_MODE || this.todayData.isMod === true));
     const userEl = document.getElementById('masthead-user');
     const scoreEl = document.getElementById('masthead-score');
     if (userEl) userEl.textContent = this.userHandle;
@@ -1486,11 +1487,6 @@ class DerbyApp {
     const nervesBox = document.getElementById('hero-nerves-box');
     const nervesVal = document.getElementById('hero-nerves-val');
 
-    const modBtn = document.getElementById('btn-open-mod-studio');
-    if (modBtn) {
-      const canEdit = IS_MOCK_MODE || Boolean((this.todayData as RaceCard & { isMod?: boolean }).isMod);
-      modBtn.classList.toggle('hidden', !canEdit);
-    }
 
     const defaultName = HORSE_PALETTES[horse.id]?.name;
     const guestProfile = GUEST_HORSES.find(candidate => displayHorseName(candidate.name) === horse.name);
@@ -4757,6 +4753,7 @@ class DerbyApp {
     const saveBtn = document.getElementById('btn-mod-save-slot');
 
     openBtn?.addEventListener('click', (event) => {
+      if (!IS_MOCK_MODE && this.todayData.isMod !== true) return;
       sound.playButtonTap();
       if (!IS_MOCK_MODE && this.webViewMode === 'inline' && this.requestExpandedModeFn) {
         try {
@@ -4895,6 +4892,7 @@ class DerbyApp {
   }
 
   private openModStudio(slotId: number) {
+    if (!IS_MOCK_MODE && this.todayData.isMod !== true) return;
     this.modStudioSlotId = slotId;
     this.modExtractedPalette = [];
     this.loadModStudioSlot(slotId);

@@ -6050,8 +6050,11 @@ body {
 /* ============================================================
    MODERATOR HORSE STUDIO (IMAGE-TO-PALETTE)
    ============================================================ */
-.btn-link-mod {
-  margin-left: auto;
+.mod-header-btn {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: var(--card-soft);
   color: var(--ink);
   border: 1px solid var(--brass);
@@ -6064,13 +6067,17 @@ body {
   cursor: pointer;
 }
 
-.btn-link-mod:hover {
+.mod-header-btn:hover {
   background: var(--brass);
   color: #1B1411;
 }
 
-.btn-link-mod + .btn-link-rules {
-  margin-left: 6px;
+@media (max-width: 540px) {
+  .mod-header-btn { height: 26px; padding: 0 5px; }
+  .mod-header-label { display: none; }
+}
+@media (max-width: 360px) {
+  .mod-header-btn { height: 24px; padding: 0 4px; }
 }
 
 .modal-backdrop {
