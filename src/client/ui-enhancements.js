@@ -1,6 +1,7 @@
 const pageClass = 'concept-off-page';
 
 function addPager(list, size, label) {
+  if (!list) return;
   const bar = document.createElement('nav');
   bar.className = 'concept-pager';
   bar.setAttribute('aria-label', `${label} pages`);
@@ -16,24 +17,34 @@ function addPager(list, size, label) {
   let page = 0;
   const render = () => {
     const entries = [...list.children];
-    const pages = Math.max(1, Math.ceil(entries.length / size));
+    const pageSize = typeof size === 'function' ? Math.max(1, size(list, bar)) : size;
+    const pages = Math.max(1, Math.ceil(entries.length / pageSize));
     page = Math.min(page, pages - 1);
-    entries.forEach((entry, i) => entry.classList.toggle(pageClass, Math.floor(i / size) !== page));
+    entries.forEach((entry, i) => entry.classList.toggle(pageClass, Math.floor(i / pageSize) !== page));
     count.textContent = `${page + 1} / ${pages}`;
     previous.disabled = page === 0;
     next.disabled = page === pages - 1;
-    bar.hidden = entries.length <= size;
+    bar.hidden = entries.length <= pageSize || list.classList.contains('hidden');
   };
   previous.addEventListener('click', () => { page--; render(); });
   next.addEventListener('click', () => { page++; render(); });
   new MutationObserver(render).observe(list, { childList: true });
+  new ResizeObserver(render).observe(list.parentElement);
   const tabs = list.closest('.stable-modal-card, .standings-modal-card')?.querySelectorAll('[role="tab"]');
   tabs?.forEach(tab => tab.addEventListener('click', () => { page = 0; }));
   render();
 }
 
-addPager(document.querySelector('#stable-acc-grid'), 2, 'Shop items');
-addPager(document.querySelector('#standings-list'), 4, 'Standings');
+addPager(document.querySelector('#stable-acc-grid'), (list, bar) => {
+  const content = list.parentElement;
+  const columns = getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+  const first = [...list.children].find(child => child.getBoundingClientRect().height > 0);
+  const rowHeight = first?.getBoundingClientRect().height || 98;
+  const available = Math.max(0, content.clientHeight - 16 - (bar.hidden ? 36 : bar.offsetHeight));
+  const rows = Math.max(1, Math.floor((available + 7) / (rowHeight + 7)));
+  return columns * rows;
+}, 'Shop items');
+addPager(document.querySelector('#standings-list'), () => window.innerWidth <= 320 ? 3 : 4, 'Standings');
 addPager(document.querySelector('.rules-stack'), 2, 'Rules');
 
 // Keep the full runner description available even in the compact paddock.
@@ -51,23 +62,24 @@ bioDialog.addEventListener('click', event => { if (event.target === bioDialog) c
 bioDialog.addEventListener('keydown', event => { if (event.key === 'Escape') closeBio(); });
 bio.addEventListener('click', () => {
   bioDialog.querySelector('h3').textContent = document.querySelector('#hero-name').textContent;
-  bioDialog.querySelector('p').textContent = bio.textContent;
+  const context = document.querySelector('#hero-weather-note')?.textContent?.trim();
+  const credit = document.querySelector('#hero-stable-credit:not(.hidden)')?.textContent?.trim();
+  bioDialog.querySelector('p').textContent = [context, credit, bio.dataset.fullBio].filter(Boolean).join(' · ');
   bioDialog.classList.remove('hidden');
   bioDialog.querySelector('button').focus();
 });
 
 
-if (import.meta.env.DEV) {
 const studio = document.querySelector('.mod-studio-body');
+if (studio) {
 const studioLeft = studio.querySelector('.mod-studio-left');
 const studioRight = studio.querySelector('.mod-studio-right');
 const [nameField, coatField, riderField, independent] = studioRight.children;
 const [eyeStyle, eyeColor, boots] = independent.querySelectorAll('.mod-field');
 const sections = [
-  ['Preview', [studioLeft]],
   ['Name', [nameField]],
   ['Coat', [coatField]],
-  ['Rider', [riderField]],
+  ['Silks', [riderField]],
   ['Eyes', [independent, eyeStyle, eyeColor]],
   ['Hooves', [independent, boots]],
 ];
@@ -78,10 +90,10 @@ tabs.setAttribute('aria-label', 'Horse studio sections');
 studio.before(tabs);
 function showSection(index) {
   const active = sections[index][1];
-  [studioLeft, nameField, coatField, riderField, independent, eyeStyle, eyeColor, boots]
+  [nameField, coatField, riderField, independent, eyeStyle, eyeColor, boots]
     .forEach(node => node.classList.toggle(pageClass, !active.includes(node)));
-  studioRight.classList.toggle(pageClass, index === 0);
   [...tabs.children].forEach((button, i) => button.setAttribute('aria-selected', String(i === index)));
+  [...tabs.children].forEach((button, i) => button.tabIndex = i === index ? 0 : -1);
 }
 sections.forEach(([name], index) => {
   const button = document.createElement('button');
@@ -91,7 +103,7 @@ sections.forEach(([name], index) => {
   button.addEventListener('click', () => showSection(index));
   tabs.append(button);
 });
-showSection(1);
+showSection(0);
 
 
 }

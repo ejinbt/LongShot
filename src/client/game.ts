@@ -135,7 +135,9 @@ class DerbyApp {
     bootColor: '#261912',
   };
   private modExtractedPalette: string[] = [];
-  private modComboIndex = 0;
+  private modImageChoices: (string | null)[] = [null, null, null, null];
+  private modImageTarget = 0;
+  private modPaletteOpen = false;
   private modPreviewTimer: number | null = null;
   private modPreviewTick = 0;
   private introGateTimer: number | null = null;
@@ -171,6 +173,7 @@ class DerbyApp {
     this.setupWebViewMode();
     this.setupTheme();
     this.setupSoundToggle();
+    this.setupHeaderMoreMenu();
     this.setupModalsAndNotes();
 
     const loaded = await this.tryLoadDataWithFallback();
@@ -526,6 +529,33 @@ class DerbyApp {
     btn?.addEventListener('click', () => {
       const nextMuted = sound.toggleMute();
       refresh(nextMuted);
+    });
+  }
+
+  private setupHeaderMoreMenu() {
+    const wrap = document.getElementById('header-more-wrap');
+    const trigger = document.getElementById('btn-header-more');
+    const panel = document.getElementById('header-more-panel');
+    if (!wrap || !trigger || !panel) return;
+
+    const close = () => {
+      wrap.classList.remove('open');
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+    trigger.addEventListener('click', () => {
+      const open = wrap.classList.toggle('open');
+      trigger.setAttribute('aria-expanded', String(open));
+    });
+    panel.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('button')) close();
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (event.target instanceof Node && !wrap.contains(event.target)) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !wrap.classList.contains('open')) return;
+      close();
+      trigger.focus();
     });
   }
 
@@ -1537,12 +1567,15 @@ class DerbyApp {
     if (bioEl) {
       const pal = HORSE_PALETTES[horse.id];
       const bioText = guestProfile?.bio ?? (isDefaultHorse ? (HORSE_BIOS[horse.id] ?? '') : '');
+      const teaser = document.getElementById('hero-bio-teaser');
       if (bioText) {
-        bioEl.textContent = bioText;
+        if (teaser) teaser.textContent = bioText;
+        bioEl.dataset.fullBio = bioText;
         bioEl.style.borderLeftColor = horse.silk || pal?.silk || '';
         bioEl.classList.remove('hidden');
       } else {
-        bioEl.textContent = '';
+        if (teaser) teaser.textContent = '';
+        delete bioEl.dataset.fullBio;
         bioEl.classList.add('hidden');
       }
     }
@@ -1680,7 +1713,7 @@ class DerbyApp {
       } else if (this.lockedTip) {
         btnLock.textContent = `Switch Ticket to #${horse.id} ${horse.name}`;
       } else {
-        btnLock.textContent = `Back #${horse.id} ${horse.name}`;
+        btnLock.textContent = `Lock in #${horse.id} ${horse.name}`;
       }
     }
   }
@@ -3133,11 +3166,22 @@ class DerbyApp {
     const noteInput = document.getElementById('take-note') as HTMLTextAreaElement | null;
     const cleaned = cleanNote(noteInput?.value);
     const preview = document.getElementById('take-preview');
-    if (preview) preview.textContent = takeText({
-      horseName: horse.name,
-      ...(action && target ? { action: { kind: action.kind, horseName: target.name } } : {}),
-      note: 'note' in cleaned ? cleaned.note : '',
-    });
+    if (preview) {
+      const tipLine = document.createElement('div');
+      tipLine.append('🏇 My tip: ');
+      const horseName = document.createElement('strong');
+      horseName.textContent = horse.name;
+      tipLine.append(horseName);
+      if (action && target) {
+        tipLine.append(action.kind === 'carrot' ? ` 🥕 carrot for ${target.name}` : ` 🔔 bell on ${target.name}`);
+      }
+      preview.replaceChildren(tipLine);
+      if ('note' in cleaned && cleaned.note) {
+        const quote = document.createElement('blockquote');
+        quote.textContent = cleaned.note;
+        preview.append(quote);
+      }
+    }
     const error = document.getElementById('take-error');
     if (error) {
       error.textContent = 'error' in cleaned ? cleaned.error : '';
@@ -4758,8 +4802,8 @@ class DerbyApp {
     const bootCustom = document.getElementById('mod-studio-boot-custom') as HTMLInputElement | null;
     const fileInput = document.getElementById('mod-studio-image-input') as HTMLInputElement | null;
     const dropzone = document.getElementById('mod-studio-dropzone');
-    const swapBtn = document.getElementById('btn-mod-swap-colors');
-    const nextComboBtn = document.getElementById('btn-mod-next-combo');
+    const cancelPaletteBtn = document.getElementById('btn-mod-cancel-palette');
+    const applyPaletteBtn = document.getElementById('btn-mod-apply-palette');
     const resetBtn = document.getElementById('btn-mod-reset-slot');
     const saveBtn = document.getElementById('btn-mod-save-slot');
 
@@ -4822,17 +4866,16 @@ class DerbyApp {
         return;
       }
       try {
-        const colors = await extractPaletteFromFile(file, 4);
+        const colors = await extractPaletteFromFile(file, 12);
         this.modExtractedPalette = colors;
-        this.modComboIndex = 0;
-        if (colors[0]) this.modStudioDraft.coat = colors[0];
-        if (colors[1]) this.modStudioDraft.silk = colors[1];
+        this.modImageChoices = [null, null, null, null];
+        this.modImageTarget = 0;
+        this.modPaletteOpen = true;
         sound.playCardFlip();
         this.renderModExtractedChips();
-        this.syncModStudioControls();
         const statusEl = document.getElementById('mod-studio-status');
         if (statusEl) {
-          statusEl.textContent = `Extracted ${colors.length} colors from ${file.name}!`;
+          statusEl.textContent = `Found ${colors.length} image colors. Choose four to apply.`;
         }
       } catch {
         this.showToast('Could not read that image file.');
@@ -4857,28 +4900,20 @@ class DerbyApp {
       void handleImageFile(e.dataTransfer?.files?.[0]);
     });
 
-    swapBtn?.addEventListener('click', () => {
-      sound.playSwitchClick();
-      const prevCoat = this.modStudioDraft.coat;
-      this.modStudioDraft.coat = this.modStudioDraft.silk;
-      this.modStudioDraft.silk = prevCoat;
-      this.syncModStudioControls();
+    cancelPaletteBtn?.addEventListener('click', () => {
+      this.modPaletteOpen = false;
+      this.renderModExtractedChips();
     });
-
-    nextComboBtn?.addEventListener('click', () => {
-      if (this.modExtractedPalette.length < 2) return;
-      sound.playSwitchClick();
-      const pairs: [string, string][] = [];
-      for (let i = 0; i < this.modExtractedPalette.length; i++) {
-        for (let j = 0; j < this.modExtractedPalette.length; j++) {
-          if (i !== j) pairs.push([this.modExtractedPalette[i], this.modExtractedPalette[j]]);
-        }
-      }
-      this.modComboIndex = (this.modComboIndex + 1) % pairs.length;
-      const [c, s] = pairs[this.modComboIndex];
-      this.modStudioDraft.coat = c;
-      this.modStudioDraft.silk = s;
+    applyPaletteBtn?.addEventListener('click', () => {
+      if (this.modImageChoices.some((color) => color === null)) return;
+      const [coat, silk, eyeColor, bootColor] = this.modImageChoices as string[];
+      Object.assign(this.modStudioDraft, { coat, silk, eyeColor, bootColor });
+      this.modPaletteOpen = false;
+      sound.playCardFlip();
+      this.renderModExtractedChips();
       this.syncModStudioControls();
+      const statusEl = document.getElementById('mod-studio-status');
+      if (statusEl) statusEl.textContent = 'Four image colors applied to preview. Save Horse to keep them.';
     });
 
     resetBtn?.addEventListener('click', () => {
@@ -4906,6 +4941,7 @@ class DerbyApp {
     if (!IS_MOCK_MODE && this.todayData.isMod !== true) return;
     this.modStudioSlotId = slotId;
     this.modExtractedPalette = [];
+    this.modPaletteOpen = false;
     this.loadModStudioSlot(slotId);
     const modal = document.getElementById('mod-studio-modal');
     modal?.classList.remove('hidden');
@@ -4924,6 +4960,7 @@ class DerbyApp {
 
   private loadModStudioSlot(slotId: number) {
     this.modStudioSlotId = slotId;
+    this.modPaletteOpen = false;
     const horse = this.todayData.pendingHorses?.find((h) => h.id === slotId) ?? this.todayData.horses.find((h) => h.id === slotId) ?? this.todayData.horses[0];
     const pal = resolveHorsePalette(horse.id);
 
@@ -5069,27 +5106,46 @@ class DerbyApp {
   private renderModExtractedChips() {
     const row = document.getElementById('mod-studio-extracted-row');
     const chips = document.getElementById('mod-studio-extracted-chips');
-    if (!row || !chips) return;
-    if (this.modExtractedPalette.length === 0) {
-      row.classList.add('hidden');
-      return;
-    }
-    row.classList.remove('hidden');
+    const slots = document.getElementById('mod-studio-palette-slots');
+    const card = document.querySelector('.mod-studio-card');
+    if (!row || !chips || !slots || !card) return;
+    row.classList.toggle('hidden', !this.modPaletteOpen);
+    card.classList.toggle('palette-picking', this.modPaletteOpen);
+    if (!this.modPaletteOpen) return;
+    const labels = ['Coat', 'Silks', 'Eyes', 'Hooves'];
+    slots.replaceChildren();
+    labels.forEach((label, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `mod-palette-slot ${this.modImageTarget === index ? 'active' : ''}`;
+      button.textContent = `${index + 1}. ${label}`;
+      button.style.setProperty('--picked-color', this.modImageChoices[index] ?? 'transparent');
+      button.setAttribute('aria-label', `${label}: ${this.modImageChoices[index] ?? 'choose a color'}`);
+      button.addEventListener('click', () => {
+        this.modImageTarget = index;
+        this.renderModExtractedChips();
+      });
+      slots.appendChild(button);
+    });
     chips.innerHTML = '';
     for (const hex of this.modExtractedPalette) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'mod-extracted-chip';
       btn.style.background = hex;
-      btn.title = `Click for Coat (${hex}), Shift+Click for Rider`;
-      btn.addEventListener('click', (e) => {
+      btn.title = hex;
+      btn.setAttribute('aria-label', `Use ${hex} for ${labels[this.modImageTarget]}`);
+      btn.addEventListener('click', () => {
         sound.playSwitchClick();
-        if (e.shiftKey) this.modStudioDraft.silk = hex;
-        else this.modStudioDraft.coat = hex;
-        this.syncModStudioControls();
+        this.modImageChoices[this.modImageTarget] = hex;
+        const next = this.modImageChoices.findIndex((choice) => choice === null);
+        if (next !== -1) this.modImageTarget = next;
+        this.renderModExtractedChips();
       });
       chips.appendChild(btn);
     }
+    const apply = document.getElementById('btn-mod-apply-palette') as HTMLButtonElement | null;
+    if (apply) apply.disabled = this.modImageChoices.some((color) => color === null);
   }
 
   private syncModStudioControls() {
@@ -5111,7 +5167,7 @@ class DerbyApp {
     if (silkInput) silkInput.value = this.modStudioDraft.silk;
     if (eyeInput) eyeInput.value = this.modStudioDraft.eyeColor;
     if (bootInput) bootInput.value = this.modStudioDraft.bootColor;
-    if (tagEl) tagEl.textContent = `#${this.modStudioSlotId} · LIVE PREVIEW`;
+    if (tagEl) tagEl.textContent = 'LIVE';
 
     this.renderModSwatchGrids();
     this.drawModPreviewFrame();

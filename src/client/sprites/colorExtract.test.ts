@@ -43,3 +43,16 @@ test('extractPaletteFromPixels falls back cleanly for pure monochrome images', (
   assert.match(palette[0], /^#[0-9A-F]{6}$/);
   assert.match(palette[1], /^#[0-9A-F]{6}$/);
 });
+
+test('dominant image colors outrank a small vivid accent', () => {
+  const rgba = makeSolidBuffer([
+    { r: 112, g: 126, b: 135, pixels: 300 },
+    { r: 173, g: 119, b: 75, pixels: 240 },
+    { r: 58, g: 83, b: 113, pixels: 180 },
+    { r: 220, g: 191, b: 125, pixels: 120 },
+    { r: 255, g: 0, b: 0, pixels: 30 },
+  ]);
+  const palette = extractPaletteFromPixels(rgba, 12);
+  assert.deepEqual(palette.slice(0, 4), ['#707E87', '#AD774B', '#3A5371', '#DCBF7D']);
+  assert.equal(palette[4], '#FF0000');
+});

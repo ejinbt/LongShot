@@ -60,8 +60,8 @@ export function extractPaletteFromPixels(rgba: Uint8ClampedArray, maxColors = 4)
     const isNearWhite = r > 240 && g > 240 && b > 240;
     const isNearBlack = r < 16 && g < 16 && b < 16;
 
-    // Slight boost for vivid hero colors so character armor/suits beat gray backdrops
-    const weight = 1 + sat * 1.8;
+    // Rank mostly by pixel coverage; a small saturation bonus breaks close ties.
+    const weight = 1 + sat * 0.35;
     addPixel(fallbackBuckets, r, g, b, weight);
     if (!isNearWhite && !isNearBlack) {
       addPixel(buckets, r, g, b, weight);

@@ -67,9 +67,6 @@
           </button>
         </div>
         <div class="header-actions">
-          <button id="btn-open-mod-studio" class="mod-header-btn hidden" type="button" title="Moderator Horse Studio" aria-label="Open Moderator Horse Studio">
-            <span aria-hidden="true">🛡</span><span class="mod-header-label">Mod Studio</span>
-          </button>
           <button
             id="btn-open-stable"
             class="club-hay-btn stamp-pop hidden"
@@ -92,16 +89,6 @@
             <span class="user-pts" id="masthead-score">0 pts</span>
           </button>
           <button
-            id="btn-sound-toggle"
-            class="theme-btn sound-btn stamp-pop"
-            type="button"
-            aria-pressed="false"
-            aria-label="Mute or unmute sound effects"
-            title="Sound effects On / Off"
-          >
-            <span class="icon-slot" id="sound-icon" aria-hidden="true"></span>
-          </button>
-          <button
             id="btn-expand-fullscreen"
             class="theme-btn sound-btn expand-btn stamp-pop hidden"
             type="button"
@@ -110,16 +97,34 @@
           >
             <span class="icon-slot" id="expand-icon" aria-hidden="true"></span>
           </button>
-          <button
-            id="btn-theme-toggle"
-            class="theme-btn sound-btn stamp-pop"
-            type="button"
-            aria-pressed="false"
-            aria-label="Switch theme"
-            title="Switch to Turf Club Dark"
-          >
-            <span class="icon-slot theme-icon-spin" id="theme-icon" aria-hidden="true"></span>
-          </button>
+          <div class="header-more-wrap" id="header-more-wrap">
+            <button id="btn-header-more" class="theme-btn header-more-toggle" type="button" aria-label="More options" aria-controls="header-more-panel" aria-expanded="false">⋯</button>
+            <div class="header-more-panel" id="header-more-panel" role="group" aria-label="More options">
+              <button id="btn-open-mod-studio" class="mod-header-btn hidden" type="button" title="Moderator Horse Studio" aria-label="Open Moderator Horse Studio">
+                <span aria-hidden="true">🛡</span><span class="mod-header-label">Mod Studio</span>
+              </button>
+              <button
+                id="btn-sound-toggle"
+                class="theme-btn sound-btn stamp-pop"
+                type="button"
+                aria-pressed="false"
+                aria-label="Mute or unmute sound effects"
+                title="Sound effects On / Off"
+              >
+                <span class="icon-slot" id="sound-icon" aria-hidden="true"></span><span class="header-more-label">Sound</span>
+              </button>
+              <button
+                id="btn-theme-toggle"
+                class="theme-btn sound-btn stamp-pop"
+                type="button"
+                aria-pressed="false"
+                aria-label="Switch theme"
+                title="Switch to Turf Club Dark"
+              >
+                <span class="icon-slot theme-icon-spin" id="theme-icon" aria-hidden="true"></span><span class="header-more-label">Theme</span>
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -246,7 +251,7 @@
               </div>
 
               <!-- Editorial Horse Bio -->
-              <button type="button" class="spot-bio" id="hero-bio" title="Read the full runner description" aria-label="Read the full runner description"></button>
+              <button type="button" class="spot-bio" id="hero-bio" title="Read the full runner description" aria-label="Read the full runner description"><span class="spot-bio-teaser" id="hero-bio-teaser"></span><span class="spot-bio-action" aria-hidden="true">Read profile →</span></button>
 
               <!-- Live Crowd Backing Meter (Real-time daily pick share, carrots, bells & favorite/long-shot tag) -->
               <div class="spot-crowd-bar" id="hero-crowd-bar" aria-live="polite">
@@ -332,7 +337,7 @@
                   <span>Ticket</span>
                 </button>
                 <button id="btn-lock-tip" class="btn-crimson btn-full btn-sheen" type="button">
-                  Back #1 Duke Thunder
+                  Lock in #1 Duke Thunder
                 </button>
               </div>
             </div>
@@ -552,7 +557,7 @@
           <p class="steward-note-body" id="take-disclosure">This posts a reply under your Reddit username in today's pre-race thread.</p>
           <label class="take-note-label" for="take-note">Why this horse? <span>Optional · 200 characters</span></label>
           <textarea id="take-note" maxlength="200" rows="2" placeholder="My read on today's race"></textarea>
-          <pre class="share-preview-box" id="take-preview"></pre>
+          <div class="share-preview-box take-preview" id="take-preview" aria-label="Preview of your Reddit comment"></div>
           <p class="take-error hidden" id="take-error" role="alert"></p>
           <div class="share-confirm-actions"><button id="btn-confirm-take" class="btn-turf btn-share-confirm" type="button">Post as me</button></div>
         </div>
@@ -842,26 +847,29 @@
             <div class="mod-studio-left">
               <div class="mod-preview-stage">
                 <canvas id="mod-studio-preview" width="160" height="96" aria-label="Live horse preview"></canvas>
-                <span class="mod-preview-tag" id="mod-studio-preview-tag">#1 · LIVE PREVIEW</span>
+                <span class="mod-preview-tag" id="mod-studio-preview-tag">LIVE</span>
               </div>
 
               <label class="mod-dropzone" id="mod-studio-dropzone" for="mod-studio-image-input">
                 <input type="file" id="mod-studio-image-input" accept="image/*" class="sr-only" />
-                <strong class="mod-dropzone-title">Match Colors from Image</strong>
-                <span class="mod-dropzone-hint">Drop or pick any character pic (Iron Man, Cap, etc.)</span>
+                <strong class="mod-dropzone-title">Pick 4 Colors from Image</strong>
+                <span class="mod-dropzone-hint">Choose an image; then assign colors to Coat, Silks, Eyes, and Hooves.</span>
               </label>
-
-              <div class="mod-extracted-row hidden" id="mod-studio-extracted-row">
-                <div class="mod-extracted-chips" id="mod-studio-extracted-chips"></div>
-                <div class="mod-extracted-actions">
-                  <button type="button" class="btn-mod-mini" id="btn-mod-swap-colors">Swap Coat / Rider</button>
-                  <button type="button" class="btn-mod-mini" id="btn-mod-next-combo">Next Combo</button>
-                </div>
-              </div>
               <p class="mod-privacy-note">Colors are extracted locally in your browser. No image is uploaded or stored.</p>
             </div>
 
-            <!-- Right: Name, Coat Swatches, Rider Swatches, Build Presets -->
+            <div class="mod-extracted-row hidden" id="mod-studio-extracted-row" aria-label="Image color picker">
+              <strong class="mod-palette-title">Choose 4 image colors</strong>
+              <p class="mod-palette-hint">Tap a slot, then a color. You can reuse a color.</p>
+              <div class="mod-palette-slots" id="mod-studio-palette-slots" role="group" aria-label="Colors to apply"></div>
+              <div class="mod-extracted-chips" id="mod-studio-extracted-chips" role="group" aria-label="Colors found in image"></div>
+              <div class="mod-extracted-actions">
+                <button type="button" class="btn-mod-mini" id="btn-mod-cancel-palette">Cancel</button>
+                <button type="button" class="btn-mod-mini btn-mod-apply" id="btn-mod-apply-palette" disabled>Apply 4 Colors</button>
+              </div>
+            </div>
+
+            <!-- Right: Name and color controls -->
             <div class="mod-studio-right">
               <div class="mod-field">
                 <label class="mod-label" for="mod-studio-name">HORSE NAME (2-20 CHARS)</label>
@@ -891,9 +899,9 @@
                 <div class="mod-swatch-grid" id="mod-studio-silk-swatches"></div>
               </div>
 
-              <!-- Separate Eyes & Boots section: never overwritten by Image-to-Palette -->
+              <!-- Eye and hoof options can also receive selected image colors. -->
               <div class="mod-independent-box">
-                <span class="mod-independent-tag">EYES &amp; BOOTS · SEPARATE FROM IMAGE</span>
+                <span class="mod-independent-tag">EYES &amp; HOOVES</span>
 
                 <div class="mod-field">
                   <div class="mod-label-row">
