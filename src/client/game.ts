@@ -1,12 +1,14 @@
 import type { RaceCard, CrowdView, RaceResult, RaceEvent, Leaderboard, Tip } from '../shared/types.js';
 import { pointsFor } from '../shared/engine.js';
 import { explainTip } from '../shared/why.js';
+import { cleanNote, takeText, TAKE_NOTE_MAX } from '../shared/take.js';
 import { podiumHay, TIP_HAY } from '../shared/stable.js';
-import { BUILDS, COATS, SILKS, DEFAULT_BUILD, cleanName } from '../shared/builds.js';
+import { COATS, SILKS, cleanName } from '../shared/builds.js';
 import {
   IS_MOCK_MODE,
   fetchToday,
   submitTip,
+  postTake,
   fetchCrowd,
   fetchResult,
   fetchLeaderboard,
@@ -98,6 +100,7 @@ class DerbyApp {
   private actionKind: 'carrot' | 'bell' | null = null;
   private bellTargetId: number | null = null;
   private lockedTip: Tip | null = null;
+  private postingTake = false;
   private userBasePoints = 0;
   private userHandle = 'Tipster';
   private subredditName = 'DailyDerby';
@@ -123,7 +126,6 @@ class DerbyApp {
     eyeColor: string;
     eyeStyle: HorseEyeStyle;
     bootColor: string;
-    build: string;
   } = {
     name: '',
     coat: '#943F24',
@@ -131,7 +133,6 @@ class DerbyApp {
     eyeColor: '#140F0D',
     eyeStyle: 'classic',
     bootColor: '#261912',
-    build: 'sprinter',
   };
   private modExtractedPalette: string[] = [];
   private modComboIndex = 0;
@@ -691,6 +692,7 @@ class DerbyApp {
           this.userHandle = `u/${ctx.username}`;
           if (userEl) userEl.textContent = this.userHandle;
           this.refreshShareButtonLabel();
+          this.refreshTakeButton();
         }
         if (ctx?.subredditName && typeof ctx.subredditName === 'string') {
           this.subredditName = ctx.subredditName.replace(/^r\//i, '');
@@ -1499,7 +1501,7 @@ class DerbyApp {
     if (nameEl) nameEl.textContent = horse.name;
     if (typeEl) {
       if (horse.type && horse.type.trim()) {
-        typeEl.textContent = horse.type.trim();
+        typeEl.textContent = horse.guest ? `Guest · ${horse.type.trim()}` : horse.type.trim();
         typeEl.classList.remove('hidden');
       } else {
         typeEl.textContent = '';
@@ -1509,10 +1511,7 @@ class DerbyApp {
     // U7: Today's story headlines plaque + per-horse mood line (hidden when absent)
     const headlinesEl = document.getElementById('paddock-headlines');
     const headlinesText = document.getElementById('paddock-headlines-text');
-    const selectedGuest = (this.todayData as RaceCard & { wildcard?: { id: string; votes: number; total: number } }).wildcard;
-    const guest = selectedGuest && this.todayData.horses.find(horse => horse.id === 6);
-    const chosen = guest && selectedGuest ? `Community wildcard: ${guest.name} (${Math.round(100 * selectedGuest.votes / selectedGuest.total)}% of votes)` : '';
-    const headlines = [chosen, ...(this.todayData.headlines ?? [])].filter((s) => Boolean(s?.trim()));
+    const headlines = (this.todayData.headlines ?? []).filter((s) => Boolean(s?.trim()));
     if (headlinesEl && headlinesText) {
       if (headlines.length > 0) {
         headlinesText.textContent = headlines.slice(0, 2).join(' · ');
@@ -1689,6 +1688,7 @@ class DerbyApp {
   }
 
   private refreshLockedBannerAndRail() {
+    this.refreshTakeButton();
     const ticketBtn = document.getElementById('btn-paddock-ticket');
     const rail = document.getElementById('selector-rail');
 
@@ -1869,6 +1869,7 @@ class DerbyApp {
   }
 
   private enterPreRaceGatesState() {
+    this.refreshTakeButton();
     this.stopActiveRace();
     this.stopIdleLoop();
     this.stopCountdownLoop();
@@ -2034,6 +2035,7 @@ class DerbyApp {
           const bigTimer = document.getElementById('big-timer-display');
           const preraceHint = document.getElementById('prerace-hint');
           preraceBar?.classList.add('is-closed');
+          this.refreshTakeButton();
           if (preraceBadge) preraceBadge.textContent = 'TIPS CLOSED';
           bigTimer?.classList.add('hidden');
           if (preraceHint) preraceHint.textContent = 'Tips closed, race starting';
@@ -3110,6 +3112,45 @@ class DerbyApp {
   /* ------------------------------------------------------------------------
      STEWARD'S RACECARD NOTES, PHOTO-FINISH LIGHTBOX & PARI-MUTUEL TICKET SLIP
      ------------------------------------------------------------------------ */
+  private refreshTakeButton() {
+    const button = document.getElementById('btn-post-take');
+    button?.classList.toggle('hidden', !this.lockedTip || !this.hasRedditUser || this.isRaceClosed() || this.isRaceFinished() || Boolean(this.todayData.myTake));
+  }
+
+  private refreshTakePreview() {
+    if (!this.lockedTip) return;
+    const horse = this.todayData.horses.find(h => h.id === this.lockedTip?.horseId);
+    if (!horse) return;
+    const action = this.lockedTip.action;
+    const target = action && this.todayData.horses.find(h => h.id === action.horseId);
+    const noteInput = document.getElementById('take-note') as HTMLTextAreaElement | null;
+    const cleaned = cleanNote(noteInput?.value);
+    const preview = document.getElementById('take-preview');
+    if (preview) preview.textContent = takeText({
+      horseName: horse.name,
+      ...(action && target ? { action: { kind: action.kind, horseName: target.name } } : {}),
+      note: 'note' in cleaned ? cleaned.note : '',
+    });
+    const error = document.getElementById('take-error');
+    if (error) {
+      error.textContent = 'error' in cleaned ? cleaned.error : '';
+      error.classList.toggle('hidden', !('error' in cleaned));
+    }
+  }
+
+  private openTakeSheet() {
+    if (!this.lockedTip || !this.hasRedditUser || this.todayData.myTake || this.isRaceClosed() || this.isRaceFinished()) return;
+    const input = document.getElementById('take-note') as HTMLTextAreaElement | null;
+    if (input) { input.value = ''; input.maxLength = TAKE_NOTE_MAX; }
+    const disclosure = document.getElementById('take-disclosure');
+    if (disclosure) disclosure.textContent = `This posts a reply under ${this.userHandle} in today's pre-race thread.`;
+    const confirm = document.getElementById('btn-confirm-take');
+    if (confirm) confirm.textContent = `Post as ${this.userHandle}`;
+    this.refreshTakePreview();
+    document.getElementById('take-scrim')?.classList.remove('hidden');
+    input?.focus();
+  }
+
   private setupModalsAndNotes() {
     const noteScrim = document.getElementById('steward-note-scrim');
     const photoScrim = document.getElementById('photo-lightbox-scrim');
@@ -3118,6 +3159,7 @@ class DerbyApp {
     const shareScrim = document.getElementById('share-confirm-scrim');
     const stableScrim = document.getElementById('stable-shop-scrim');
     const whyScrim = document.getElementById('why-modal-scrim');
+    const takeScrim = document.getElementById('take-scrim');
 
     const closeAll = () => {
       noteScrim?.classList.add('hidden');
@@ -3127,6 +3169,7 @@ class DerbyApp {
       shareScrim?.classList.add('hidden');
       stableScrim?.classList.add('hidden');
       whyScrim?.classList.add('hidden');
+      takeScrim?.classList.add('hidden');
       this.stopStablePreviewLoop();
       this.closeModStudio();
     };
@@ -3159,8 +3202,36 @@ class DerbyApp {
       sound.playSwitchClick();
       closeAll();
     });
+    document.getElementById('btn-close-take')?.addEventListener('click', closeAll);
+    document.getElementById('btn-post-take')?.addEventListener('click', () => this.openTakeSheet());
+    const takeInput = document.getElementById('take-note') as HTMLTextAreaElement | null;
+    takeInput?.addEventListener('input', () => this.refreshTakePreview());
+    document.getElementById('btn-confirm-take')?.addEventListener('click', async () => {
+      if (this.postingTake || !this.lockedTip || this.isRaceClosed() || this.isRaceFinished()) return;
+      const cleaned = cleanNote(takeInput?.value);
+      if ('error' in cleaned) { this.refreshTakePreview(); return; }
+      this.postingTake = true;
+      const confirm = document.getElementById('btn-confirm-take') as HTMLButtonElement | null;
+      if (confirm) confirm.disabled = true;
+      try {
+        await postTake(cleaned.note, this.todayData.day);
+        this.todayData.myTake = true;
+        this.refreshTakeButton();
+        closeAll();
+        this.showToast('Your take is in the thread 💬');
+      } catch (error) {
+        const errorEl = document.getElementById('take-error');
+        if (errorEl) {
+          errorEl.textContent = error instanceof Error ? error.message : 'Could not post your take.';
+          errorEl.classList.remove('hidden');
+        }
+      } finally {
+        this.postingTake = false;
+        if (confirm) confirm.disabled = false;
+      }
+    });
 
-    [noteScrim, photoScrim, ticketScrim, standingsScrim, shareScrim, stableScrim, whyScrim].forEach((scrim) => {
+    [noteScrim, photoScrim, ticketScrim, standingsScrim, shareScrim, stableScrim, whyScrim, takeScrim].forEach((scrim) => {
       scrim?.addEventListener('click', (e) => {
         if (e.target === scrim) {
           sound.playSwitchClick();
@@ -3845,7 +3916,6 @@ class DerbyApp {
           '<div class="standings-empty">Runner win records will appear after today\'s race concludes.</div>';
       } else {
         horses.slice(0, 6).forEach((entry, idx) => {
-          const horse = this.todayData.horses.find((h) => h.id === entry.horseId);
           const pal = resolveHorsePalette(entry.horseId);
           const row = document.createElement('div');
           row.className = `standings-row ${idx === 0 ? 'is-me' : ''}`;
@@ -3853,13 +3923,15 @@ class DerbyApp {
             <div class="standings-row-left">
               <span class="standings-rank">#${idx + 1}</span>
               <span class="podium-silk-bar" style="background:${pal.silk}"></span>
-              <span class="standings-name">#${entry.horseId} ${horse?.name ?? pal.name}</span>
+              <span class="standings-name"></span>
             </div>
             <div class="standings-row-right">
               <span class="standings-sub">${entry.top3} top-3</span>
               <span class="standings-pts">${entry.wins}W</span>
             </div>
           `;
+          const nameEl = row.querySelector('.standings-name');
+          if (nameEl) nameEl.textContent = `#${entry.horseId} ${displayHorseName(entry.name ?? pal.name)}`;
           listEl.appendChild(row);
         });
       }
@@ -4845,11 +4917,6 @@ class DerbyApp {
     this.modStudioSlotId = slotId;
     const horse = this.todayData.pendingHorses?.find((h) => h.id === slotId) ?? this.todayData.horses.find((h) => h.id === slotId) ?? this.todayData.horses[0];
     const pal = resolveHorsePalette(horse.id);
-    const matchedBuild =
-      BUILDS.find((b) => b.label === horse.type) ??
-      BUILDS.find((b) => b.speed === horse.speed && b.stamina === horse.stamina && b.nerves === horse.nerves) ??
-      BUILDS.find((b) => b.id === DEFAULT_BUILD[horse.id]) ??
-      BUILDS[0];
 
     const extHorse = horse as RaceCard['horses'][number] & {
       eyeColor?: string;
@@ -4864,7 +4931,6 @@ class DerbyApp {
       eyeColor: (extHorse.eyeColor || (pal.hasGlowingRedEyes ? '#FF2638' : pal.eye)).toUpperCase(),
       eyeStyle: extHorse.eyeStyle || pal.eyeStyle || (pal.hasGlowingRedEyes ? 'glowing' : 'classic'),
       bootColor: (extHorse.bootColor || pal.boot).toUpperCase(),
-      build: matchedBuild.id,
     };
 
     const nameInput = document.getElementById('mod-studio-name') as HTMLInputElement | null;
@@ -4873,7 +4939,6 @@ class DerbyApp {
 
     this.renderModSlotBar();
     this.renderModSwatchGrids();
-    this.renderModBuildGrid();
     this.renderModExtractedChips();
     this.syncModStudioControls();
   }
@@ -4989,24 +5054,6 @@ class DerbyApp {
         });
         bootGrid.appendChild(b);
       }
-    }
-  }
-
-  private renderModBuildGrid() {
-    const grid = document.getElementById('mod-studio-builds');
-    if (!grid) return;
-    grid.innerHTML = '';
-    for (const b of BUILDS) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `mod-build-btn ${this.modStudioDraft.build === b.id ? 'active' : ''}`;
-      btn.innerHTML = `<strong>${b.label}</strong><span>SPD ${b.speed} · STA ${b.stamina} · ${b.nerves}</span>`;
-      btn.addEventListener('click', () => {
-        sound.playSwitchClick();
-        this.modStudioDraft.build = b.id;
-        this.renderModBuildGrid();
-      });
-      grid.appendChild(btn);
     }
   }
 
@@ -5142,13 +5189,11 @@ class DerbyApp {
       eyeColor: this.modStudioDraft.eyeColor,
       eyeStyle: this.modStudioDraft.eyeStyle,
       bootColor: this.modStudioDraft.bootColor,
-      build: this.modStudioDraft.build,
     });
     if (!res.ok) throw new Error(res.message || 'Could not save horse setup');
 
     if (res.appliedImmediately) {
       const prevName = this.todayData.horses.find((h) => h.id === this.modStudioSlotId)?.name;
-      const build = BUILDS.find((b) => b.id === this.modStudioDraft.build);
       this.todayData.horses = this.todayData.horses.map((h) =>
         h.id === this.modStudioSlotId
           ? {
@@ -5159,17 +5204,6 @@ class DerbyApp {
               eyeColor: this.modStudioDraft.eyeColor,
               eyeStyle: this.modStudioDraft.eyeStyle,
               bootColor: this.modStudioDraft.bootColor,
-              ...(build
-                ? {
-                    speed: build.speed,
-                    stamina: build.stamina,
-                    mud: build.mud,
-                    snow: build.snow,
-                    night: build.night,
-                    nerves: build.nerves,
-                    type: build.label,
-                  }
-                : {}),
             }
           : h
       );
@@ -5206,7 +5240,6 @@ class DerbyApp {
     if (res.appliedImmediately) {
       const prevName = this.todayData.horses.find((h) => h.id === this.modStudioSlotId)?.name;
       const pal = HORSE_PALETTES[this.modStudioSlotId] || HORSE_PALETTES[1];
-      const defBuild = BUILDS.find((b) => b.id === DEFAULT_BUILD[this.modStudioSlotId]) ?? BUILDS[0];
       this.todayData.horses = this.todayData.horses.map((h) =>
         h.id === this.modStudioSlotId
           ? {
@@ -5217,13 +5250,6 @@ class DerbyApp {
               eyeColor: undefined,
               eyeStyle: undefined,
               bootColor: undefined,
-              speed: defBuild.speed,
-              stamina: defBuild.stamina,
-              mud: defBuild.mud,
-              snow: defBuild.snow,
-              night: defBuild.night,
-              nerves: defBuild.nerves,
-              type: defBuild.label,
             }
           : h
       );

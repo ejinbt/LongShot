@@ -1,4 +1,3 @@
-import './wildcard-vote.ts';
 const pageClass = 'concept-off-page';
 
 function addPager(list, size, label) {
@@ -62,7 +61,7 @@ if (import.meta.env.DEV) {
 const studio = document.querySelector('.mod-studio-body');
 const studioLeft = studio.querySelector('.mod-studio-left');
 const studioRight = studio.querySelector('.mod-studio-right');
-const [nameField, coatField, riderField, independent, buildField] = studioRight.children;
+const [nameField, coatField, riderField, independent] = studioRight.children;
 const [eyeStyle, eyeColor, boots] = independent.querySelectorAll('.mod-field');
 const sections = [
   ['Preview', [studioLeft]],
@@ -71,7 +70,6 @@ const sections = [
   ['Rider', [riderField]],
   ['Eyes', [independent, eyeStyle, eyeColor]],
   ['Hooves', [independent, boots]],
-  ['Build', [buildField]],
 ];
 const tabs = document.createElement('div');
 tabs.className = 'concept-studio-tabs';
@@ -80,7 +78,7 @@ tabs.setAttribute('aria-label', 'Horse studio sections');
 studio.before(tabs);
 function showSection(index) {
   const active = sections[index][1];
-  [studioLeft, nameField, coatField, riderField, independent, eyeStyle, eyeColor, boots, buildField]
+  [studioLeft, nameField, coatField, riderField, independent, eyeStyle, eyeColor, boots]
     .forEach(node => node.classList.toggle(pageClass, !active.includes(node)));
   studioRight.classList.toggle(pageClass, index === 0);
   [...tabs.children].forEach((button, i) => button.setAttribute('aria-selected', String(i === index)));

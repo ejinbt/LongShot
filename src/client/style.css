@@ -3801,10 +3801,6 @@ body {
   flex-shrink: 0;
 }
 
-.results-actions #btn-wildcard-vote:not(.hidden) {
-  grid-column: 1 / -1;
-}
-
 .results-actions button {
   display: inline-flex;
   align-items: center;
@@ -6456,41 +6452,6 @@ body:has(.overlay-scrim:not(.hidden), .modal-backdrop:not(.hidden)) #local-dev-c
   outline-offset: 1px;
 }
 
-.mod-build-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.mod-build-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 6px 8px;
-  border: 1.5px solid var(--card-sub-border);
-  border-radius: 7px;
-  background: var(--card-bg);
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-}
-
-.mod-build-btn strong {
-  font-size: 11.5px;
-}
-
-.mod-build-btn span {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  color: var(--muted);
-}
-
-.mod-build-btn.active {
-  border-color: var(--crimson);
-  background: var(--card-soft);
-}
-
 .mod-studio-footer {
   display: flex;
   align-items: center;
@@ -7190,13 +7151,14 @@ body:has(#local-dev-clear-storage) .app-stage {
 @media (max-width: 360px) {
   .photo-canvas-frame { height: 40px; max-height: 40px; }
 }
-.wildcard-vote-card { display: flex; flex-direction: column; gap: 8px; }
-.wildcard-vote-options { display: grid; gap: 6px; }
-.wildcard-option { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; text-align: left; border: 1px solid var(--card-sub-border); border-radius: 7px; color: var(--ink); background: var(--card-soft); cursor: pointer; }
-.wildcard-option strong, .wildcard-option small { display: block; }
-.wildcard-option-portrait { width: 48px; height: 48px; flex: none; image-rendering: pixelated; }
-.wildcard-option small { color: var(--muted); margin-top: 2px; }
-.wildcard-option.selected { border: 2px solid var(--crimson); background: var(--highlight-bg); }
-.wildcard-option:disabled { cursor: default; opacity: 1; }
-.wildcard-vote-status { font-size: 11px; color: var(--muted); }
-#btn-wildcard-vote { flex: .72; }
+.take-card { box-sizing: border-box; width: min(480px, 100%); }
+.take-note-label { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0 5px; font-size: 12px; font-weight: 700; }
+.take-note-label span { font-size: 10px; font-weight: 400; color: var(--muted); }
+#take-note { box-sizing: border-box; width: 100%; min-height: 64px; padding: 8px; border: 1px solid var(--card-sub-border); border-radius: 6px; background: var(--card-bg); color: var(--ink); font: inherit; resize: vertical; }
+#take-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.take-error { color: var(--crimson); font-size: 12px; }
+#btn-post-take { min-height: 36px; white-space: nowrap; }
+@media (max-width: 540px) {
+  .prerace-bar { flex-wrap: wrap; }
+  #btn-post-take { margin-left: auto; }
+}

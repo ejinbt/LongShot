@@ -3,7 +3,6 @@ import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../share
 import { conditionsFromSeed, crowdShares, mulberry32, simulateRace, type Tuning } from '../shared/engine.js';
 import { explainRace } from '../shared/why.js';
 import { forecastFor } from '../shared/forecast.js';
-import { BUILDS } from '../shared/builds.js';
 import { ROSTER } from '../shared/roster.js';
 import { rotateMockField } from './daily-guest-rotation.js';
 import { displayRaceCard, displayRaceResult } from './horse-display.js';
@@ -156,7 +155,6 @@ function applyMockModSetupsToCard(card: RaceCard): RaceCard {
   card.horses = card.horses.map((h) => {
     const s = setups[h.id];
     if (!s) return h;
-    const b = s.build ? BUILDS.find((x) => x.id === s.build) : undefined;
     return {
       ...h,
       ...(s.name ? { name: s.name } : {}),
@@ -165,17 +163,6 @@ function applyMockModSetupsToCard(card: RaceCard): RaceCard {
       ...(s.eyeColor ? { eyeColor: s.eyeColor } : {}),
       ...(s.eyeStyle ? { eyeStyle: s.eyeStyle } : {}),
       ...(s.bootColor ? { bootColor: s.bootColor } : {}),
-      ...(b
-        ? {
-            speed: b.speed,
-            stamina: b.stamina,
-            mud: b.mud,
-            snow: b.snow,
-            night: b.night,
-            nerves: b.nerves,
-            type: b.label,
-          }
-        : {}),
     };
   });
   return card;
@@ -229,10 +216,12 @@ export async function fetchToday(): Promise<RaceCard> {
       } else if (params.get('watched') === 'false') {
         card.watched = false;
       }
+      card.myTake = localStorage.getItem(`daily_derby_mock_take_${card.day}`) === 'true';
       return displayRaceCard(rotateMockField(applyMockModSetupsToCard(card), Number(params.get('day') || card.day)));
     }
     const card = upgradeLegacyTodayMockNames(structuredClone(todayMock) as unknown as RaceCard);
     const withModSetup = rotateMockField(applyMockModSetupsToCard(card), Number(params.get('day') || card.day));
+    withModSetup.myTake = localStorage.getItem(`daily_derby_mock_take_${withModSetup.day}`) === 'true';
     const localSeed = getOrCreateLocalMockSeed(withModSetup.horses);
     withModSetup.conditions = conditionsFromSeed(localSeed);
     const statusParam = params.get('status');
@@ -299,6 +288,22 @@ export async function submitTip(tip: Tip): Promise<{ status: string; message: st
     throw new Error(err.error || 'Failed to submit tip');
   }
   return res.json();
+}
+
+export async function postTake(note: string, day: number): Promise<void> {
+  if (USE_MOCK) {
+    const key = `daily_derby_mock_take_${day}`;
+    if (localStorage.getItem(key) === 'true') throw new Error('Take already posted today.');
+    localStorage.setItem(key, 'true');
+    return;
+  }
+  const res = await fetch('/api/take', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note }),
+  });
+  const data = await res.json().catch(() => ({})) as { status?: string; error?: string };
+  if (!res.ok || data.status !== 'posted') throw new Error(data.error || 'Could not post your take.');
 }
 
 /**
@@ -778,6 +783,7 @@ export interface SaveModHorseSetupPayload {
   eyeColor?: string;
   eyeStyle?: 'classic' | 'glowing' | 'starry' | 'fierce';
   bootColor?: string;
+  /** Legacy preview callers may still supply this; the server ignores builds. */
   build?: string;
 }
 
@@ -804,7 +810,6 @@ export async function saveModHorseSetup(
         eyeColor: payload.eyeColor,
         eyeStyle: payload.eyeStyle,
         bootColor: payload.bootColor,
-        build: payload.build,
       };
     }
     try {
