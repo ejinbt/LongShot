@@ -10,7 +10,10 @@ export async function isModerator(): Promise<boolean> {
   if (!userId || !username || !subredditName) return false;
   const key = `derby:isMod:${userId}`;
   const cached = await redis.get(key);
-  if (cached === '1' || cached === '0') return cached === '1';
+  if (cached === '1' || cached === '0') {
+    console.log(`[mods] u/${username}: ${cached === '1' ? 'mod' : 'not a mod'} (cached)`);
+    return cached === '1';
+  }
   let mod = false;
   try {
     const found = await reddit.getModerators({ subredditName, username }).all();
@@ -19,6 +22,7 @@ export async function isModerator(): Promise<boolean> {
     console.error('[mods] moderator check failed:', error);
     return false; // not cached: try again next time
   }
+  console.log(`[mods] u/${username} in r/${subredditName}: ${mod ? 'mod' : 'not a mod'}`);
   await redis.set(key, mod ? '1' : '0');
   await redis.expire(key, TTL_SECONDS);
   return mod;
