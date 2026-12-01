@@ -625,6 +625,8 @@ class DerbyApp {
     } else if (this.currentScreen === 'results') {
       const photoCanvas = document.getElementById('photo-finish-canvas') as HTMLCanvasElement | null;
       if (photoCanvas) this.ensurePhotoFinishRendered(photoCanvas);
+      const mobilePhotoCanvas = document.getElementById('photo-finish-canvas-mobile') as HTMLCanvasElement | null;
+      if (mobilePhotoCanvas) this.ensurePhotoFinishRendered(mobilePhotoCanvas);
     }
 
     // If the Stewards' Course Report modal is currently open, refresh its copy live
@@ -2420,7 +2422,7 @@ class DerbyApp {
       const zoomAlpha = 1 - Math.exp(-(isCloseFinishActive ? 5.5 : 3.8) * dt);
       closeZoomAmount += (targetCloseZoom - closeZoomAmount) * zoomAlpha;
 
-      // Crossing the wire: capture telephoto print + vintage SLR shutter shot (480ms WIRE CAPTURED on normal finish, 1200ms PHOTO + red mirror wire on true photo finish)
+      // Crossing the wire: capture both photo compositions and fire the vintage SLR shutter.
       if (atOrPastFinish && !flashFired) {
         flashFired = true;
         cutInCard?.classList.add('hidden');
@@ -2437,6 +2439,10 @@ class DerbyApp {
             winnerId,
             this.stumbleUntil
           );
+        }
+        const mobilePhotoCanvas = document.getElementById('photo-finish-canvas-mobile') as HTMLCanvasElement | null;
+        if (mobilePhotoCanvas) {
+          this.trackRenderer.renderPhotoFinishZoom(mobilePhotoCanvas, finishPositions, this.photoFinishTick, winnerId, this.stumbleUntil, 'mobile');
         }
 
         const isTruePhoto = Boolean(replay?.photo);
@@ -2705,7 +2711,10 @@ class DerbyApp {
         positions,
         tick,
         winnerId,
-        this.stumbleUntil
+        this.stumbleUntil,
+        targetCanvas.id === 'photo-finish-canvas-mobile' ||
+          (targetCanvas.id === 'lightbox-photo-canvas' && window.matchMedia('(max-width: 540px)').matches)
+          ? 'mobile' : 'desktop'
       );
     }
   }
@@ -2898,6 +2907,8 @@ class DerbyApp {
     if (photoCanvas) {
       this.ensurePhotoFinishRendered(photoCanvas);
     }
+    const mobilePhotoCanvas = document.getElementById('photo-finish-canvas-mobile') as HTMLCanvasElement | null;
+    if (mobilePhotoCanvas) this.ensurePhotoFinishRendered(mobilePhotoCanvas);
     if (photoCard) {
       this.retriggerClass(photoCard, 'anim-develop');
     }
@@ -3514,7 +3525,7 @@ class DerbyApp {
 
     if (plateCode) plateCode.textContent = `DAILY DERBY · DAY ${dayStr} · PLATE 01`;
     if (titleEl) titleEl.textContent = `#${winner.id} ${winner.name} · Official Winner`;
-    if (subEl) subEl.textContent = `Won ${this.resultData.margin} · ${condLabel} · Red Mirror Wire Verified`;
+    if (subEl) subEl.textContent = `Won ${this.resultData.margin} · ${condLabel} · Official finish`;
 
     scrim.classList.remove('hidden');
   }

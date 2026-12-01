@@ -1789,17 +1789,18 @@ export class RaceTrackRenderer {
   /**
    * Captures a dramatic 2.4x telephoto zoomed-in photo-finish print centered on the
    * winning horse crossing the checkered wire, graded like a classic silver-halide
-   * racecourse press photograph with official red mirror wire and optical ruler.
+   * racecourse press photograph with an optical ruler.
    */
   public renderPhotoFinishZoom(
     targetCanvas: HTMLCanvasElement,
     positions: number[],
     tick: number,
     winnerId: number,
-    stumbleUntil?: Record<number, number>
+    stumbleUntil?: Record<number, number>,
+    composition: 'desktop' | 'mobile' = 'desktop'
   ) {
     const outW = 300;
-    const outH = 168;
+    const outH = composition === 'mobile' ? 80 : 168;
     targetCanvas.width = outW;
     targetCanvas.height = outH;
     const outCtx = targetCanvas.getContext('2d');
@@ -1867,8 +1868,8 @@ export class RaceTrackRenderer {
     this.viewW = prevViewW;
 
     // 2. Compute tight telephoto crop around the finish wire & winning horse's lane
-    const cropW = 124;
-    const cropH = 70;
+    const cropW = composition === 'mobile' ? 105 : 124;
+    const cropH = composition === 'mobile' ? 28 : 70;
     // Place the finish wire ~66% across the photo so the winning horse is large and unmistakable
     const cropX = Math.max(0, Math.min(CANVAS_W - cropW, fx - Math.round(cropW * 0.66)));
     const winnerCenterY = TRACK_TOP + winnerLaneIdx * LANE_H + 10;
@@ -1923,14 +1924,7 @@ export class RaceTrackRenderer {
     }
     outCtx.putImageData(imgData, 0, 0);
 
-    // 5. Official Stewards' Slit-Camera Red Mirror Wire aligned directly to the finish line
-    const wireOutX = Math.round((fx - cropX) * (outW / cropW)) + 1;
-    outCtx.fillStyle = 'rgba(214, 40, 40, 0.88)';
-    outCtx.fillRect(wireOutX, 0, 2, outH);
-    outCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-    outCtx.fillRect(wireOutX + 2, 0, 1, outH);
-
-    // 6. Top Optical Timing Calibration Ruler Strip
+    // 5. Top Optical Timing Calibration Ruler Strip. The checkerboard in the scene marks the finish.
     outCtx.fillStyle = 'rgba(20, 17, 14, 0.72)';
     outCtx.fillRect(0, 0, outW, 11);
     for (let tx = 4; tx < outW; tx += 6) {
@@ -1938,13 +1932,7 @@ export class RaceTrackRenderer {
       outCtx.fillStyle = major ? '#FAF6EC' : 'rgba(250, 246, 236, 0.45)';
       outCtx.fillRect(tx, major ? 2 : 5, 1, major ? 7 : 4);
     }
-    // Red wire index marker on ruler
-    outCtx.fillStyle = '#E63946';
-    outCtx.fillRect(wireOutX - 2, 1, 6, 9);
-    outCtx.fillStyle = '#FAF6EC';
-    outCtx.fillRect(wireOutX, 2, 2, 7);
-
-    // 7. Crisp inner camera viewfinder corner brackets
+    // 6. Crisp inner camera viewfinder corner brackets
     outCtx.fillStyle = 'rgba(250, 246, 236, 0.72)';
     // Top-left (below ruler)
     outCtx.fillRect(6, 16, 10, 1);
@@ -1959,7 +1947,7 @@ export class RaceTrackRenderer {
     outCtx.fillRect(outW - 16, outH - 7, 10, 1);
     outCtx.fillRect(outW - 7, outH - 16, 1, 10);
 
-    // 8. Emulsion corner timestamp imprint
+    // 7. Emulsion corner timestamp imprint
     outCtx.fillStyle = 'rgba(20, 17, 14, 0.68)';
     outCtx.fillRect(8, outH - 19, 86, 11);
     outCtx.fillStyle = '#DFB04C';
