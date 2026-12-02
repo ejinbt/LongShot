@@ -545,6 +545,54 @@
           </div>
         </section>
 
+        <!-- ==============================================
+             SCREEN 4: SEASON STANDINGS & LEADERBOARDS PAGE
+             ============================================== -->
+        <section class="game-screen" id="screen-standings" aria-label="Season Standings">
+          <div class="racecard standings-page-card">
+            <div class="standings-head">
+              <div class="standings-head-left">
+                <button id="btn-close-standings" class="standings-back-btn" type="button" aria-label="Back to previous screen" title="Back">←</button>
+                <h2 class="standings-title" id="standings-modal-title">Leaderboards</h2>
+              </div>
+              <div class="standings-tabs" role="tablist" aria-label="Leaderboard categories">
+                <button id="tab-standings-players" class="standings-tab active" type="button" role="tab" aria-selected="true">
+                  Season
+                </button>
+                <button id="tab-standings-sharpest" class="standings-tab" type="button" role="tab" aria-selected="false">Sharpest</button>
+                <button id="tab-standings-horses" class="standings-tab" type="button" role="tab" aria-selected="false">
+                  Top Runners
+                </button>
+              </div>
+            </div>
+
+            <p id="standings-sharpest-note" class="standings-note hidden">Ranked by top-3 hit rate (min. 7 races).</p>
+
+            <div class="standings-list" id="standings-list">
+              <!-- Populated with 10+ season tipsters or top runners -->
+            </div>
+
+            <div class="standings-footer-row">
+              <div class="standings-me-bar hidden" id="standings-me-bar">
+                <div class="standings-me-left">
+                  <span id="standings-me-rank">YOUR RANK: #2</span>
+                  <span class="standings-streak-pill hidden" id="standings-me-streak">3d streak</span>
+                </div>
+                <strong id="standings-me-pts">290 PTS</strong>
+              </div>
+
+              <!-- Opt-in Reddit Flair Toggle (Off by default per Devvit Rules) -->
+              <label class="standings-flair-bar" for="chk-top-tipster-flair">
+                <div class="standings-flair-copy">
+                  <strong>Top Tipster flair</strong>
+                  <span>Optional. Off by default. Sets or removes your subreddit flair.</span>
+                </div>
+                <input type="checkbox" id="chk-top-tipster-flair" class="flair-checkbox" />
+              </label>
+            </div>
+          </div>
+        </section>
+
       </main>
 
       <!-- ==============================================
@@ -680,51 +728,6 @@
               </button>
             </div>
           </div>
-        </div>
-      </div>
-
-      <!-- ==============================================
-           SEASON STANDINGS & TOP HORSES MODAL
-           ============================================== -->
-      <div class="overlay-scrim hidden" id="standings-scrim" role="dialog" aria-modal="true" aria-labelledby="standings-modal-title">
-        <div class="standings-modal-card">
-          <div class="standings-head">
-            <h3 class="standings-title" id="standings-modal-title">Season Standings</h3>
-            <button id="btn-close-standings" class="modal-close-btn" type="button" aria-label="Close standings">✕</button>
-          </div>
-
-          <div class="standings-tabs" role="tablist">
-            <button id="tab-standings-players" class="standings-tab active" type="button" role="tab" aria-selected="true">
-              Season
-            </button>
-            <button id="tab-standings-sharpest" class="standings-tab" type="button" role="tab" aria-selected="false">Sharpest</button>
-            <button id="tab-standings-horses" class="standings-tab" type="button" role="tab" aria-selected="false">
-              Top Runners
-            </button>
-          </div>
-
-          <p id="standings-sharpest-note" class="standings-sub hidden">Ranked by how often your tip finishes top 3. Needs 7 races.</p>
-
-          <div class="standings-list" id="standings-list">
-            <!-- Populated with season tipsters or top runners -->
-          </div>
-
-          <div class="standings-me-bar hidden" id="standings-me-bar">
-            <div class="standings-me-left">
-              <span id="standings-me-rank">YOUR RANK: #2</span>
-              <span class="standings-streak-pill hidden" id="standings-me-streak">3d streak</span>
-            </div>
-            <strong id="standings-me-pts">290 PTS</strong>
-          </div>
-
-          <!-- Opt-in Reddit Flair Toggle (Off by default per Devvit Rules) -->
-          <label class="standings-flair-bar" for="chk-top-tipster-flair">
-            <div class="standings-flair-copy">
-              <strong>Show my Top Tipster flair</strong>
-              <span>Optional. Off by default. Sets or removes your subreddit flair.</span>
-            </div>
-            <input type="checkbox" id="chk-top-tipster-flair" class="flair-checkbox" />
-          </label>
         </div>
       </div>
 

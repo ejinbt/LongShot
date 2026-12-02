@@ -77,9 +77,9 @@ import {
 import { spawnElementPixelBurst, launchVictoryConfetti, animateCounter } from './fx.js';
 import { sound } from './sound.js';
 
-type ScreenId = 'intro' | 'paddock' | 'race' | 'results';
+type ScreenId = 'intro' | 'paddock' | 'race' | 'results' | 'standings';
 
-const SCREEN_ORDER: ScreenId[] = ['intro', 'paddock', 'race', 'results'];
+const SCREEN_ORDER: ScreenId[] = ['intro', 'paddock', 'race', 'results', 'standings'];
 const STORAGE_THEME_KEY = 'daily_derby_theme_v1';
 const STORAGE_SKIP_INTRO_KEY = 'daily_derby_skip_intro_v1';
 const STORAGE_OPEN_AFTER_EXPAND_KEY = 'daily_derby_open_after_expand_v1';
@@ -96,6 +96,7 @@ class DerbyApp {
   private navigateToFn: ((url: string) => void) | null = null;
 
   private currentScreen: ScreenId = 'paddock';
+  private returnFromStandingsScreen: ScreenId = 'paddock';
   private selectedHorseId = 1;
   private actionKind: 'carrot' | 'bell' | null = null;
   private bellTargetId: number | null = null;
@@ -108,7 +109,6 @@ class DerbyApp {
   private lastCrowdImpactText = '';
   private paddockGuideStep: 0 | 1 | 2 | 3 | 4 = 0;
   private standingsTab: 'players' | 'sharpest' | 'horses' = 'players';
-  private sharpestPage = 0;
   private hasRedditUser = IS_MOCK_MODE;
   private activeVisualTrack: VisualTrack = 'dry';
   private stableState: StableState = { hay: 0, day: 1, horses: {}, available: false };
@@ -823,6 +823,10 @@ class DerbyApp {
       this.clearPaddockGuideUI();
     }
 
+    const standingsBtn = document.getElementById('btn-open-standings');
+    standingsBtn?.classList.toggle('is-active-page', screenId === 'standings');
+    standingsBtn?.setAttribute('aria-pressed', String(screenId === 'standings'));
+
     if (screenId === 'intro') {
       this.startIntroGateLoop();
     } else if (screenId === 'paddock') {
@@ -850,6 +854,8 @@ class DerbyApp {
     } else if (screenId === 'results') {
       this.hasWatchedOfficialFinish = true;
       this.renderOfficialResults();
+    } else if (screenId === 'standings') {
+      this.renderStandingsList();
     }
   }
 
@@ -3207,7 +3213,6 @@ class DerbyApp {
     const noteScrim = document.getElementById('steward-note-scrim');
     const photoScrim = document.getElementById('photo-lightbox-scrim');
     const ticketScrim = document.getElementById('ticket-slip-scrim');
-    const standingsScrim = document.getElementById('standings-scrim');
     const shareScrim = document.getElementById('share-confirm-scrim');
     const stableScrim = document.getElementById('stable-shop-scrim');
     const whyScrim = document.getElementById('why-modal-scrim');
@@ -3217,7 +3222,6 @@ class DerbyApp {
       noteScrim?.classList.add('hidden');
       photoScrim?.classList.add('hidden');
       ticketScrim?.classList.add('hidden');
-      standingsScrim?.classList.add('hidden');
       shareScrim?.classList.add('hidden');
       stableScrim?.classList.add('hidden');
       whyScrim?.classList.add('hidden');
@@ -3225,6 +3229,11 @@ class DerbyApp {
       this.stopStablePreviewLoop();
       this.closeModStudio();
     };
+
+    const hasOpenScrim = () =>
+      [noteScrim, photoScrim, ticketScrim, shareScrim, stableScrim, whyScrim, takeScrim].some(
+        (el) => el && !el.classList.contains('hidden')
+      ) || !document.getElementById('mod-studio-scrim')?.classList.contains('hidden');
 
     document.getElementById('btn-close-note')?.addEventListener('click', () => {
       sound.playSwitchClick();
@@ -3240,7 +3249,7 @@ class DerbyApp {
     });
     document.getElementById('btn-close-standings')?.addEventListener('click', () => {
       sound.playSwitchClick();
-      closeAll();
+      this.closeStandingsPage();
     });
     document.getElementById('btn-close-share')?.addEventListener('click', () => {
       sound.playSwitchClick();
@@ -3283,7 +3292,7 @@ class DerbyApp {
       }
     });
 
-    [noteScrim, photoScrim, ticketScrim, standingsScrim, shareScrim, stableScrim, whyScrim, takeScrim].forEach((scrim) => {
+    [noteScrim, photoScrim, ticketScrim, shareScrim, stableScrim, whyScrim, takeScrim].forEach((scrim) => {
       scrim?.addEventListener('click', (e) => {
         if (e.target === scrim) {
           sound.playSwitchClick();
@@ -3332,9 +3341,15 @@ class DerbyApp {
       }
     });
 
-    // Season Standings modal trigger & tabs
+    // Season Standings page trigger & tabs
     document.getElementById('btn-open-standings')?.addEventListener('click', () => {
       if (!this.todayData) return;
+      if (this.currentScreen === 'standings') {
+        sound.playSwitchClick();
+        this.closeStandingsPage();
+        return;
+      }
+      closeAll();
       this.openStandingsModal();
     });
 
@@ -3379,6 +3394,8 @@ class DerbyApp {
       this.renderStandingsList();
     });
     document.getElementById('tab-standings-sharpest')?.addEventListener('click', () => {
+      if (this.standingsTab === 'sharpest') return;
+      sound.playSwitchClick();
       this.standingsTab = 'sharpest';
       this.renderStandingsList();
     });
@@ -3390,7 +3407,12 @@ class DerbyApp {
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeAll();
+      if (e.key !== 'Escape') return;
+      if (hasOpenScrim()) {
+        closeAll();
+      } else if (this.currentScreen === 'standings') {
+        this.closeStandingsPage();
+      }
     });
 
     // Weather & Track Conditions note trigger
@@ -3841,12 +3863,57 @@ class DerbyApp {
     this.showToast('Official club tip ticket saved');
   }
 
+  private renderRankBadgeHtml(rank: number): string {
+    if (rank >= 1 && rank <= 3) {
+      const tiers = {
+        1: {
+          cls: 'medal-gold',
+          label: '1st place gold badge',
+          title: '1st · Gold',
+          rim: '#8A5A04',
+          face: '#F7C948',
+          inner: '#DFA01C',
+          shine: '#FFF3B0',
+          ribbonL: '#B03224',
+          ribbonR: '#8A2218',
+          ink: '#382000',
+        },
+        2: {
+          cls: 'medal-silver',
+          label: '2nd place silver badge',
+          title: '2nd · Silver',
+          rim: '#5B6675',
+          face: '#DCE3EC',
+          inner: '#B4BFCD',
+          shine: '#FFFFFF',
+          ribbonL: '#2D5278',
+          ribbonR: '#1F3A56',
+          ink: '#161E29',
+        },
+        3: {
+          cls: 'medal-bronze',
+          label: '3rd place bronze badge',
+          title: '3rd · Bronze',
+          rim: '#6B3410',
+          face: '#E3975E',
+          inner: '#C16E35',
+          shine: '#FAD0AD',
+          ribbonL: '#2F6637',
+          ribbonR: '#1E4624',
+          ink: '#2C1102',
+        },
+      }[rank as 1 | 2 | 3];
+      return `<span class="standings-rank is-medal ${tiers.cls}" aria-label="${tiers.label}" title="${tiers.title}"><svg class="medal-badge-svg" viewBox="0 0 20 22" width="20" height="22" aria-hidden="true"><polygon points="4,1 9,1 10,8 6,8" fill="${tiers.ribbonL}" stroke="#1E1B16" stroke-width="0.9" stroke-linejoin="round"/><polygon points="16,1 11,1 10,8 14,8" fill="${tiers.ribbonR}" stroke="#1E1B16" stroke-width="0.9" stroke-linejoin="round"/><rect x="7.5" y="6.8" width="5" height="2" rx="0.8" fill="${tiers.face}" stroke="${tiers.rim}" stroke-width="0.8"/><circle cx="10" cy="14.5" r="6.6" fill="${tiers.face}" stroke="${tiers.rim}" stroke-width="1.2"/><circle cx="10" cy="14.5" r="4.9" fill="${tiers.inner}" stroke="${tiers.shine}" stroke-width="0.7" opacity="0.92"/><path d="M6.4 11.4 A4.8 4.8 0 0 1 13.2 11.1" fill="none" stroke="${tiers.shine}" stroke-width="1" stroke-linecap="round" opacity="0.85"/><text x="10" y="17.2" text-anchor="middle" fill="${tiers.ink}" font-family="ui-monospace,Consolas,monospace" font-size="8.2" font-weight="900">${rank}</text></svg></span>`;
+    }
+    return `<span class="standings-rank">#${rank}</span>`;
+  }
+
   private openStandingsModal() {
-    const scrim = document.getElementById('standings-scrim');
-    if (!scrim) return;
+    if (this.currentScreen !== 'standings') {
+      this.returnFromStandingsScreen = this.currentScreen;
+    }
     sound.playCardFlip();
-    this.renderStandingsList();
-    scrim.classList.remove('hidden');
+    this.showScreen('standings');
 
     const flairToggle = document.getElementById('chk-top-tipster-flair') as HTMLInputElement | null;
     if (flairToggle) {
@@ -3854,6 +3921,14 @@ class DerbyApp {
         flairToggle.checked = enabled;
       });
     }
+  }
+
+  private closeStandingsPage() {
+    if (this.currentScreen !== 'standings') return;
+    let target = this.returnFromStandingsScreen;
+    if (target === 'standings') target = 'paddock';
+    if (target === 'race' && this.hasWatchedOfficialFinish) target = 'results';
+    this.showScreen(target, { autoStartRace: false });
   }
 
   private renderStandingsList() {
@@ -3888,20 +3963,24 @@ class DerbyApp {
           '<div class="standings-empty">Season standings will appear once the first daily race finishes.</div>';
       } else {
         const cleanMe = this.userHandle.replace(/^u\//, '');
-        season.slice(0, 6).forEach((entry, idx) => {
-          const isMe = entry.user === cleanMe || this.leaderboardData?.me?.rank === idx + 1;
+        season.forEach((entry, idx) => {
+          const rank = idx + 1;
+          const isMe = entry.user === cleanMe || this.leaderboardData?.me?.rank === rank;
+          const topClass = rank <= 3 ? `is-top-${rank}` : '';
           const row = document.createElement('div');
-          row.className = `standings-row ${isMe ? 'is-me' : ''}`;
+          row.className = `standings-row ${topClass} ${isMe ? 'is-me' : ''}`.trim();
           row.innerHTML = `
             <div class="standings-row-left">
-              <span class="standings-rank">#${idx + 1}</span>
-              <span class="standings-name">u/${entry.user}</span>
+              ${this.renderRankBadgeHtml(rank)}
+              <span class="standings-name"></span>
             </div>
             <div class="standings-row-right">
               <span class="standings-sub">${entry.winners}W</span>
               <span class="standings-pts">${entry.points} pts</span>
             </div>
           `;
+          const nameEl = row.querySelector('.standings-name');
+          if (nameEl) nameEl.textContent = `u/${entry.user}`;
           listEl.appendChild(row);
         });
       }
@@ -3927,31 +4006,30 @@ class DerbyApp {
       meBar?.classList.add('hidden');
       const entries = this.leaderboardData?.sharpest ?? [];
       if (!entries.length) {
-        listEl.textContent = 'Sharpest tipsters will appear after seven races.';
-      }
-      entries.slice(this.sharpestPage * 5, this.sharpestPage * 5 + 5).forEach((entry, index) => {
-        const idx = this.sharpestPage * 5 + index;
-        const row = document.createElement('div');
-        row.className = 'standings-row';
-        const name = document.createElement('span');
-        name.className = 'standings-name';
-        name.textContent = `#${idx + 1}  u/${entry.user}`;
-        const score = document.createElement('span');
-        score.className = 'standings-pts';
-        score.textContent = `${entry.hitRate}% top 3 · ${entry.races} races`;
-        row.append(name, score);
-        listEl.appendChild(row);
-      });
-      if (entries.length > 5) {
-        const pager = document.createElement('button');
-        pager.type = 'button';
-        pager.className = 'standings-tab';
-        pager.textContent = this.sharpestPage === 0 ? 'Show ranks 6–10' : 'Show ranks 1–5';
-        pager.addEventListener('click', () => {
-          this.sharpestPage = this.sharpestPage === 0 ? 1 : 0;
-          this.renderStandingsList();
+        listEl.innerHTML =
+          '<div class="standings-empty">Sharpest tipsters will appear after seven races.</div>';
+      } else {
+        const cleanMe = this.userHandle.replace(/^u\//, '');
+        entries.forEach((entry, idx) => {
+          const rank = idx + 1;
+          const isMe = entry.user === cleanMe || this.leaderboardData?.me?.sharpRank === rank;
+          const topClass = rank <= 3 ? `is-top-${rank}` : '';
+          const row = document.createElement('div');
+          row.className = `standings-row ${topClass} ${isMe ? 'is-me' : ''}`.trim();
+          row.innerHTML = `
+            <div class="standings-row-left">
+              ${this.renderRankBadgeHtml(rank)}
+              <span class="standings-name"></span>
+            </div>
+            <div class="standings-row-right">
+              <span class="standings-sub">${entry.races}r</span>
+              <span class="standings-pts">${entry.hitRate}%</span>
+            </div>
+          `;
+          const nameEl = row.querySelector('.standings-name');
+          if (nameEl) nameEl.textContent = `u/${entry.user}`;
+          listEl.appendChild(row);
         });
-        listEl.appendChild(pager);
       }
       const me = this.leaderboardData?.me;
       if (meBar && me?.sharpRank !== undefined) {
@@ -3967,13 +4045,15 @@ class DerbyApp {
         listEl.innerHTML =
           '<div class="standings-empty">Runner win records will appear after today\'s race concludes.</div>';
       } else {
-        horses.slice(0, 6).forEach((entry, idx) => {
+        horses.forEach((entry, idx) => {
+          const rank = idx + 1;
+          const topClass = rank <= 3 ? `is-top-${rank}` : '';
           const pal = resolveHorsePalette(entry.horseId);
           const row = document.createElement('div');
-          row.className = `standings-row ${idx === 0 ? 'is-me' : ''}`;
+          row.className = `standings-row ${topClass} ${rank === 1 ? 'is-me' : ''}`.trim();
           row.innerHTML = `
             <div class="standings-row-left">
-              <span class="standings-rank">#${idx + 1}</span>
+              ${this.renderRankBadgeHtml(rank)}
               <span class="podium-silk-bar" style="background:${pal.silk}"></span>
               <span class="standings-name"></span>
             </div>

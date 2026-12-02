@@ -396,7 +396,41 @@ export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdVie
 
 export async function fetchLeaderboard(): Promise<Leaderboard> {
   if (USE_MOCK) {
-    return structuredClone(leaderboardMock) as Leaderboard;
+    const cloned = structuredClone(leaderboardMock) as Leaderboard;
+    const extraSeason = [
+      { user: 'RailRunner42', points: 170, winners: 2 },
+      { user: 'SaddleUpLou', points: 155, winners: 1 },
+      { user: 'SilksAndSpurs', points: 140, winners: 1 },
+      { user: 'ClosingKick', points: 128, winners: 1 },
+      { user: 'PaddockHawk', points: 112, winners: 1 },
+      { user: 'MudTrackMax', points: 98, winners: 0 },
+      { user: 'PhotofinishPat', points: 84, winners: 0 },
+    ];
+    for (const item of extraSeason) {
+      if (cloned.season.length >= 12) break;
+      if (!cloned.season.some((entry) => entry.user === item.user)) {
+        cloned.season.push(item);
+      }
+    }
+    const extraSharpest = [
+      { user: 'MudLover', hitRate: 60, top3: 6, races: 10, perRace: 21.0 },
+      { user: 'PixelJockey', hitRate: 58, top3: 7, races: 12, perRace: 19.5 },
+      { user: 'RailRunner42', hitRate: 55, top3: 6, races: 11, perRace: 18.2 },
+      { user: 'SaddleUpLou', hitRate: 50, top3: 5, races: 10, perRace: 17.5 },
+      { user: 'SilksAndSpurs', hitRate: 45, top3: 5, races: 11, perRace: 16.4 },
+      { user: 'ClosingKick', hitRate: 42, top3: 5, races: 12, perRace: 15.1 },
+      { user: 'PaddockHawk', hitRate: 40, top3: 4, races: 10, perRace: 14.3 },
+      { user: 'MudTrackMax', hitRate: 36, top3: 4, races: 11, perRace: 13.0 },
+      { user: 'PhotofinishPat', hitRate: 33, top3: 3, races: 9, perRace: 11.8 },
+    ];
+    if (!cloned.sharpest) cloned.sharpest = [];
+    for (const item of extraSharpest) {
+      if (cloned.sharpest.length >= 12) break;
+      if (!cloned.sharpest.some((entry) => entry.user === item.user)) {
+        cloned.sharpest.push(item);
+      }
+    }
+    return cloned;
   }
   const res = await fetch('/api/leaderboard');
   if (!res.ok) return { season: [], horses: [] };

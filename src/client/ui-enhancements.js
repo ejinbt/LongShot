@@ -9,8 +9,14 @@ function addPager(list, size, label) {
   const count = document.createElement('span');
   const next = document.createElement('button');
   previous.type = next.type = 'button';
-  previous.textContent = '← Previous';
-  next.textContent = 'Next →';
+  previous.textContent = '←';
+  next.textContent = '→';
+  previous.className = 'pager-arrow-btn';
+  next.className = 'pager-arrow-btn';
+  previous.setAttribute('aria-label', `Previous ${label.toLowerCase()} page`);
+  next.setAttribute('aria-label', `Next ${label.toLowerCase()} page`);
+  previous.title = 'Previous';
+  next.title = 'Next';
   count.setAttribute('aria-live', 'polite');
   bar.append(previous, count, next);
   list.parentElement.insertBefore(bar, list.nextSibling);
@@ -30,7 +36,9 @@ function addPager(list, size, label) {
   next.addEventListener('click', () => { page++; render(); });
   new MutationObserver(render).observe(list, { childList: true });
   new ResizeObserver(render).observe(list.parentElement);
-  const tabs = list.closest('.stable-modal-card, .standings-modal-card')?.querySelectorAll('[role="tab"]');
+  new ResizeObserver(render).observe(list);
+  window.addEventListener('resize', render);
+  const tabs = list.closest('.stable-modal-card, .standings-modal-card, .standings-page-card')?.querySelectorAll('[role="tab"]');
   tabs?.forEach(tab => tab.addEventListener('click', () => { page = 0; }));
   render();
 }
@@ -44,7 +52,15 @@ addPager(document.querySelector('#stable-acc-grid'), (list, bar) => {
   const rows = Math.max(1, Math.floor((available + 7) / (rowHeight + 7)));
   return columns * rows;
 }, 'Shop items');
-addPager(document.querySelector('#standings-list'), () => window.innerWidth <= 320 ? 3 : 4, 'Standings');
+addPager(document.querySelector('#standings-list'), (list) => {
+  const available = list.clientHeight;
+  if (available <= 0) return 10;
+  const first = [...list.children].find(child => child.getBoundingClientRect().height > 0);
+  const rowHeight = first?.getBoundingClientRect().height || 24;
+  const gap = parseFloat(getComputedStyle(list).rowGap || getComputedStyle(list).gap || '2') || 2;
+  const fitted = Math.floor((available + gap) / (rowHeight + gap));
+  return Math.max(10, fitted);
+}, 'Standings');
 addPager(document.querySelector('.rules-stack'), 2, 'Rules');
 
 // Keep the full runner description available even in the compact paddock.

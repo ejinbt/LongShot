@@ -819,6 +819,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 1px;
+  min-width: 32px;
+  min-height: 32px;
   font-family: var(--font-mono);
   font-size: 8.5px;
   font-weight: 700;
@@ -1066,7 +1068,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 29px;
+  height: 32px;
+  min-height: 32px;
   padding: 0 7px;
   background: var(--header-box-bg);
   color: var(--handle-ink);
@@ -7422,11 +7425,6 @@ body:has(#local-dev-clear-storage) .app-stage {
   .spot-bio-action { display: inline; flex-shrink: 0; font: 700 10px var(--font-mono); color: var(--crimson); white-space: nowrap; }
   .spotlight-card:has(#bell-target-row:not(.hidden)) .spot-bio { display: none; }
 
-  .standings-row { align-items: stretch; flex-direction: column; gap: 2px; padding: 4px 7px; }
-  .standings-row-left { min-width: 0; align-items: flex-start; }
-  .standings-name { min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.15; }
-  .standings-row-right { margin-left: 29px; justify-content: flex-end; font-size: 10px; }
-
   #btn-why-modal,
   .join-prompt-btn,
   .theater-track-strip .track-switch-btn,
@@ -7607,4 +7605,478 @@ body:has(#local-dev-clear-storage) .app-stage {
 
 .results-actions.two-actions #btn-replay-race {
   grid-column: auto;
+}
+
+/* =========================================================
+   FULL-PAGE LEADERBOARDS, TOP-3 MEDAL BADGES & ARROW PAGERS
+   ========================================================= */
+.club-user-btn.is-active-page {
+  border-color: var(--crimson);
+  background: var(--highlight-bg);
+}
+
+.standings-me-bar .standings-streak-pill {
+  background: #DFB04C;
+  color: #1C1915;
+  border-color: #FCE37C;
+}
+
+#screen-standings {
+  height: 100%;
+  min-height: 0;
+}
+
+.standings-page-card {
+  width: 100%;
+  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow: hidden;
+}
+
+.standings-page-card .standings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.standings-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.standings-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ink);
+  background: var(--card-soft);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.standings-back-btn:hover {
+  background: var(--highlight-bg);
+  border-color: var(--crimson);
+}
+
+.standings-back-btn:focus-visible {
+  outline: 2px solid var(--crimson);
+  outline-offset: 2px;
+}
+
+.standings-page-card .standings-title {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.standings-page-card .standings-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.standings-page-card .standings-tab {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.standings-note {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.15;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.standings-page-card .standings-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden !important;
+}
+
+.standings-page-card .standings-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  min-height: 25px;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.standings-page-card .standings-row-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.standings-page-card .standings-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+.standings-page-card .standings-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 1.15;
+}
+
+.standings-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings-rank.is-medal {
+  width: 20px;
+  min-width: 20px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
+}
+
+.medal-badge-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.standings-row.is-top-1 {
+  border-left: 3px solid #D99B1E;
+}
+
+.standings-row.is-top-2 {
+  border-left: 3px solid #96A2B2;
+}
+
+.standings-row.is-top-3 {
+  border-left: 3px solid #C2743D;
+}
+
+.standings-footer-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.standings-footer-row .standings-me-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 9px;
+}
+
+.standings-footer-row .standings-flair-bar {
+  flex: 0 1 auto;
+  min-height: 32px;
+  padding: 5px 9px;
+  gap: 8px;
+}
+
+.standings-footer-row .standings-flair-copy strong {
+  white-space: nowrap;
+}
+
+.standings-footer-row .standings-me-bar.hidden + .standings-flair-bar {
+  flex: 1 1 auto;
+}
+
+.concept-pager .pager-arrow-btn {
+  min-width: 38px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Inline 512px height budget: keep meta strip single-line & fit >= 10 rows cleanly */
+@media (max-height: 560px) {
+  .club-meta-strip,
+  .club-meta-left {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .standings-page-card {
+    padding: 5px 8px;
+    gap: 3px;
+  }
+
+  .standings-page-card .standings-title {
+    font-size: 15px;
+  }
+
+  .standings-note {
+    font-size: 9.5px;
+    line-height: 1.1;
+  }
+
+  .standings-page-card .standings-list {
+    gap: 1px;
+  }
+
+  .standings-page-card .standings-row {
+    padding: 1.5px 7px;
+    min-height: 20px;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+
+  .standings-page-card .standings-name {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+
+  .standings-page-card .standings-row-right {
+    font-size: 10.5px;
+    gap: 6px;
+  }
+
+  .standings-rank {
+    min-width: 19px;
+    font-size: 10.5px;
+  }
+
+  .standings-rank.is-medal {
+    width: 17px;
+    min-width: 17px;
+    height: 19px;
+  }
+
+  .standings-page-card .concept-pager {
+    padding: 0;
+    min-height: 32px;
+    gap: 10px;
+  }
+
+  .standings-page-card .concept-pager .pager-arrow-btn {
+    min-height: 32px;
+    min-width: 36px;
+  }
+
+  .standings-footer-row {
+    gap: 6px;
+  }
+
+  .standings-footer-row .standings-me-bar {
+    padding: 3px 8px;
+    min-height: 32px;
+    font-size: 10px;
+  }
+
+  .standings-footer-row .standings-flair-bar {
+    padding: 3px 8px;
+    min-height: 32px;
+    gap: 6px;
+  }
+
+  .standings-footer-row .standings-flair-copy strong {
+    font-size: 10.5px;
+  }
+
+  .standings-footer-row .standings-flair-copy span {
+    display: none;
+  }
+}
+
+/* Comfortable desktop height & tall expanded phone */
+@media (min-height: 750px) {
+  .standings-page-card {
+    padding: 12px 16px;
+    gap: 8px;
+  }
+
+  .standings-page-card .standings-list {
+    gap: 4px;
+  }
+
+  .standings-page-card .standings-row {
+    padding: 6px 12px;
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 540px) {
+  .standings-page-card .standings-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+
+  .standings-page-card .standings-tab {
+    padding: 0 4px;
+    font-size: 10.5px;
+  }
+
+  .standings-footer-row .standings-me-left {
+    gap: 4px;
+  }
+
+  .standings-footer-row .standings-streak-pill {
+    display: none;
+  }
+
+  .standings-footer-row .standings-flair-copy span {
+    display: none;
+  }
+}
+
+@media (max-width: 440px) and (max-height: 560px) {
+  .club-meta-attr {
+    display: none;
+  }
+}
+
+/* Reddit minimum inline width (288px) and compact phones (<= 340px) */
+@media (max-width: 340px) {
+  .app-stage {
+    padding: 4px 5px 5px;
+  }
+
+  .club-header {
+    gap: 3px;
+    margin-bottom: 3px;
+  }
+
+  .club-brand {
+    gap: 3px;
+  }
+
+  .club-logo-img {
+    height: 16px;
+  }
+
+  .weather-sub-label {
+    display: none;
+  }
+
+  .weather-stamp,
+  .club-hay-btn,
+  .club-user,
+  .expand-btn,
+  .header-more-toggle {
+    height: 32px;
+    min-height: 32px;
+  }
+
+  .club-user {
+    padding: 0 5px;
+    gap: 4px;
+    font-size: 10px;
+  }
+
+  .club-user .user-handle {
+    display: none;
+  }
+
+  .club-hay-btn {
+    padding: 0 5px;
+    font-size: 10px;
+  }
+
+  .club-meta-strip {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 4px;
+    font-size: 9px;
+    margin-bottom: 2px;
+  }
+
+  .club-meta-attr {
+    display: none;
+  }
+
+  .standings-page-card {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+
+  .standings-page-card .standings-row {
+    padding: 1.5px 6px;
+    gap: 5px;
+  }
+
+  .standings-page-card .standings-sub {
+    display: none;
+  }
+
+  .standings-footer-row {
+    gap: 4px;
+  }
+
+  .standings-footer-row .standings-me-bar {
+    padding: 3px 6px;
+    font-size: 9.5px;
+  }
+
+  .standings-footer-row .standings-flair-bar {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+
+  .standings-footer-row .standings-flair-copy strong {
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+
+  .club-footer {
+    font-size: 9.5px;
+    gap: 4px;
+  }
 }
