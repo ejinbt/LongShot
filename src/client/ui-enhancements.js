@@ -25,15 +25,26 @@ function addPager(list, size, label) {
     const entries = [...list.children];
     const pageSize = typeof size === 'function' ? Math.max(1, size(list, bar)) : size;
     const pages = Math.max(1, Math.ceil(entries.length / pageSize));
-    page = Math.min(page, pages - 1);
+    page = Math.max(0, Math.min(page, pages - 1));
     entries.forEach((entry, i) => entry.classList.toggle(pageClass, Math.floor(i / pageSize) !== page));
     count.textContent = `${page + 1} / ${pages}`;
     previous.disabled = page === 0;
     next.disabled = page === pages - 1;
     bar.hidden = entries.length <= pageSize || list.classList.contains('hidden');
   };
-  previous.addEventListener('click', () => { page--; render(); });
-  next.addEventListener('click', () => { page++; render(); });
+  previous.addEventListener('click', () => {
+    if (page <= 0) return;
+    page--;
+    render();
+  });
+  next.addEventListener('click', () => {
+    const entries = [...list.children];
+    const pageSize = typeof size === 'function' ? Math.max(1, size(list, bar)) : size;
+    const pages = Math.max(1, Math.ceil(entries.length / pageSize));
+    if (page >= pages - 1) return;
+    page++;
+    render();
+  });
   new MutationObserver(render).observe(list, { childList: true });
   new ResizeObserver(render).observe(list.parentElement);
   new ResizeObserver(render).observe(list);

@@ -5,6 +5,7 @@ import { redis } from '@devvit/web/server';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
+  STARTER_CHEST_HAY,
   STARTING_HAY,
   TIP_HAY,
   liveStreak,
@@ -32,6 +33,7 @@ export type StableState = {
   horses: Record<number, HorseCustomization>;
   myClaimedNameDay?: number;
   myStyledHorseIds: number[];
+  starterChestClaimed?: boolean;
 };
 
 /** Stored per slot. userId is private (only used to honour account deletion); never sent to clients. */
@@ -80,6 +82,22 @@ export async function grantTestHay(userId: string, amount: number): Promise<numb
   return addHay(userId, amount);
 }
 
+/**
+ * One-time welcome chest bonus (100 Hay). Strictly unconditional (never tied to subscribing or external actions)
+ * and atomic per userId via hSetNX.
+ */
+export async function claimStarterChest(day: number, userId: string): Promise<{ claimed: boolean; state: StableState }> {
+  const created = await redis.hSetNX(keys.starterChest, userId, String(Date.now()));
+  if (created === 1) {
+    await addHay(userId, STARTER_CHEST_HAY);
+    await count(day, 'starterChest');
+  }
+  return {
+    claimed: created === 1,
+    state: await getStable(day, userId),
+  };
+}
+
 /** TEST TOOL (reset race): takes back the Hay earned on `day`. Spent Hay and cosmetics are left alone. */
 export async function revokeDayHay(day: number): Promise<void> {
   const log = await redis.hGetAll(keys.hayLog(day));
@@ -93,12 +111,13 @@ export async function revokeDayHay(day: number): Promise<void> {
 // ---------- Reading ----------
 
 export async function getStable(day: number, userId: string | undefined): Promise<StableState> {
-  const [claims, hay, streak, nameDay, styledHorse] = await Promise.all([
+  const [claims, hay, streak, nameDay, styledHorse, starterClaim] = await Promise.all([
     redis.hGetAll(keys.stable(day)),
     userId ? redis.hGet(keys.hay, userId) : undefined,
     userId ? redis.hGet(keys.streak, userId) : undefined,
     userId ? redis.hGet(keys.nameDay, userId) : undefined,
     userId ? redis.hGet(keys.stylers(day), userId) : undefined,
+    userId ? redis.hGet(keys.starterChest, userId) : undefined,
   ]);
   const horses: Record<number, HorseCustomization> = {};
   for (const [field, raw] of Object.entries(claims)) {
@@ -118,6 +137,7 @@ export async function getStable(day: number, userId: string | undefined): Promis
     horses,
     ...(Number.isInteger(named) && named >= 1 ? { myClaimedNameDay: named } : {}),
     myStyledHorseIds: styledHorse ? [Number(styledHorse)] : [],
+    ...(userId ? { starterChestClaimed: Boolean(starterClaim) } : {}),
   };
 }
 
@@ -210,6 +230,7 @@ export async function forgetStableUser(userId: string, days: number[]): Promise<
   await redis.hDel(keys.hay, [userId]);
   await redis.hDel(keys.streak, [userId]);
   await redis.hDel(keys.nameDay, [userId]);
+  await redis.hDel(keys.starterChest, [userId]);
   for (const day of days) {
     const claims = await redis.hGetAll(keys.stable(day));
     const theirs = Object.entries(claims)

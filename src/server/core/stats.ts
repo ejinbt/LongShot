@@ -23,12 +23,13 @@ export type StatField =
   | 'flairOff'
   | 'styled' // accessories bought in the Stable Shop
   | 'named' // horse-name claims
+  | 'starterChest' // one-time 100 Hay welcome chest claims
   | 'haySpent';
 
 export const STAT_FIELDS: StatField[] = [
   'opens', 'visitors', 'tips', 'carrots', 'bells', 'noAction',
   'replayWatched', 'replaySkipped', 'resultsSeen', 'shares', 'takes', 'joins', 'flairOn', 'flairOff',
-  'styled', 'named', 'haySpent',
+  'styled', 'named', 'starterChest', 'haySpent',
 ];
 
 /** Adds to one of `day`'s counters. Never throws. */

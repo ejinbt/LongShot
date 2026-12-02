@@ -68,6 +68,8 @@ export const NAME_CLAIM_COST_HAY = 500;
 export const NAME_COOLDOWN_DAYS = 1;
 /** Balance of a player who has never earned or spent Hay. */
 export const STARTING_HAY = 50;
+/** One-time welcome chest bonus claimable unconditionally after a race. */
+export const STARTER_CHEST_HAY = 100;
 /** Earned once per race day for locking in a tip. */
 export const TIP_HAY = 20;
 

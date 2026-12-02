@@ -18,6 +18,7 @@ import {
   markRaceWatched,
   fetchStableState,
   claimStableItem,
+  claimStarterChest,
   awardMockHay,
   extractOutfitsFromStable,
   saveModHorseSetup,
@@ -112,6 +113,9 @@ class DerbyApp {
   private hasRedditUser = IS_MOCK_MODE;
   private activeVisualTrack: VisualTrack = 'dry';
   private stableState: StableState = { hay: 0, day: 1, horses: {}, available: false };
+  private starterChestDismissedThisSession = false;
+  private claimingStarterChest = false;
+  private starterChestTimer: number | null = null;
   private baseHorseNames: Record<number, string> = {};
   private stableHorseId = 1;
   private stableTab: StableClaimSlot = 'head';
@@ -680,7 +684,8 @@ class DerbyApp {
     if (this.leaderboardData?.me) {
       this.userBasePoints = this.leaderboardData.me.points;
       const matched = this.leaderboardData.season[this.leaderboardData.me.rank - 1];
-      if (matched?.user) resolvedHandle = `u/${matched.user}`;
+      const meUser = this.leaderboardData.me.user || matched?.user;
+      if (meUser) resolvedHandle = `u/${meUser}`;
     } else {
       this.userBasePoints = 0;
     }
@@ -763,6 +768,13 @@ class DerbyApp {
     }
     if (joinBtnEl && !joinBtnEl.classList.contains('is-joined')) {
       joinBtnEl.textContent = `Join r/${this.subredditName}`;
+    }
+    const chestJoinBtn = document.getElementById('btn-chest-join-subreddit');
+    if (chestJoinBtn) {
+      chestJoinBtn.classList.toggle('hidden', !!this.todayData.joined || !this.hasRedditUser);
+      if (!chestJoinBtn.classList.contains('is-joined')) {
+        chestJoinBtn.textContent = `Join r/${this.subredditName}`;
+      }
     }
   }
 
@@ -1299,7 +1311,7 @@ class DerbyApp {
   }
 
   private initPaddockGuide() {
-    if (this.lockedTip || this.isRaceClosed() || this.isRaceFinished() || this.isPaddockGuideDone()) {
+    if (this.todayData?.returning || this.lockedTip || this.isRaceClosed() || this.isRaceFinished() || this.isPaddockGuideDone()) {
       this.clearPaddockGuideUI();
       return;
     }
@@ -3106,6 +3118,42 @@ class DerbyApp {
       }
       podiumList.appendChild(row);
     });
+
+    this.scheduleStarterChestPrompt();
+  }
+
+  private scheduleStarterChestPrompt() {
+    if (this.starterChestTimer !== null) {
+      window.clearTimeout(this.starterChestTimer);
+      this.starterChestTimer = null;
+    }
+    if (
+      !this.todayData ||
+      !this.hasRedditUser ||
+      !this.stableState.available ||
+      this.stableState.starterChestClaimed ||
+      this.starterChestDismissedThisSession
+    ) {
+      return;
+    }
+    this.starterChestTimer = window.setTimeout(() => {
+      this.starterChestTimer = null;
+      if (this.currentScreen !== 'results') return;
+      if (this.stableState.starterChestClaimed || this.starterChestDismissedThisSession) return;
+      const openScrim = document.querySelector('.overlay-scrim:not(.hidden)');
+      if (openScrim) return;
+      const scrim = document.getElementById('starter-chest-scrim');
+      if (!scrim) return;
+      const chestJoinBtn = document.getElementById('btn-chest-join-subreddit') as HTMLButtonElement | null;
+      if (chestJoinBtn) {
+        chestJoinBtn.classList.toggle('hidden', !!this.todayData.joined || !this.hasRedditUser);
+        if (!this.todayData.joined) {
+          chestJoinBtn.disabled = false;
+          chestJoinBtn.textContent = `Join r/${this.subredditName}`;
+        }
+      }
+      scrim.classList.remove('hidden');
+    }, 650);
   }
 
   private buildShareResultText(): string {
@@ -3216,6 +3264,7 @@ class DerbyApp {
     const shareScrim = document.getElementById('share-confirm-scrim');
     const stableScrim = document.getElementById('stable-shop-scrim');
     const whyScrim = document.getElementById('why-modal-scrim');
+    const starterChestScrim = document.getElementById('starter-chest-scrim');
     const takeScrim = document.getElementById('take-scrim');
 
     const closeAll = () => {
@@ -3225,13 +3274,17 @@ class DerbyApp {
       shareScrim?.classList.add('hidden');
       stableScrim?.classList.add('hidden');
       whyScrim?.classList.add('hidden');
+      if (starterChestScrim && !starterChestScrim.classList.contains('hidden')) {
+        starterChestScrim.classList.add('hidden');
+        this.starterChestDismissedThisSession = true;
+      }
       takeScrim?.classList.add('hidden');
       this.stopStablePreviewLoop();
       this.closeModStudio();
     };
 
     const hasOpenScrim = () =>
-      [noteScrim, photoScrim, ticketScrim, shareScrim, stableScrim, whyScrim, takeScrim].some(
+      [noteScrim, photoScrim, ticketScrim, shareScrim, stableScrim, whyScrim, starterChestScrim, takeScrim].some(
         (el) => el && !el.classList.contains('hidden')
       ) || !document.getElementById('mod-studio-scrim')?.classList.contains('hidden');
 
@@ -3263,6 +3316,64 @@ class DerbyApp {
       sound.playSwitchClick();
       closeAll();
     });
+    document.getElementById('btn-close-starter-chest')?.addEventListener('click', () => {
+      sound.playSwitchClick();
+      closeAll();
+    });
+    document.getElementById('btn-claim-starter-chest')?.addEventListener('click', async () => {
+      if (this.claimingStarterChest || !this.todayData) return;
+      const claimBtn = document.getElementById('btn-claim-starter-chest') as HTMLButtonElement | null;
+      this.claimingStarterChest = true;
+      if (claimBtn) {
+        claimBtn.disabled = true;
+        claimBtn.textContent = 'Claiming...';
+      }
+      try {
+        const { claimed, state } = await claimStarterChest(this.todayData.day);
+        this.stableState = state;
+        this.refreshHayUI();
+        starterChestScrim?.classList.add('hidden');
+        this.starterChestDismissedThisSession = true;
+        if (claimed) {
+          sound.playHayEarn();
+          const hayBtn = document.getElementById('btn-open-stable');
+          if (hayBtn) spawnElementPixelBurst(hayBtn, ['#DFB04C', '#FBE178', '#B03224'], 14);
+          this.showToast('+100 Hay claimed! Spend it in the Stable Shop');
+        } else {
+          this.showToast('Starter chest already claimed');
+        }
+      } catch (err) {
+        this.showToast(err instanceof Error ? err.message : 'Could not claim starter chest');
+      } finally {
+        this.claimingStarterChest = false;
+        if (claimBtn) {
+          claimBtn.disabled = false;
+          claimBtn.textContent = 'Claim 100 Hay';
+        }
+      }
+    });
+    document.getElementById('btn-chest-join-subreddit')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-chest-join-subreddit') as HTMLButtonElement | null;
+      if (!btn || btn.disabled) return;
+      sound.playButtonTap();
+      btn.disabled = true;
+      btn.textContent = 'Joining...';
+      try {
+        const data = IS_MOCK_MODE
+          ? { ok: true, error: '' }
+          : ((await (await fetch('/api/subscribe', { method: 'POST' })).json()) as { ok: boolean; error?: string });
+        if (!data.ok) throw new Error(data.error || 'Could not join right now.');
+        this.todayData.joined = true;
+        btn.classList.add('is-joined');
+        btn.textContent = `Joined r/${this.subredditName} ✓`;
+        document.getElementById('results-join-strip')?.classList.add('hidden');
+        this.showToast(`Joined r/${this.subredditName}`);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = `Join r/${this.subredditName}`;
+        this.showToast(err instanceof Error ? err.message : 'Could not join right now.');
+      }
+    });
     document.getElementById('btn-close-take')?.addEventListener('click', closeAll);
     document.getElementById('btn-post-take')?.addEventListener('click', () => this.openTakeSheet());
     const takeInput = document.getElementById('take-note') as HTMLTextAreaElement | null;
@@ -3292,7 +3403,7 @@ class DerbyApp {
       }
     });
 
-    [noteScrim, photoScrim, ticketScrim, shareScrim, stableScrim, whyScrim, takeScrim].forEach((scrim) => {
+    [noteScrim, photoScrim, ticketScrim, shareScrim, stableScrim, whyScrim, starterChestScrim, takeScrim].forEach((scrim) => {
       scrim?.addEventListener('click', (e) => {
         if (e.target === scrim) {
           sound.playSwitchClick();
@@ -3948,10 +4059,21 @@ class DerbyApp {
     tabHorses?.setAttribute('aria-selected', String(this.standingsTab === 'horses'));
     tabSharpest?.classList.toggle('active', this.standingsTab === 'sharpest');
     tabSharpest?.setAttribute('aria-selected', String(this.standingsTab === 'sharpest'));
+    const minSharpRaces = this.leaderboardData?.sharpMinRaces ?? 7;
     const sharpestNote = document.getElementById('standings-sharpest-note');
     if (sharpestNote) {
       sharpestNote.classList.toggle('hidden', this.standingsTab !== 'sharpest');
-      sharpestNote.textContent = `Ranked by how often your tip finishes top 3. Needs ${this.leaderboardData?.sharpMinRaces ?? 7} races.`;
+      sharpestNote.textContent = `How often your tip finishes in the top 3. You need ${minSharpRaces} races to be listed.`;
+    }
+    const colHead = document.getElementById('standings-col-head');
+    if (colHead) {
+      if (isPlayers) {
+        colHead.innerHTML = '<span>Tipster</span><span>Wins · Points</span>';
+      } else if (this.standingsTab === 'sharpest') {
+        colHead.innerHTML = '<span>Tipster</span><span>Top-3 tips · Hit rate</span>';
+      } else {
+        colHead.innerHTML = '<span>Horse</span><span>Record · Wins</span>';
+      }
     }
 
     listEl.innerHTML = '';
@@ -3967,6 +4089,7 @@ class DerbyApp {
           const rank = idx + 1;
           const isMe = entry.user === cleanMe || this.leaderboardData?.me?.rank === rank;
           const topClass = rank <= 3 ? `is-top-${rank}` : '';
+          const winsLabel = `${entry.winners} ${entry.winners === 1 ? 'win' : 'wins'}`;
           const row = document.createElement('div');
           row.className = `standings-row ${topClass} ${isMe ? 'is-me' : ''}`.trim();
           row.innerHTML = `
@@ -3975,7 +4098,7 @@ class DerbyApp {
               <span class="standings-name"></span>
             </div>
             <div class="standings-row-right">
-              <span class="standings-sub">${entry.winners}W</span>
+              <span class="standings-sub">${winsLabel}</span>
               <span class="standings-pts">${entry.points} pts</span>
             </div>
           `;
@@ -4007,7 +4130,7 @@ class DerbyApp {
       const entries = this.leaderboardData?.sharpest ?? [];
       if (!entries.length) {
         listEl.innerHTML =
-          '<div class="standings-empty">Sharpest tipsters will appear after seven races.</div>';
+          `<div class="standings-empty">No one has ${minSharpRaces} races yet. Tip every day to get listed.</div>`;
       } else {
         const cleanMe = this.userHandle.replace(/^u\//, '');
         entries.forEach((entry, idx) => {
@@ -4022,7 +4145,7 @@ class DerbyApp {
               <span class="standings-name"></span>
             </div>
             <div class="standings-row-right">
-              <span class="standings-sub">${entry.races}r</span>
+              <span class="standings-sub">${entry.top3} of ${entry.races} top 3</span>
               <span class="standings-pts">${entry.hitRate}%</span>
             </div>
           `;
@@ -4049,8 +4172,11 @@ class DerbyApp {
           const rank = idx + 1;
           const topClass = rank <= 3 ? `is-top-${rank}` : '';
           const pal = resolveHorsePalette(entry.horseId);
+          const racesCount = typeof entry.races === 'number' ? entry.races : 0;
+          const racesLabel = `${racesCount} ${racesCount === 1 ? 'race' : 'races'}`;
+          const winsLabel = `${entry.wins} ${entry.wins === 1 ? 'win' : 'wins'}`;
           const row = document.createElement('div');
-          row.className = `standings-row ${topClass} ${rank === 1 ? 'is-me' : ''}`.trim();
+          row.className = `standings-row ${topClass}`.trim();
           row.innerHTML = `
             <div class="standings-row-left">
               ${this.renderRankBadgeHtml(rank)}
@@ -4058,8 +4184,8 @@ class DerbyApp {
               <span class="standings-name"></span>
             </div>
             <div class="standings-row-right">
-              <span class="standings-sub">${entry.top3} top-3</span>
-              <span class="standings-pts">${entry.wins}W</span>
+              <span class="standings-sub">${racesLabel} · ${entry.top3} top 3</span>
+              <span class="standings-pts">${winsLabel}</span>
             </div>
           `;
           const nameEl = row.querySelector('.standings-name');

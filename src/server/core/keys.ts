@@ -73,6 +73,8 @@ export const keys = {
   flairOptIn: 'derby:flairOptIn',
   /** userId -> Hay balance. Separate from season points: spending Hay never changes the leaderboard. */
   hay: 'derby:hay',
+  /** userId -> epoch ms: players who claimed the one-time 100 Hay starter chest. */
+  starterChest: 'stable:starter_chest',
   /** userId -> "lastTippedDay:length": the player's daily tipping streak. */
   streak: 'derby:streak',
   /** userId -> race day of the player's last horse-name claim (3-day cooldown). */

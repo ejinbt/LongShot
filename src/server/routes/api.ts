@@ -11,7 +11,7 @@ import { postTake, shareResult } from '../core/comments.ts';
 import { cleanNote } from '../../shared/take.ts';
 import { getFlairOptIn, setFlairOptIn } from '../core/flair.ts';
 import { count, countVisitor } from '../core/stats.ts';
-import { claimStable, displayNames, getStable, isSlot, onTipped } from '../core/stable.ts';
+import { claimStable, claimStarterChest, displayNames, getStable, isSlot, onTipped } from '../core/stable.ts';
 import { explainTip } from '../../shared/why.ts';
 import { ROSTER } from '../../shared/roster.ts';
 import { isModerator } from '../core/mods.ts';
@@ -293,6 +293,15 @@ api.post('/flair', async (c) => {
 api.get('/stable', async (c) => {
   const day = parseDay(c.req.query('day')) ?? (await resolveDay(Date.now()));
   return c.json(await getStable(day, context.userId));
+});
+
+// POST /api/stable/starter-chest — one-time unconditional 100 Hay welcome gift per user.
+api.post('/stable/starter-chest', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Log in to claim your starter chest.' }, 401);
+  const body = (await c.req.json().catch(() => null)) as { day?: unknown } | null;
+  const day = parseDay(String(body?.day ?? '')) ?? (await resolveDay(Date.now()));
+  return c.json(await claimStarterChest(day, userId));
 });
 
 // POST /api/stable/claim — body { day, horseId, slot: 'head'|'neck'|'hooves'|'name', accessoryId? }.

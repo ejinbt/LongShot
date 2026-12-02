@@ -13,6 +13,7 @@ import {
   type AccessorySlot,
   type HorseOutfit,
 } from './sprites/accessories.js';
+import { STARTER_CHEST_HAY } from '../shared/stable.js';
 import todayMock from '../../mock/today.json' with { type: 'json' };
 import crowdMock from '../../mock/crowd.json' with { type: 'json' };
 import resultMock from '../../mock/result.json' with { type: 'json' };
@@ -405,9 +406,12 @@ export async function fetchLeaderboard(): Promise<Leaderboard> {
       { user: 'PaddockHawk', points: 112, winners: 1 },
       { user: 'MudTrackMax', points: 98, winners: 0 },
       { user: 'PhotofinishPat', points: 84, winners: 0 },
+      { user: 'FurlongFox', points: 72, winners: 0 },
+      { user: 'GateBreakBen', points: 64, winners: 0 },
+      { user: 'TurfTempo', points: 51, winners: 0 },
     ];
     for (const item of extraSeason) {
-      if (cloned.season.length >= 12) break;
+      if (cloned.season.length >= 15) break;
       if (!cloned.season.some((entry) => entry.user === item.user)) {
         cloned.season.push(item);
       }
@@ -422,14 +426,24 @@ export async function fetchLeaderboard(): Promise<Leaderboard> {
       { user: 'PaddockHawk', hitRate: 40, top3: 4, races: 10, perRace: 14.3 },
       { user: 'MudTrackMax', hitRate: 36, top3: 4, races: 11, perRace: 13.0 },
       { user: 'PhotofinishPat', hitRate: 33, top3: 3, races: 9, perRace: 11.8 },
+      { user: 'FurlongFox', hitRate: 30, top3: 3, races: 10, perRace: 10.9 },
+      { user: 'GateBreakBen', hitRate: 27, top3: 3, races: 11, perRace: 9.8 },
+      { user: 'TurfTempo', hitRate: 25, top3: 2, races: 8, perRace: 9.1 },
     ];
     if (!cloned.sharpest) cloned.sharpest = [];
     for (const item of extraSharpest) {
-      if (cloned.sharpest.length >= 12) break;
+      if (cloned.sharpest.length >= 15) break;
       if (!cloned.sharpest.some((entry) => entry.user === item.user)) {
         cloned.sharpest.push(item);
       }
     }
+    if (cloned.me && !cloned.me.user) {
+      cloned.me.user = 'Trickstreet955';
+    }
+    cloned.horses = (cloned.horses ?? []).map((h, i) => ({
+      ...h,
+      races: typeof h.races === 'number' ? h.races : Math.max(h.wins + h.top3 + 3, 12 - i),
+    }));
     return cloned;
   }
   const res = await fetch('/api/leaderboard');
@@ -531,6 +545,7 @@ export interface StableState {
   myClaimedNameDay?: number;
   myStyledHorseIds?: number[];
   streak?: number;
+  starterChestClaimed?: boolean;
   available: boolean;
 }
 
@@ -547,6 +562,7 @@ interface MockStableStore {
   streak?: number;
   awardedTipDay?: number;
   awardedResultDay?: number;
+  starterChestClaimed?: boolean;
 }
 
 function loadMockStable(day: number): MockStableStore {
@@ -626,6 +642,7 @@ export function getMockStableSnapshot(day: number): StableState | null {
     horses: s.horses,
     myClaimedNameDay: s.myClaimedNameDay,
     myStyledHorseIds: s.myStyledHorseIds,
+    starterChestClaimed: Boolean(s.starterChestClaimed),
     available: true,
   };
 }
@@ -675,6 +692,7 @@ export async function fetchStableState(day: number): Promise<StableState> {
       myClaimedNameDay: store.myClaimedNameDay,
       myStyledHorseIds: store.myStyledHorseIds,
       streak: store.streak ?? 0,
+      starterChestClaimed: Boolean(store.starterChestClaimed),
       available: true,
     };
   }
@@ -694,6 +712,7 @@ export async function fetchStableState(day: number): Promise<StableState> {
       myClaimedNameDay: data.myClaimedNameDay,
       myStyledHorseIds: data.myStyledHorseIds ?? [],
       streak: typeof data.streak === 'number' ? data.streak : undefined,
+      starterChestClaimed: Boolean(data.starterChestClaimed),
       available: true,
     };
   } catch {
@@ -804,7 +823,70 @@ export async function claimStableItem(payload: {
     myClaimedNameDay: data.myClaimedNameDay,
     myStyledHorseIds: data.myStyledHorseIds ?? [],
     streak: typeof data.streak === 'number' ? data.streak : undefined,
+    starterChestClaimed: typeof data.starterChestClaimed === 'boolean' ? data.starterChestClaimed : undefined,
     available: true,
+  };
+}
+
+export async function claimStarterChest(day: number): Promise<{ claimed: boolean; state: StableState }> {
+  if (USE_MOCK) {
+    const store = loadMockStable(day);
+    if (store.starterChestClaimed) {
+      return {
+        claimed: false,
+        state: {
+          hay: store.hay,
+          day: store.day,
+          horses: store.horses,
+          myClaimedNameDay: store.myClaimedNameDay,
+          myStyledHorseIds: store.myStyledHorseIds,
+          streak: store.streak ?? 0,
+          starterChestClaimed: true,
+          available: true,
+        },
+      };
+    }
+    store.starterChestClaimed = true;
+    store.hay += STARTER_CHEST_HAY;
+    saveMockStable(store);
+    return {
+      claimed: true,
+      state: {
+        hay: store.hay,
+        day: store.day,
+        horses: store.horses,
+        myClaimedNameDay: store.myClaimedNameDay,
+        myStyledHorseIds: store.myStyledHorseIds,
+        streak: store.streak ?? 0,
+        starterChestClaimed: true,
+        available: true,
+      },
+    };
+  }
+
+  const res = await fetch('/api/stable/starter-chest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ day }),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not claim starter chest');
+  }
+  const data = (await res.json()) as { claimed?: boolean; state?: Partial<StableState> };
+  const s = data.state ?? {};
+  return {
+    claimed: Boolean(data.claimed),
+    state: {
+      hay: typeof s.hay === 'number' ? s.hay : 0,
+      day: typeof s.day === 'number' ? s.day : day,
+      horses: s.horses ?? {},
+      myClaimedNameDay: s.myClaimedNameDay,
+      myStyledHorseIds: s.myStyledHorseIds ?? [],
+      streak: typeof s.streak === 'number' ? s.streak : undefined,
+      starterChestClaimed: true,
+      available: true,
+    },
   };
 }
 
