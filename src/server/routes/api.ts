@@ -28,7 +28,7 @@ api.get('/today', async (c) => {
   const day = await resolveDay(now);
   const userId = context.userId;
   // Everything after the day is independent: run it in parallel (this is the first call every post open makes).
-  const [card, resultCount, tipJson, watchedAt, nextSeed, , , isMod, joinedAt, takeId] = await Promise.all([
+  const [card, resultCount, tipJson, watchedAt, nextSeed, , , isMod, joinedAt, takeId, racesRun] = await Promise.all([
     ensureCard(day, now),
     redis.exists(keys.result(day)),
     userId ? redis.hGet(keys.tips(day), userId) : undefined,
@@ -39,9 +39,13 @@ api.get('/today', async (c) => {
     userId ? isModerator() : false,
     userId ? redis.hGet(keys.joined, userId) : undefined,
     userId ? redis.hGet(keys.takes(day), userId) : undefined,
+    userId ? redis.hGet(keys.userStats(userId), 'races') : undefined,
   ]);
   const hasResult = resultCount > 0;
   const myTip = parseStoredTip(tipJson);
+  // Has played before (a finished race, or a tip today): the UI skips the first-visit guide. Server-side, so it
+  // holds across devices and the Reddit app, where the browser's own storage doesn't last.
+  const returning = Number(racesRun) > 0 || Boolean(myTip);
   // Spoiler guard: for a finished race, tell the UI whether this player has seen the replay yet.
   const watched = hasResult ? Boolean(watchedAt) : undefined;
   const forecast = forecastFor(day + 1, nextSeed.seed);
@@ -55,6 +59,7 @@ api.get('/today', async (c) => {
     ...(isMod ? { isMod: true, pendingHorses: pending } : {}),
     ...(joinedAt ? { joined: true } : {}),
     ...(takeId && takeId !== 'pending' ? { myTake: true } : {}),
+    ...(returning ? { returning: true } : {}),
   });
 });
 
@@ -227,7 +232,7 @@ api.get('/result/:day', async (c) => {
   return c.json(result);
 });
 
-// GET /api/leaderboard — season top 10, the caller's rank, and each horse's record.
+// GET /api/leaderboard — season top 15, the caller's rank, and each horse's record.
 api.get('/leaderboard', async (c) => c.json<Leaderboard>(await getLeaderboard(context.userId)));
 
 // POST /api/share — body { day }. Posts the caller's result AS THE USER, replying to the stickied results

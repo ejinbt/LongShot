@@ -9,7 +9,7 @@ import { getSetups } from './horseSetup.ts';
 import { SHARP_MIN_RACES, hitRate, perRace } from '../../shared/sharpest.ts';
 
 /** How many players the standings show. */
-export const LEADERBOARD_SIZE = 10;
+export const LEADERBOARD_SIZE = 15;
 
 export async function getLeaderboard(userId: string | undefined): Promise<Leaderboard> {
   const [top, me, horses, sharpest] = await Promise.all([topPlayers(), myStanding(userId), horseRecords(), sharpestPlayers()]);
@@ -39,13 +39,15 @@ async function myStanding(userId: string | undefined): Promise<Leaderboard['me']
     redis.zCard(keys.season),
   ]);
   if (score === undefined || ascRank === undefined) return undefined; // hasn't raced yet
-  const [stats, sharpAsc, sharpSize] = await Promise.all([
+  const [stats, sharpAsc, sharpSize, user] = await Promise.all([
     redis.hGetAll(keys.userStats(userId)),
     redis.zRank(keys.sharpest, userId),
     redis.zCard(keys.sharpest),
+    redis.hGet(keys.userNames, userId),
   ]);
   const races = Number(stats.races) || 0;
   return {
+    ...(user ? { user } : {}),
     rank: size - ascRank,
     points: Math.max(0, Math.round(score)),
     races,
@@ -80,6 +82,7 @@ async function horseRecords(): Promise<Leaderboard['horses']> {
         name: field.find((h) => h.id === horseId)?.name,
         wins: places.filter((p) => p === 1).length,
         top3: places.filter((p) => p <= 3).length,
+        races: places.length,
       };
     })
   );

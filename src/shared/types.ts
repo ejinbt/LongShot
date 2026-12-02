@@ -63,6 +63,9 @@ export interface RaceCard {
   joined?: boolean;
   /** /api/today: true once this player posted their pre-race take for today (hide the button). */
   myTake?: boolean;
+  /** /api/today: true once this player has played before (a finished race, or a tip today). Skip the
+   * first-visit guide. Server-side, so it holds across devices and the Reddit app. */
+  returning?: boolean;
 }
 
 /** A horse as a moderator's saved setup will make it (no form: a renamed horse starts fresh). */
@@ -183,6 +186,8 @@ export interface Leaderboard {
     winners: number;
   }[];
   me?: {
+    /** Your Reddit username (no "u/"), also when you're outside the top `season` rows. */
+    user?: string;
     rank: number;
     points: number;
     /** Races tipped this season, top-3 finishes of your tip, top-3 rate (whole %), points per race. */
@@ -194,7 +199,7 @@ export interface Leaderboard {
     sharpRank?: number;
   };
   /**
-   * "Sharpest tipsters": top 10 by top-3 rate (how often their tip finished top 3; ties: points per race),
+   * "Sharpest tipsters": top 15 by top-3 rate (how often their tip finished top 3; ties: points per race),
    * players with at least `sharpMinRaces` races. Rewards steady reading of the race; `season` rewards totals.
    */
   sharpest?: { user: string; hitRate: number; top3: number; races: number; perRace: number }[];
@@ -205,5 +210,7 @@ export interface Leaderboard {
     name?: string;
     wins: number;
     top3: number;
+    /** Races this horse has run (its recorded form). */
+    races: number;
   }[];
 }

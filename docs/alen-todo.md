@@ -12,6 +12,43 @@ freeze: remove the "(test)" menu items and bots, restart from Day 1, `devvit pub
 Status 30 Nov (merged to main as d13ad06, live as v0.0.1.185): 1, 2, 4, 5 done, and 6's wording + rules skip
 done. **Left: 3 (Post your take), the phone spotlight test in 6, 7 (mobile check).**
 
+## New 2 Dec (before go-public): 3 fixes from the final test
+The server side of all three is on `main` (pull first).
+
+### A. The tutorial shows again for players who already played
+The guide's "done" flag is only in `localStorage`, which the Reddit app and other devices don't keep, so Ejin
+sees the tutorial again. `/api/today` now has **`returning: true`** for anyone who has finished a race or
+tipped today.
+- `initPaddockGuide()` (game.ts ~1302): also skip when `this.todayData.returning` is true (keep the
+  localStorage check too).
+- Same for the "How to Play" rules page on open: skip it when `returning`.
+
+### B. Leaderboards: say what the numbers mean
+Ejin: "7r ? tells shit". Each tab gets a small column header row above the list, and the numbers get words.
+The server now sends 15 rows (was 10), so the empty space under row 10 fills up.
+
+| Tab | Column header | Right side of each row (small · big) | YOUR RANK bar |
+|---|---|---|---|
+| Season | Tipster · Wins · Points | `3 wins` · **`227 pts`** | `#19 · 133 pts` |
+| Sharpest | Tipster · Top-3 tips · Hit rate | `3 of 7 top 3` · **`43%`** | `#1 · 43% top 3` |
+| Top Runners | Horse · Record · Wins | `9 races · 5 top 3` · **`4 wins`** | (none) |
+
+- Sharpest: `entry.top3` and `entry.races` are already in each row. Use "1 win" / "1 race" for one.
+- Top Runners: each `horses` entry now has **`races`**. Don't give the rank-1 horse the `is-me` highlight
+  (that style means "you").
+- Sharpest note under the tabs: "How often your tip finishes in the top 3. You need 7 races to be listed."
+- Empty Sharpest table: "No one has 7 races yet. Tip every day to get listed."
+
+### C. "Tipster" instead of your name
+`userHandle` comes from `season[me.rank - 1]` (game.ts ~682), so anyone outside the rows shown is called
+"Tipster" (also in "Post as Tipster"). `/api/leaderboard` `me` now has **`user`** (username, no `u/`): use
+`me.user` first.
+
+### Join button: no UI change
+It shows "Could not join right now" during the playtest. Reddit only lets an app act as the user (join, post as
+them) once the published version is approved, and in the playtest only for the app owner's account
+(u/DayEducational7569). It should work for everyone after `devvit publish` is approved. Keep the button.
+
 ## New 1 Dec: guest horses rotate in (server picks, no player vote)
 Decided with Ejin: we choose the field, not the players. From the next race day, `/api/today` has **two guests**
 from your 12 in two lanes every day (`src/shared/rotation.ts`), chosen for the most open race in that day's
