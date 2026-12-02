@@ -67,7 +67,7 @@ export async function forgetUser(userId: string): Promise<void> {
   const days: number[] = [];
   for (let day = Math.max(1, latest - 31); day <= latest; day++) {
     days.push(day);
-    for (const key of [keys.tips(day), keys.dayPoints(day), keys.watched(day), keys.shares(day), keys.takes(day), keys.visitors(day)]) {
+    for (const key of [keys.tips(day), keys.dayPoints(day), keys.watched(day), keys.shares(day), keys.takes(day), keys.visitors(day), keys.journeys(day)]) {
       await redis.hDel(key, [userId]);
     }
   }

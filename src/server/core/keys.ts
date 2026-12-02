@@ -65,6 +65,8 @@ export const keys = {
   horseSetup: 'derby:horseSetup',
   /** userId -> epoch ms: players who joined the subreddit with the game's Join button (hides the button). */
   joined: 'derby:joined',
+  /** userId -> Devvit Journeys id: the player's journey for that race day (tip -> result). Expires with the day. */
+  journeys: (day: number) => `day:${day}:journeys`,
   /** userId -> top-3 rate (players with SHARP_MIN_RACES+ races): the "sharpest tipsters" standings. */
   sharpest: 'derby:sharpest',
   /** userId -> username, for players who switched the "Top Tipster" flair on. Absent = off (the default). */

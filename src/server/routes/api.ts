@@ -15,6 +15,7 @@ import { claimStable, displayNames, getStable, isSlot, onTipped } from '../core/
 import { explainTip } from '../../shared/why.ts';
 import { ROSTER } from '../../shared/roster.ts';
 import { isModerator } from '../core/mods.ts';
+import { journeyFinished, journeyTipped } from '../core/journeys.ts';
 import { COATS, SILKS, cleanName, isEyeStyle, isHex, minimalSetup, pendingHorses, setUpField, type HorseSetup } from '../../shared/builds.ts';
 import { getSetups, saveSetup } from '../core/horseSetup.ts';
 
@@ -180,6 +181,7 @@ api.post('/tip', async (c) => {
   await count(day, 'tips');
   await count(day, tip.action ? (tip.action.kind === 'carrot' ? 'carrots' : 'bells') : 'noAction');
   await onTipped(day, userId); // +Hay and the daily streak; never fails the tip
+  await journeyTipped(day, userId, tip); // Devvit Journeys; never fails the tip
 
   return c.json({ status: 'ok', message: 'Tip locked in!' });
 });
@@ -265,6 +267,7 @@ api.post('/watched', async (c) => {
   if (first) {
     const how = (body as { how?: unknown } | null)?.how;
     await count(day, how === 'replay' ? 'replayWatched' : how === 'skip' ? 'replaySkipped' : 'resultsSeen');
+    await journeyFinished(day, userId); // Devvit Journeys: the day is complete; never fails
   }
   return c.json({ watched: true });
 });
