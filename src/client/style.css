@@ -3617,11 +3617,12 @@ body {
 }
 
 #photo-finish-canvas,
-#photo-finish-canvas-mobile {
+#photo-finish-canvas-mobile,
+#lightbox-photo-canvas {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
+  object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }

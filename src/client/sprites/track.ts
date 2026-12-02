@@ -1787,9 +1787,11 @@ export class RaceTrackRenderer {
   }
 
   /**
-   * Captures a dramatic 2.4x telephoto zoomed-in photo-finish print centered on the
-   * winning horse crossing the checkered wire, graded like a classic silver-halide
-   * racecourse press photograph with an optical ruler.
+   * Captures a dramatic telephoto photo-finish print centered on the checkered wire.
+   * For close finishes (<= ~0.5 lengths), automatically frames BOTH 1st and 2nd place:
+   *  - Nearby lanes zoom out slightly into a shared single-frame wire crop.
+   *  - Wide/opposite-rail duels (e.g. Lane 1 vs Lane 6) render a Stewards' Split-Wire strip
+   *    aligning both horses pixel-for-pixel along the exact same checkered finish line.
    */
   public renderPhotoFinishZoom(
     targetCanvas: HTMLCanvasElement,
@@ -1797,10 +1799,15 @@ export class RaceTrackRenderer {
     tick: number,
     winnerId: number,
     stumbleUntil?: Record<number, number>,
-    composition: 'desktop' | 'mobile' = 'desktop'
+    composition: 'desktop' | 'mobile' = 'desktop',
+    photoOpts?: { secondId?: number; closeFinish?: boolean }
   ) {
-    const outW = 300;
-    const outH = composition === 'mobile' ? 80 : 168;
+    // 3x crisp HD backing resolution (900x504 / 900x240) so Retina phones & desktop lightboxes render razor-sharp
+    const scale = 3;
+    const baseW = 300;
+    const baseH = composition === 'mobile' ? 80 : 168;
+    const outW = baseW * scale;
+    const outH = baseH * scale;
     targetCanvas.width = outW;
     targetCanvas.height = outH;
     const outCtx = targetCanvas.getContext('2d');
@@ -1833,10 +1840,22 @@ export class RaceTrackRenderer {
 
     // Draw all 6 horses in full gallop stride at their exact finish positions
     let winnerLaneIdx = 0;
+    let secondLaneIdx = -1;
+    let bestSecondPos = -Infinity;
     for (let i = 0; i < 6; i++) {
       const horse = this.horses[i];
       if (!horse) continue;
-      if (horse.id === winnerId) winnerLaneIdx = i;
+      if (horse.id === winnerId) {
+        winnerLaneIdx = i;
+      } else if (photoOpts?.secondId !== undefined) {
+        if (horse.id === photoOpts.secondId) secondLaneIdx = i;
+      } else {
+        const pos = positions[i] ?? 0;
+        if (pos > bestSecondPos) {
+          bestSecondPos = pos;
+          secondLaneIdx = i;
+        }
+      }
 
       const pos = positions[i] || 0;
       const worldX = START_WORLD_X - 24 + (pos / 1000) * RUN_WORLD_DIST;
@@ -1845,8 +1864,9 @@ export class RaceTrackRenderer {
 
       const isStumbling = (stumbleUntil?.[horse.id] || 0) > tick;
       const kind: HorseFrameKind = isStumbling ? 'stumble' : 'gallop';
-      // Ensure winning horse is caught mid-extended stride crossing the wire!
-      const frameIdx = horse.id === winnerId ? 2 : Math.floor((tick + i * 2) / 2) % 6;
+      // Ensure top contenders are caught mid-extended stride crossing the wire
+      const isSecond = horse.id === photoOpts?.secondId || (photoOpts?.secondId === undefined && i === secondLaneIdx);
+      const frameIdx = horse.id === winnerId || isSecond ? 2 : Math.floor((tick + i * 2) / 2) % 6;
 
       if (screenX > -42 && screenX < CANVAS_W + 42) {
         drawHorseSprite(ctx, horse.id, kind, frameIdx, screenX, screenY, 1, {
@@ -1867,21 +1887,53 @@ export class RaceTrackRenderer {
     }
     this.viewW = prevViewW;
 
-    // 2. Compute tight telephoto crop around the finish wire & winning horse's lane
-    const cropW = composition === 'mobile' ? 105 : 124;
-    const cropH = composition === 'mobile' ? 28 : 70;
-    // Place the finish wire ~66% across the photo so the winning horse is large and unmistakable
-    const cropX = Math.max(0, Math.min(CANVAS_W - cropW, fx - Math.round(cropW * 0.66)));
-    const winnerCenterY = TRACK_TOP + winnerLaneIdx * LANE_H + 10;
     const minCropY = TRACK_TOP - 16;
-    const maxCropY = TRACK_TOP + LANE_H * 6 - cropH + 8;
-    const cropY = Math.max(minCropY, Math.min(maxCropY, Math.round(winnerCenterY - cropH / 2)));
+    const clampCropY = (centerY: number, h: number) => {
+      const maxCropY = TRACK_TOP + LANE_H * 6 - h + 8;
+      return Math.max(minCropY, Math.min(maxCropY, Math.round(centerY - h / 2)));
+    };
 
-    // 3. Draw crisp 2x zoomed pixels into target canvas
+    const marginUnits =
+      secondLaneIdx >= 0 ? Math.abs((positions[winnerLaneIdx] ?? 0) - (positions[secondLaneIdx] ?? 0)) : Infinity;
+    const isClose = secondLaneIdx >= 0 && (Boolean(photoOpts?.closeFinish) || marginUnits < 18);
+    const laneSpread = secondLaneIdx >= 0 ? Math.abs(winnerLaneIdx - secondLaneIdx) : 0;
+    const useSplitWire = isClose && (composition === 'mobile' ? laneSpread >= 2 : laneSpread >= 3);
+
     outCtx.imageSmoothingEnabled = false;
-    outCtx.drawImage(off, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+    const splitY = Math.round((outH + 11 * scale) / 2);
 
-    // 4. Warm archival silver-gelatin press-photo grading (keeps subtle jockey silk tint!)
+    if (useSplitWire) {
+      // Split-Wire: stack 1st (top) and 2nd (bottom) aligned along the exact same checkered wire X
+      const topH = splitY - scale;
+      const botY = splitY + scale;
+      const botH = outH - botY;
+      const stripH = composition === 'mobile' ? 22 : 34;
+      const stripW = Math.min(CANVAS_W - 20, Math.max(120, Math.round(stripH * (outW / topH))));
+      const cropX = Math.max(0, Math.min(CANVAS_W - stripW, fx - Math.round(stripW * 0.66)));
+      const topCropY = clampCropY(TRACK_TOP + winnerLaneIdx * LANE_H + 10, stripH);
+      const botCropY = clampCropY(TRACK_TOP + secondLaneIdx * LANE_H + 10, stripH);
+
+      outCtx.drawImage(off, cropX, topCropY, stripW, stripH, 0, 0, outW, topH);
+      outCtx.drawImage(off, cropX, botCropY, stripW, stripH, 0, botY, outW, botH);
+    } else if (isClose) {
+      // Nearby-lanes close finish: zoom out slightly centered vertically between 1st & 2nd
+      const cropH = composition === 'mobile' ? 44 : laneSpread <= 1 ? 70 : 96;
+      const cropW = Math.min(CANVAS_W - 20, Math.round(cropH * (outW / outH)));
+      const cropX = Math.max(0, Math.min(CANVAS_W - cropW, fx - Math.round(cropW * 0.66)));
+      const midCenterY = TRACK_TOP + ((winnerLaneIdx + secondLaneIdx) / 2) * LANE_H + 10;
+      const cropY = clampCropY(midCenterY, cropH);
+      outCtx.drawImage(off, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+    } else {
+      // Runaway / clear win: tight hero crop on winning horse
+      const cropW = composition === 'mobile' ? 105 : 124;
+      const cropH = composition === 'mobile' ? 28 : 70;
+      const cropX = Math.max(0, Math.min(CANVAS_W - cropW, fx - Math.round(cropW * 0.66)));
+      const winnerCenterY = TRACK_TOP + winnerLaneIdx * LANE_H + 10;
+      const cropY = clampCropY(winnerCenterY, cropH);
+      outCtx.drawImage(off, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+    }
+
+    // 4. Crisp HD archival contrast pass (no blur/noise grain; keeps vibrant true silk & track pixels sharp!)
     const imgData = outCtx.getImageData(0, 0, outW, outH);
     const data = imgData.data;
     const cx = outW * 0.5;
@@ -1889,70 +1941,76 @@ export class RaceTrackRenderer {
     const maxDist = Math.hypot(cx, cy);
 
     for (let y = 0; y < outH; y++) {
-      // Subtle darkroom scanline cadence
-      const scanDim = y % 3 === 0 ? 0.965 : 1.0;
       for (let x = 0; x < outW; x++) {
         const idx = (y * outW + x) * 4;
         const r = data[idx];
         const g = data[idx + 1];
         const b = data[idx + 2];
 
-        // Perceived luminance + press film S-curve contrast
-        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        lum = ((lum / 255 - 0.5) * 1.18 + 0.52) * 255;
-        lum = Math.max(0, Math.min(255, lum));
+        const lum = Math.max(0, Math.min(255, ((0.299 * r + 0.587 * g + 0.114 * b) / 255 - 0.5) * 1.12 * 255 + 128));
+        const warmR = Math.min(255, lum * 1.03 + 4);
+        const warmG = Math.min(255, lum * 0.99 + 2);
+        const warmB = Math.min(255, lum * 0.91);
 
-        // Warm archival silver-halide paper tint
-        const warmR = Math.min(255, lum * 1.04 + 6);
-        const warmG = Math.min(255, lum * 0.99 + 3);
-        const warmB = Math.min(255, lum * 0.88);
+        // Keep 82% crisp native color + 18% warm silver contrast so sprites stay HD sharp
+        const fr = warmR * 0.18 + r * 0.82;
+        const fg = warmG * 0.18 + g * 0.82;
+        const fb = warmB * 0.18 + b * 0.82;
 
-        // Blend 56% archival monochrome + 44% original color so silks read clearly!
-        let fr = warmR * 0.56 + r * 0.44;
-        let fg = warmG * 0.56 + g * 0.44;
-        let fb = warmB * 0.56 + b * 0.44;
-
-        // Deterministic fine film grain + lens vignette
-        const grain = (((x * 37 + y * 91) ^ (x * 13)) % 11) - 5;
         const dist = Math.hypot(x - cx, y - cy) / maxDist;
-        const vig = 1 - Math.pow(dist, 2.4) * 0.28;
+        const vig = 1 - Math.pow(dist, 2.8) * 0.14;
 
-        data[idx] = Math.max(0, Math.min(255, (fr + grain) * vig * scanDim));
-        data[idx + 1] = Math.max(0, Math.min(255, (fg + grain) * vig * scanDim));
-        data[idx + 2] = Math.max(0, Math.min(255, (fb + grain) * vig * scanDim));
+        data[idx] = Math.max(0, Math.min(255, fr * vig));
+        data[idx + 1] = Math.max(0, Math.min(255, fg * vig));
+        data[idx + 2] = Math.max(0, Math.min(255, fb * vig));
       }
     }
     outCtx.putImageData(imgData, 0, 0);
 
-    // 5. Top Optical Timing Calibration Ruler Strip. The checkerboard in the scene marks the finish.
-    outCtx.fillStyle = 'rgba(20, 17, 14, 0.72)';
-    outCtx.fillRect(0, 0, outW, 11);
-    for (let tx = 4; tx < outW; tx += 6) {
-      const major = tx % 30 === 4;
-      outCtx.fillStyle = major ? '#FAF6EC' : 'rgba(250, 246, 236, 0.45)';
-      outCtx.fillRect(tx, major ? 2 : 5, 1, major ? 7 : 4);
+    if (useSplitWire) {
+      // Crisp HD optical split-wire bar & 1ST / 2ND corner plates anchored away from top/bottom overlays
+      outCtx.fillStyle = '#141210';
+      outCtx.fillRect(0, splitY - scale, outW, scale * 2);
+      outCtx.fillStyle = 'rgba(223, 176, 76, 0.82)';
+      outCtx.fillRect(0, splitY - scale - 1, outW, 1);
+      outCtx.fillRect(0, splitY + scale, outW, 1);
+
+      const secondHorseId = this.horses[secondLaneIdx]?.id ?? photoOpts?.secondId ?? '?';
+      outCtx.font = `bold ${8 * scale}px monospace`;
+      outCtx.fillStyle = 'rgba(20, 17, 14, 0.84)';
+      outCtx.fillRect(8 * scale, splitY - 14 * scale, 46 * scale, 11 * scale);
+      outCtx.fillRect(8 * scale, splitY + 3 * scale, 46 * scale, 11 * scale);
+      outCtx.fillStyle = '#FCE37C';
+      outCtx.fillText(`1ST #${winnerId}`, 11 * scale, splitY - 6 * scale);
+      outCtx.fillStyle = '#DCE3EC';
+      outCtx.fillText(`2ND #${secondHorseId}`, 11 * scale, splitY + 11 * scale);
+    }
+
+    // 5. Top Optical Timing Calibration Ruler Strip
+    outCtx.fillStyle = 'rgba(20, 17, 14, 0.76)';
+    outCtx.fillRect(0, 0, outW, 11 * scale);
+    for (let tx = 4 * scale; tx < outW; tx += 6 * scale) {
+      const major = (tx / scale) % 30 === 4;
+      outCtx.fillStyle = major ? '#FAF6EC' : 'rgba(250, 246, 236, 0.5)';
+      outCtx.fillRect(tx, major ? 2 * scale : 5 * scale, scale, major ? 7 * scale : 4 * scale);
     }
     // 6. Crisp inner camera viewfinder corner brackets
-    outCtx.fillStyle = 'rgba(250, 246, 236, 0.72)';
-    // Top-left (below ruler)
-    outCtx.fillRect(6, 16, 10, 1);
-    outCtx.fillRect(6, 16, 1, 10);
-    // Top-right
-    outCtx.fillRect(outW - 16, 16, 10, 1);
-    outCtx.fillRect(outW - 7, 16, 1, 10);
-    // Bottom-left
-    outCtx.fillRect(6, outH - 7, 10, 1);
-    outCtx.fillRect(6, outH - 16, 1, 10);
-    // Bottom-right
-    outCtx.fillRect(outW - 16, outH - 7, 10, 1);
-    outCtx.fillRect(outW - 7, outH - 16, 1, 10);
+    outCtx.fillStyle = 'rgba(250, 246, 236, 0.78)';
+    outCtx.fillRect(6 * scale, 16 * scale, 10 * scale, scale);
+    outCtx.fillRect(6 * scale, 16 * scale, scale, 10 * scale);
+    outCtx.fillRect(outW - 16 * scale, 16 * scale, 10 * scale, scale);
+    outCtx.fillRect(outW - 7 * scale, 16 * scale, scale, 10 * scale);
+    outCtx.fillRect(6 * scale, outH - 7 * scale, 10 * scale, scale);
+    outCtx.fillRect(6 * scale, outH - 16 * scale, scale, 10 * scale);
+    outCtx.fillRect(outW - 16 * scale, outH - 7 * scale, 10 * scale, scale);
+    outCtx.fillRect(outW - 7 * scale, outH - 16 * scale, scale, 10 * scale);
 
     // 7. Emulsion corner timestamp imprint
-    outCtx.fillStyle = 'rgba(20, 17, 14, 0.68)';
-    outCtx.fillRect(8, outH - 19, 86, 11);
+    outCtx.fillStyle = 'rgba(20, 17, 14, 0.74)';
+    outCtx.fillRect(8 * scale, outH - 19 * scale, 86 * scale, 11 * scale);
     outCtx.fillStyle = '#DFB04C';
-    outCtx.font = 'bold 8px monospace';
-    outCtx.fillText(`WIRE · CAM-01`, 12, outH - 11);
+    outCtx.font = `bold ${8 * scale}px monospace`;
+    outCtx.fillText(`WIRE · CAM-01`, 12 * scale, outH - 11 * scale);
   }
 }
 

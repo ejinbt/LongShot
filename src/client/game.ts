@@ -2371,7 +2371,11 @@ class DerbyApp {
         closeFinish && exactTick >= closeFinish.from && exactTick <= closeFinish.to + 1
       );
       const slowRatio = inCloseFinish ? Math.max(0.26, Math.min(1, smoothedRate / Math.max(0.1, baseSteadyRate))) : 1;
-      const legSpeedMult = inCloseFinish ? Math.max(0.28, slowRatio * 0.92) : 1.05;
+      const legSpeedMult = inCloseFinish
+        ? Math.max(0.28, slowRatio * 0.92)
+        : currentTick > finishTick && finishTick >= 0
+          ? 0.45
+          : 1.05;
       animTick += dt * 30 * legSpeedMult;
 
       // Process EVERY event in (lastProcessedTick, currentTick] so fast pace (>1x) never drops events
@@ -2448,8 +2452,12 @@ class DerbyApp {
         }
       }
 
-      const currentPositions = interpolatePositions(frames, exactTick);
-      const atOrPastFinish = (finishTick >= 0 && currentTick >= finishTick) || currentPositions.some((p) => p >= 1000);
+      const rawPositions = interpolatePositions(frames, exactTick);
+      // Smooth post-wire pull-up: horses decelerate right beyond the finish line instead of running off-screen
+      const currentPositions = rawPositions.map((p) =>
+        p <= 1000 ? p : 1000 + 22 * (1 - Math.exp(-(p - 1000) / 26))
+      );
+      const atOrPastFinish = (finishTick >= 0 && currentTick >= finishTick) || rawPositions.some((p) => p >= 1000);
 
       // Big crowd moments trigger a grandstand cheer burst only (no floating toast blocking the track; horses show their clean ~1s icon popups!)
       if (!atOrPastFinish) {
@@ -2481,6 +2489,10 @@ class DerbyApp {
         this.photoFinishPositions = [...finishPositions];
         this.photoFinishTick = finishTick >= 0 ? finishTick : currentTick;
 
+        const photoOpts = {
+          secondId: this.resultData?.order[1],
+          closeFinish: Boolean(this.resultData?.replay?.closeFinish || replay?.photo),
+        };
         const photoCanvas = document.getElementById('photo-finish-canvas') as HTMLCanvasElement | null;
         if (photoCanvas) {
           this.trackRenderer.renderPhotoFinishZoom(
@@ -2488,12 +2500,22 @@ class DerbyApp {
             finishPositions,
             this.photoFinishTick,
             winnerId,
-            this.stumbleUntil
+            this.stumbleUntil,
+            'desktop',
+            photoOpts
           );
         }
         const mobilePhotoCanvas = document.getElementById('photo-finish-canvas-mobile') as HTMLCanvasElement | null;
         if (mobilePhotoCanvas) {
-          this.trackRenderer.renderPhotoFinishZoom(mobilePhotoCanvas, finishPositions, this.photoFinishTick, winnerId, this.stumbleUntil, 'mobile');
+          this.trackRenderer.renderPhotoFinishZoom(
+            mobilePhotoCanvas,
+            finishPositions,
+            this.photoFinishTick,
+            winnerId,
+            this.stumbleUntil,
+            'mobile',
+            photoOpts
+          );
         }
 
         const isTruePhoto = Boolean(replay?.photo);
@@ -2757,15 +2779,21 @@ class DerbyApp {
     }
 
     if (positions) {
+      const useMobile =
+        targetCanvas.id === 'photo-finish-canvas-mobile' ||
+        (targetCanvas.id === 'lightbox-photo-canvas' &&
+          window.matchMedia('(max-width: 540px)').matches);
       this.trackRenderer.renderPhotoFinishZoom(
         targetCanvas,
         positions,
         tick,
         winnerId,
         this.stumbleUntil,
-        targetCanvas.id === 'photo-finish-canvas-mobile' ||
-          (targetCanvas.id === 'lightbox-photo-canvas' && window.matchMedia('(max-width: 540px)').matches)
-          ? 'mobile' : 'desktop'
+        useMobile ? 'mobile' : 'desktop',
+        {
+          secondId: this.resultData.order[1],
+          closeFinish: Boolean(this.resultData.replay?.closeFinish || this.resultData.replay?.photo),
+        }
       );
     }
   }
@@ -3745,11 +3773,13 @@ class DerbyApp {
     ctx.fillText(`DAILY DERBY · DAY ${dayStr} · ${condLabel}`, exp.width - 24, 34);
     ctx.textAlign = 'left';
 
-    // Dark photo bezel + crisp 2x zoomed photo
+    // Dark photo bezel + crisp HD zoomed photo preserving aspect ratio
     ctx.fillStyle = '#141210';
     ctx.fillRect(24, 52, 612, 344);
+    const dstH = Math.min(336, Math.round(600 * (srcCanvas.height / Math.max(1, srcCanvas.width))));
+    const dstY = 58 + Math.round((336 - dstH) / 2);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(srcCanvas, 30, 58, 600, 336);
+    ctx.drawImage(srcCanvas, 30, dstY, 600, dstH);
 
     // Bottom Press Caption
     ctx.fillStyle = '#1C1915';
