@@ -212,5 +212,8 @@ export interface Leaderboard {
     top3: number;
     /** Races this horse has run (its recorded form). */
     races: number;
+    /** Guest horses only: the guest id and silk colour (horseId is then 0: guests have no fixed number). */
+    guest?: string;
+    silk?: string;
   }[];
 }

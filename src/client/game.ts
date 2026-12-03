@@ -4236,7 +4236,7 @@ class DerbyApp {
         horses.forEach((entry, idx) => {
           const rank = idx + 1;
           const topClass = rank <= 3 ? `is-top-${rank}` : '';
-          const pal = resolveHorsePalette(entry.horseId);
+          const pal = entry.guest ? { silk: entry.silk ?? '#8A7F6C', name: entry.name ?? 'Guest' } : resolveHorsePalette(entry.horseId);
           const racesCount = typeof entry.races === 'number' ? entry.races : 0;
           const racesLabel = `${racesCount} ${racesCount === 1 ? 'race' : 'races'}`;
           const winsLabel = `${entry.wins} ${entry.wins === 1 ? 'win' : 'wins'}`;
@@ -4254,7 +4254,10 @@ class DerbyApp {
             </div>
           `;
           const nameEl = row.querySelector('.standings-name');
-          if (nameEl) nameEl.textContent = `#${entry.horseId} ${displayHorseName(entry.name ?? pal.name)}`;
+          // Guests have no fixed number (they run in whichever lane is free).
+          if (nameEl) nameEl.textContent = entry.guest
+            ? `${displayHorseName(entry.name ?? pal.name)} · guest`
+            : `#${entry.horseId} ${displayHorseName(entry.name ?? pal.name)}`;
           listEl.appendChild(row);
         });
       }

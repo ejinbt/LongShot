@@ -444,6 +444,16 @@ export async function fetchLeaderboard(): Promise<Leaderboard> {
       ...h,
       races: typeof h.races === 'number' ? h.races : Math.max(h.wins + h.top3 + 3, 12 - i),
     }));
+    // Preview: a few guests that have raced, like the server sends (top 10, best first).
+    if (!cloned.horses.some((h) => h.guest)) {
+      cloned.horses.push(
+        { horseId: 0, guest: 'kite-runner', name: 'Kite Runner', silk: '#E4492E', wins: 2, top3: 3, races: 4 },
+        { horseId: 0, guest: 'velvet-relay', name: 'Velvet Relay', silk: '#53B5D5', wins: 1, top3: 2, races: 3 },
+        { horseId: 0, guest: 'marble-riot', name: 'Marble Riot', silk: '#CE4F91', wins: 0, top3: 1, races: 2 },
+      );
+      cloned.horses.sort((a, b) => b.wins - a.wins || b.top3 - a.top3 || a.races - b.races);
+      cloned.horses = cloned.horses.slice(0, 10);
+    }
     return cloned;
   }
   const res = await fetch('/api/leaderboard');
