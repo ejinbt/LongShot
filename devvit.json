@@ -81,6 +81,6 @@
     "build": "vite build"
   },
   "dev": {
-    "subreddit": "daily_derby_dev"
+    "subreddit": "DailyDerby"
   }
 }

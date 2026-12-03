@@ -1083,7 +1083,7 @@ class DerbyApp {
   }
 
   private async openModmailReport() {
-    let subreddit = 'daily_derby_dev';
+    let subreddit = 'DailyDerby';
     try {
       const mod = (await import('@devvit/web/client')) as {
         context?: { subredditName?: string };
