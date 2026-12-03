@@ -8513,10 +8513,15 @@ body:has(#local-dev-clear-storage) .app-stage {
   padding-block: 2px;
 }
 .standings-page-card .standings-name { font-size: 13px; }
-.standings-page-card .standings-list { gap: 5px; }
+.standings-page-card .standings-list { gap: 5px; margin-bottom: 6px; }
 .standings-page-card .standings-pts { font-size: 13px; }
 .standings-page-card .standings-sub { font-size: 12px; }
 /* At <= 340px the middle number column is hidden (above), so its header label goes too. */
 @media (max-width: 340px) {
   .standings-page-card .standings-col-head .col-sub { display: none; }
+}
+/* Small posts: tighter gaps so the 10th row never clips. */
+@media (max-width: 440px), (max-height: 560px) {
+  .standings-page-card .standings-list { gap: 3px; margin-bottom: 5px; }
+  .standings-page-card .standings-row { min-height: 20px; padding-block: 1px; }
 }

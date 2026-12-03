@@ -4123,7 +4123,8 @@ class DerbyApp {
     const minSharpRaces = this.leaderboardData?.sharpMinRaces ?? 7;
     const sharpestNote = document.getElementById('standings-sharpest-note');
     if (sharpestNote) {
-      sharpestNote.classList.toggle('hidden', this.standingsTab !== 'sharpest');
+      // The rule lives in the column header ("Tipster · 7+ races") so the list keeps its room.
+      sharpestNote.classList.add('hidden');
       sharpestNote.textContent = `How often your tip finishes in the top 3. You need ${minSharpRaces} races to be listed.`;
     }
     // Each tab names its two number columns; the rows use the same column widths (style.css, data-tab).
@@ -4134,7 +4135,7 @@ class DerbyApp {
       const [who, sub, main] = isPlayers
         ? ['Tipster', 'Wins', 'Points']
         : this.standingsTab === 'sharpest'
-          ? ['Tipster', 'Top-3 tips', 'Hit rate']
+          ? [`Tipster · ${minSharpRaces}+ races`, 'Top-3 tips', 'Hit rate']
           : ['Horse', 'Record', 'Wins'];
       colHead.innerHTML = `<span class="col-who">${who}</span><span class="col-sub">${sub}</span><span class="col-main">${main}</span>`;
     }
