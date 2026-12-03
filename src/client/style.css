@@ -8402,3 +8402,48 @@ body:has(#local-dev-clear-storage) .app-stage {
     padding-right: 64px;
   }
 }
+
+/* =========================================================
+   TOP BAR POLISH (3 Dec, final touches)
+   ========================================================= */
+/* Weather: one row ("☀ Dry"), the same 32px chip as Hay and points, with a readable label. */
+.weather-stamp {
+  flex-direction: row;
+  gap: 4px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 7px;
+  box-shadow: 0 2px 0 var(--header-box-lip);
+}
+.weather-sub-label {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+/* The day and date are already in the line under the bar: no second DAY badge. */
+#masthead-day {
+  display: none;
+}
+/* The line under the bar always stays one line: the attribution shortens instead of wrapping. */
+.club-meta-strip,
+.club-meta-left {
+  flex-wrap: nowrap;
+}
+.club-meta-left {
+  overflow: hidden;
+}
+@media (max-width: 440px) {
+  .club-meta-attr,
+  #meta-attr-sep {
+    display: none;
+  }
+}
+/* Reddit's narrowest post (288-340px): icon only, so every chip still fits. */
+@media (max-width: 340px) {
+  .weather-sub-label {
+    display: none;
+  }
+  .weather-stamp {
+    padding: 0 6px;
+  }
+}

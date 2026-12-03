@@ -177,6 +177,7 @@ class DerbyApp {
     this.setupWebViewMode();
     this.setupTheme();
     this.setupSoundToggle();
+    this.watchPhotoFrames();
     this.setupHeaderMoreMenu();
     this.setupModalsAndNotes();
 
@@ -515,6 +516,36 @@ class DerbyApp {
       this.showToast(nextDark ? 'Turf Club Dark theme' : 'Warm Paper Light theme');
       window.setTimeout(() => btn.classList.remove('spinning'), 360);
     });
+  }
+
+  /** Redraw the photo-finish print when its frame changes size (rotation, expanded view, desktop resize),
+   * so it always fills the frame at its real shape. */
+  private watchPhotoFrames() {
+    if (typeof ResizeObserver === 'undefined') return;
+    const sizes = new Map<Element, string>();
+    let pending = 0;
+    const photoResizeObserver = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const key = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
+        if (sizes.get(entry.target) !== key) {
+          sizes.set(entry.target, key);
+          changed = true;
+        }
+      }
+      if (!changed || !this.resultData) return;
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => {
+        for (const id of ['photo-finish-canvas', 'photo-finish-canvas-mobile']) {
+          const canvas = document.getElementById(id) as HTMLCanvasElement | null;
+          if (canvas && canvas.getBoundingClientRect().width > 0) this.ensurePhotoFinishRendered(canvas);
+        }
+      }, 120);
+    });
+    for (const id of ['photo-finish-canvas', 'photo-finish-canvas-mobile']) {
+      const canvas = document.getElementById(id);
+      if (canvas) photoResizeObserver.observe(canvas);
+    }
   }
 
   private setupSoundToggle() {

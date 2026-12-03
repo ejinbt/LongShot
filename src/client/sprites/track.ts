@@ -1802,10 +1802,15 @@ export class RaceTrackRenderer {
     composition: 'desktop' | 'mobile' = 'desktop',
     photoOpts?: { secondId?: number; closeFinish?: boolean }
   ) {
-    // 3x crisp HD backing resolution (900x504 / 900x240) so Retina phones & desktop lightboxes render razor-sharp
+    // Draw at the shape the frame really has on screen, so the print always fills it edge to edge (no black bars,
+    // no stretch) on every device. Hidden canvases (size 0) use the default 300x168 / 300x80 shape.
     const scale = 3;
     const baseW = 300;
-    const baseH = composition === 'mobile' ? 80 : 168;
+    const shown = targetCanvas.getBoundingClientRect();
+    const fitH = shown.width > 40 && shown.height > 16 ? Math.round((baseW * shown.height) / shown.width) : 0;
+    const baseH = fitH ? Math.max(48, Math.min(200, fitH)) : composition === 'mobile' ? 80 : 168;
+    // A wide, short frame frames like the mobile print; a taller one like the desktop print.
+    composition = baseH < 112 ? 'mobile' : 'desktop';
     const outW = baseW * scale;
     const outH = baseH * scale;
     targetCanvas.width = outW;
@@ -1926,7 +1931,7 @@ export class RaceTrackRenderer {
     } else {
       // Runaway / clear win: tight hero crop on winning horse
       const cropW = composition === 'mobile' ? 105 : 124;
-      const cropH = composition === 'mobile' ? 28 : 70;
+      const cropH = Math.max(24, Math.min(LANE_H * 6, Math.round((cropW * baseH) / baseW)));
       const cropX = Math.max(0, Math.min(CANVAS_W - cropW, fx - Math.round(cropW * 0.66)));
       const winnerCenterY = TRACK_TOP + winnerLaneIdx * LANE_H + 10;
       const cropY = clampCropY(winnerCenterY, cropH);
