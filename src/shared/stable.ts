@@ -61,6 +61,9 @@ export const ACCESSORY_BY_ID: Record<AccessoryId, AccessoryDef> = Object.fromEnt
 
 /** Renaming a horse to your own username for one race day. */
 export const NAME_CLAIM_COST_HAY = 500;
+/** Off for the hackathon (Dec 3): players can't put their username on a horse, and names already bought are ignored.
+ *  Flip to true to bring the Name tab back; the claim code is kept as is. */
+export const NAME_CLAIMS_ENABLED = false;
 /**
  * Race days between two name claims by the same player: 1 = one claim a day, no cooldown (decided 29 Nov:
  * 500 Hay already limits it). The claim is only on the horse you tipped.

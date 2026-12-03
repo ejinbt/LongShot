@@ -46,6 +46,7 @@ import {
   ACCESSORIES,
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
+  NAME_CLAIMS_ENABLED,
   renderAccessoryIconToCanvas,
   type AccessoryId,
   type HorseOutfit,
@@ -4290,7 +4291,7 @@ class DerbyApp {
     for (const horse of this.todayData.horses) {
       const cust = this.stableState.horses[horse.id];
       const base = this.baseHorseNames[horse.id] ?? HORSE_PALETTES[horse.id]?.name ?? horse.name;
-      horse.name = cust?.customName?.name ?? base;
+      horse.name = (NAME_CLAIMS_ENABLED ? cust?.customName?.name : undefined) ?? base;
     }
   }
 

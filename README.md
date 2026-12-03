@@ -25,7 +25,7 @@
 
 Backing a long shot that wins pays the most. Points add up on the **season leaderboard**, alongside each horse's record.
 
-Tipping and finishing on the podium also earn **Hay** and build your daily **streak**. Spend Hay in the **Stable Shop** on pixel-art accessories (hats, scarves and ribbons) or to claim a horse's name for the subreddit. Everything is earned by playing.
+Tipping and finishing on the podium also earn **Hay** and build your daily **streak**. Spend Hay in the **Stable Shop** on pixel-art accessories (hats, scarves and ribbons). Everything is earned by playing.
 
 ## Sharing and flair (always your choice)
 

@@ -3,7 +3,7 @@
 
 // The catalogue (ids, names, prices) lives in src/shared/stable.ts so the server enforces the same prices.
 import type { AccessoryId } from '../../shared/stable.ts';
-export { ACCESSORIES, ACCESSORY_BY_ID, NAME_CLAIM_COST_HAY } from '../../shared/stable.ts';
+export { ACCESSORIES, ACCESSORY_BY_ID, NAME_CLAIM_COST_HAY, NAME_CLAIMS_ENABLED } from '../../shared/stable.ts';
 export type { AccessoryDef, AccessoryId, AccessorySlot } from '../../shared/stable.ts';
 
 export interface HorseOutfit {

@@ -6,6 +6,7 @@ import { isOffensive } from '../../shared/profanity.ts';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
+  NAME_CLAIMS_ENABLED,
   STARTER_CHEST_HAY,
   STARTING_HAY,
   TIP_HAY,
@@ -127,7 +128,7 @@ export async function getStable(day: number, userId: string | undefined): Promis
     const claim = parseClaim(raw);
     if (!claim || !Number.isInteger(horseId)) continue;
     const entry = (horses[horseId] ??= {});
-    if (slot === 'name' && claim.name && !isOffensive(claim.name)) entry.customName = { name: claim.name, by: claim.by };
+    if (slot === 'name' && NAME_CLAIMS_ENABLED && claim.name && !isOffensive(claim.name)) entry.customName = { name: claim.name, by: claim.by };
     else if ((slot === 'head' || slot === 'neck' || slot === 'hooves') && claim.id) entry[slot] = { id: claim.id, by: claim.by };
   }
   const named = Number(nameDay);
@@ -145,6 +146,7 @@ export async function getStable(day: number, userId: string | undefined): Promis
 /** Today's horse names: a claimed name (the claimer's username) replaces the horse's own for that race day. */
 export async function displayNames(day: number): Promise<Map<number, string>> {
   const names = new Map<number, string>();
+  if (!NAME_CLAIMS_ENABLED) return names;
   for (const [field, raw] of Object.entries(await redis.hGetAll(keys.stable(day)))) {
     const [horse, slot] = field.split(':');
     const claim = parseClaim(raw);
@@ -174,6 +176,8 @@ export async function claimStable(req: ClaimRequest): Promise<ClaimOutcome> {
   const rollback = async () => {
     for (const step of undo.reverse()) await step().catch((e) => console.error('[stable] rollback step failed', e));
   };
+
+  if (slot === 'name' && !NAME_CLAIMS_ENABLED) return fail(400, 'Horse names are not for sale right now.');
 
   // Only the horse you tipped today: your styling and your name back your own pick (no mocking rivals).
   const tipped = tippedHorse(await redis.hGet(keys.tips(day), userId));

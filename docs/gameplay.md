@@ -280,3 +280,9 @@ six), random picks 47%. Each regular sits out 16–40% of days, each guest runs 
 - Bells: 🔔 pop-ups now show, and a strong horse can still win through them.
 - Carrot pop-up exactly when the carrots start keeping the horse faster, then the overtake. Players
   can see the crowd change the race.
+
+## Dec 3: horse-name claims switched off for the hackathon
+Putting your Reddit username on a horse is off (`NAME_CLAIMS_ENABLED = false` in `src/shared/stable.ts`). It was the
+riskiest piece for judging: usernames leaking onto cards, results and comments, long names breaking layouts, and a
+Mod Studio bug that could make a one-day name permanent. The Stable Shop keeps hats, neckwear and hooves. The claim
+code is kept; flip the flag to bring the Name tab back after judging.

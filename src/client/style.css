@@ -8548,3 +8548,5 @@ body:has(#local-dev-clear-storage) .app-stage {
 .mod-slot-btn:has(.mod-slot-pending) .mod-slot-dot {
   box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 3px var(--crimson);
 }
+/* Name tab is off for now (NAME_CLAIMS_ENABLED): the three accessory tabs share the row. */
+.stable-tabs { grid-template-columns: repeat(3, 1fr); }
