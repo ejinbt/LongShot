@@ -8,6 +8,7 @@ import { FORM_LENGTH, ROSTER } from '../../shared/roster.ts';
 import { headlines, moods } from '../../shared/paddock.ts';
 import { setUpField } from '../../shared/builds.ts';
 import { GUESTS } from '../../shared/guests.ts';
+import { isOffensive } from '../../shared/profanity.ts';
 import { pickField, RECENT_DAYS } from '../../shared/rotation.ts';
 import { getSetups, startNewHorses } from './horseSetup.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
@@ -43,7 +44,7 @@ export async function seedForDay(day: number, now: number): Promise<{ date: stri
 /** Returns the day's card, creating it exactly once (concurrent callers converge on one card). */
 export async function ensureCard(day: number, now: number): Promise<StoredCard> {
   const existing = await redis.get(keys.card(day));
-  if (existing) return JSON.parse(existing) as StoredCard;
+  if (existing) return scrubCard(JSON.parse(existing) as StoredCard);
 
   const { date, seed } = await seedForDay(day, now);
   const conditions = conditionsFromSeed(seed);
@@ -68,6 +69,31 @@ export async function ensureCard(day: number, now: number): Promise<StoredCard> 
   // Re-read: if another request created the card first, everyone uses that one.
   const stored = await redis.get(keys.card(day));
   return stored ? (JSON.parse(stored) as StoredCard) : card;
+}
+
+/**
+ * A card saved with a blocked horse name (from before the word filter): each such regular gets its slot's own
+ * name back, in the runners and the headlines, and the fixed card is saved so every later read gets it.
+ */
+async function scrubCard(card: StoredCard): Promise<StoredCard> {
+  const swaps: [string, string][] = [];
+  const horses = card.horses.map((h) => {
+    if (!isOffensive(h.name)) return h;
+    const fallback = (h.guest ? GUESTS.find((g) => g.guest === h.guest)?.name : undefined) ?? ROSTER.find((r) => r.id === h.id)?.name ?? `Horse ${h.id}`;
+    swaps.push([h.name, fallback]);
+    return { ...h, name: fallback };
+  });
+  if (!swaps.length) return card;
+  const swap = (text: string) => swaps.reduce((t, [bad, good]) => t.split(bad).join(good), text);
+  const fixed: StoredCard = {
+    ...card,
+    horses,
+    ...(card.headlines ? { headlines: card.headlines.map(swap) } : {}),
+  };
+  await redis.set(keys.card(card.day), JSON.stringify(fixed));
+  await redis.expire(keys.card(card.day), DAY_DATA_TTL_SECONDS);
+  console.log(`[card] day ${card.day}: replaced ${swaps.length} blocked horse name(s)`);
+  return fixed;
 }
 
 /** Today's six runners with their shown form, plus REAL results aligned by race (for storylines). */

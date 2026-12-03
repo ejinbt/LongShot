@@ -6,6 +6,7 @@
 import type { Horse, PendingHorse } from './types.ts';
 import { ROSTER, type RosterHorse } from './roster.ts';
 import { winChances } from './engine.ts';
+import { isOffensive } from './profanity.ts';
 
 type Stats = Pick<Horse, 'speed' | 'stamina' | 'mud' | 'snow' | 'night' | 'nerves'>;
 
@@ -100,6 +101,7 @@ export function cleanName(raw: string, takenByOthers: readonly string[]): { name
   if (name.length < NAME_MIN || name.length > NAME_MAX) return { error: `Names are ${NAME_MIN}-${NAME_MAX} characters.` };
   if (!/^[\p{L}\p{N}][\p{L}\p{N} '.\-&!?]*$/u.test(name)) return { error: 'Use letters, numbers, spaces and simple punctuation only.' };
   if (/https?:|www\.|\/r\/|\bu\/|@/i.test(name)) return { error: 'No links, subreddits or usernames in horse names.' };
+  if (isOffensive(name)) return { error: "That name isn't allowed. Pick one the whole community can cheer for." };
   if (takenByOthers.some((n) => n.toLowerCase() === name.toLowerCase())) return { error: `Another horse is already called ${name}.` };
   return { name };
 }
@@ -147,7 +149,8 @@ export function setUpHorse(base: RosterHorse, setup?: HorseSetup): Omit<Horse, '
   return {
     ...base,
     ...stats,
-    name: setup?.name ?? base.name,
+    // A bad name saved before the word filter existed falls back to the slot's own name.
+    name: setup?.name && !isOffensive(setup.name) ? setup.name : base.name,
     coat: coatOf(base.id, setup).hex,
     silk: silkOf(base.id, setup).hex,
     type: label,
@@ -156,7 +159,7 @@ export function setUpHorse(base: RosterHorse, setup?: HorseSetup): Omit<Horse, '
     ...(isEyeStyle(setup?.eyeStyle) ? { eyeStyle: setup.eyeStyle } : {}),
     ...(isHex(setup?.bootColor) ? { bootColor: setup.bootColor.toUpperCase() } : {}),
     // A horse with a moderator's name is a new horse: no made-up backstory form.
-    startForm: setup?.name ? [] : base.startForm,
+    startForm: setup?.name && !isOffensive(setup.name) ? [] : base.startForm,
   };
 }
 

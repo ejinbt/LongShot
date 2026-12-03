@@ -85,3 +85,11 @@ test('mod studio: pending horses are the saved changes not on the card yet', () 
   // A reset that hasn't raced yet is still waiting (back to the default).
   assert.deepEqual(pendingHorses(race(saved), {}).map((h) => h.id), [2, 5]);
 });
+
+test('names: slurs are refused, and a bad name saved before the filter falls back to the default', () => {
+  assert.ok('error' in cleanName('Captain N1gga', []));
+  assert.deepEqual(cleanName('Grape Escape', []), { name: 'Grape Escape' });
+  const h = setUpHorse(ROSTER[0], { name: 'Captain Nigga', coat: 'white' });
+  assert.equal(h.name, ROSTER[0].name);
+  assert.deepEqual(h.startForm, ROSTER[0].startForm, 'same horse, keeps its form');
+});

@@ -2,6 +2,7 @@
 // Every rule is enforced here; the client's copy is for display only. Cosmetics never touch the race engine.
 
 import { redis } from '@devvit/web/server';
+import { isOffensive } from '../../shared/profanity.ts';
 import {
   ACCESSORY_BY_ID,
   NAME_CLAIM_COST_HAY,
@@ -126,7 +127,7 @@ export async function getStable(day: number, userId: string | undefined): Promis
     const claim = parseClaim(raw);
     if (!claim || !Number.isInteger(horseId)) continue;
     const entry = (horses[horseId] ??= {});
-    if (slot === 'name' && claim.name) entry.customName = { name: claim.name, by: claim.by };
+    if (slot === 'name' && claim.name && !isOffensive(claim.name)) entry.customName = { name: claim.name, by: claim.by };
     else if ((slot === 'head' || slot === 'neck' || slot === 'hooves') && claim.id) entry[slot] = { id: claim.id, by: claim.by };
   }
   const named = Number(nameDay);
@@ -147,7 +148,7 @@ export async function displayNames(day: number): Promise<Map<number, string>> {
   for (const [field, raw] of Object.entries(await redis.hGetAll(keys.stable(day)))) {
     const [horse, slot] = field.split(':');
     const claim = parseClaim(raw);
-    if (slot === 'name' && claim?.name) names.set(Number(horse), claim.name);
+    if (slot === 'name' && claim?.name && !isOffensive(claim.name)) names.set(Number(horse), claim.name);
   }
   return names;
 }
@@ -179,6 +180,7 @@ export async function claimStable(req: ClaimRequest): Promise<ClaimOutcome> {
   if (tipped === null) return fail(409, 'Tip a horse first: you can style and name the horse you tipped.');
   if (tipped !== horseId) return fail(409, `You can only style or name the horse you tipped (#${tipped}).`);
 
+  if (slot === 'name' && isOffensive(username)) return fail(400, "Your username can't go on a horse.");
   if (slot === 'name') {
     // One name claim per player per day, even with two taps at once.
     if (!(await redis.hSetNX(keys.namers(day), userId, String(horseId)))) {
