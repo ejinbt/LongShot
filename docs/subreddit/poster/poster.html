@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Daily Derby poster</title>
+<style>
+@font-face{font-family:Fraunces;src:url(../../../src/client/fonts/fraunces-700.woff2);font-weight:700}
+@font-face{font-family:Jakarta;src:url(../../../src/client/fonts/plus-jakarta-sans-600.woff2);font-weight:600}
+@font-face{font-family:Jakarta;src:url(../../../src/client/fonts/plus-jakarta-sans-700.woff2);font-weight:700}
+@font-face{font-family:Mono;src:url(../../../src/client/fonts/jetbrains-mono-700.woff2);font-weight:700}
+:root{--cream:#F2ECE0;--card:#FAF6EC;--ink:#1E1B16;--muted:#5E584D;--crimson:#B03224;--crimson-lip:#7D2116;--brass:#B08227;--line:#C5BAA2;--lip:#CFC5B0;--turf:#4A7C3F;--turf2:#3F6C36}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1350px;background:var(--cream);color:var(--ink);font-family:Jakarta,sans-serif;overflow:hidden;position:relative}
+.top{height:16px;background:var(--crimson);border-bottom:6px solid var(--brass)}
+.logo{display:block;width:620px;margin:40px auto 0}
+h1{font-family:Fraunces,serif;font-size:54px;text-align:center;margin-top:18px;letter-spacing:-.5px}
+.sub{text-align:center;font-size:32px;color:var(--muted);margin-top:6px;font-weight:600}
+.sky{position:relative;height:92px}
+.sky svg{position:absolute;width:56px;height:56px;image-rendering:pixelated}
+.track{position:relative;height:300px;background:repeating-linear-gradient(90deg,var(--turf) 0 15px,var(--turf2) 15px 30px);border-top:6px solid var(--ink)}
+.rail{position:absolute;left:0;right:0;top:-18px;height:6px;background:#FAF6EC}
+.post{position:absolute;top:-42px;width:7px;height:36px;background:#FAF6EC;border-top:5px solid var(--crimson)}
+.horse{position:absolute;width:150px;image-rendering:pixelated}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;padding:30px 40px 0}
+.step{background:var(--card);border:3px solid var(--line);border-radius:20px;box-shadow:0 7px 0 var(--lip);padding:22px 16px 22px;text-align:center}
+.badge{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:76px;min-width:76px;padding:0 14px;border-radius:18px;background:var(--cream);border:3px solid var(--line)}
+.badge svg{width:48px;height:48px;image-rendering:pixelated}
+.num{font-family:Mono,monospace;font-size:18px;color:var(--crimson);letter-spacing:3px;margin-top:14px}
+.title{font-size:30px;font-weight:700;margin-top:4px}
+.title i{font-style:normal;color:var(--muted);font-weight:600;font-size:24px}
+.desc{font-size:22px;color:var(--muted);margin-top:6px;font-weight:600}
+.tag{text-align:center;font-size:26px;color:var(--muted);margin-top:30px;font-weight:600}
+.tag b{color:var(--brass)}
+.cta{display:block;width:560px;margin:22px auto 0;padding:14px 0 18px;text-align:center;font-family:Fraunces,serif;font-size:62px;color:var(--card);background:var(--crimson);border-radius:22px;box-shadow:0 8px 0 var(--crimson-lip)}
+</style></head><body>
+<div class="top"></div>
+<img class="logo" src="img/logo.png" alt="Daily Derby">
+<h1>One horse race a day.</h1>
+<p class="sub">The whole subreddit picks the winner.</p>
+<div class="sky">
+  <span style="position:absolute;left:150px;top:2px"><svg style="position:static" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="10" y="1" width="2" height="3" fill="#3F6B3A"/>
+    <rect x="12" y="2" width="3" height="2" fill="#3F6B3A"/>
+    <rect x="8" y="4" width="4" height="2" fill="#D96B27"/>
+    <rect x="6" y="6" width="5" height="3" fill="#E37E32"/>
+    <rect x="4" y="9" width="4" height="3" fill="#D96B27"/>
+    <rect x="2" y="12" width="3" height="2" fill="#B85319"/>
+    <rect x="1" y="14" width="2" height="1" fill="#B85319"/>
+  </svg></span>
+  <span style="position:absolute;left:460px;top:10px"><svg style="position:static" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="7" y="1" width="2" height="2" fill="#8C6218"/>
+    <rect x="5" y="3" width="6" height="2" fill="#C9962B"/>
+    <rect x="4" y="5" width="8" height="4" fill="#D9A938"/>
+    <rect x="3" y="9" width="10" height="2" fill="#B5862A"/>
+    <rect x="2" y="11" width="12" height="2" fill="#8C6218"/>
+    <rect x="7" y="13" width="2" height="2" fill="#4A3510"/>
+  </svg></span>
+  <span style="position:absolute;left:730px;top:0px"><svg style="position:static" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="10" y="1" width="2" height="3" fill="#3F6B3A"/>
+    <rect x="12" y="2" width="3" height="2" fill="#3F6B3A"/>
+    <rect x="8" y="4" width="4" height="2" fill="#D96B27"/>
+    <rect x="6" y="6" width="5" height="3" fill="#E37E32"/>
+    <rect x="4" y="9" width="4" height="3" fill="#D96B27"/>
+    <rect x="2" y="12" width="3" height="2" fill="#B85319"/>
+    <rect x="1" y="14" width="2" height="1" fill="#B85319"/>
+  </svg></span>
+  <span style="position:absolute;left:940px;top:0px"><svg style="position:static" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="7" y="1" width="2" height="2" fill="#B5862A"/>
+    <rect x="7" y="13" width="2" height="2" fill="#B5862A"/>
+    <rect x="1" y="7" width="2" height="2" fill="#B5862A"/>
+    <rect x="13" y="7" width="2" height="2" fill="#B5862A"/>
+    <rect x="5" y="5" width="6" height="6" fill="#D9A938"/>
+  </svg></span>
+</div>
+<div class="track"><div class="rail"></div><div class="post" style="left:20px"></div><div class="post" style="left:110px"></div><div class="post" style="left:200px"></div><div class="post" style="left:290px"></div><div class="post" style="left:380px"></div><div class="post" style="left:470px"></div><div class="post" style="left:560px"></div><div class="post" style="left:650px"></div><div class="post" style="left:740px"></div><div class="post" style="left:830px"></div><div class="post" style="left:920px"></div><div class="post" style="left:1010px"></div><img class="horse" src="img/horse1.png" style="left:4%;top:6%"><img class="horse" src="img/horse2.png" style="left:50%;top:10%"><img class="horse" src="img/horse3.png" style="left:26%;top:36%"><img class="horse" src="img/horse4.png" style="left:74%;top:40%"><img class="horse" src="img/horse5.png" style="left:8%;top:64%"><img class="horse" src="img/horse6.png" style="left:56%;top:66%"></div>
+<div class="steps">
+  <div class="step"><span class="badge"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="1" y="4" width="14" height="8" fill="currentColor"/>
+    <rect x="1" y="7" width="2" height="2" fill="#FAF6EC"/>
+    <rect x="13" y="7" width="2" height="2" fill="#FAF6EC"/>
+    <rect x="5" y="5" width="1" height="6" fill="#FAF6EC"/>
+    <rect x="7" y="6" width="5" height="1" fill="#DFB04C"/>
+    <rect x="7" y="9" width="4" height="1" fill="#FAF6EC"/>
+  </svg></span><div class="num">STEP 1</div><div class="title">Tip</div><div class="desc">pick one horse a day</div></div>
+  <div class="step"><span class="badge"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="10" y="1" width="2" height="3" fill="#3F6B3A"/>
+    <rect x="12" y="2" width="3" height="2" fill="#3F6B3A"/>
+    <rect x="8" y="4" width="4" height="2" fill="#D96B27"/>
+    <rect x="6" y="6" width="5" height="3" fill="#E37E32"/>
+    <rect x="4" y="9" width="4" height="3" fill="#D96B27"/>
+    <rect x="2" y="12" width="3" height="2" fill="#B85319"/>
+    <rect x="1" y="14" width="2" height="1" fill="#B85319"/>
+  </svg><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="7" y="1" width="2" height="2" fill="#8C6218"/>
+    <rect x="5" y="3" width="6" height="2" fill="#C9962B"/>
+    <rect x="4" y="5" width="8" height="4" fill="#D9A938"/>
+    <rect x="3" y="9" width="10" height="2" fill="#B5862A"/>
+    <rect x="2" y="11" width="12" height="2" fill="#8C6218"/>
+    <rect x="7" y="13" width="2" height="2" fill="#4A3510"/>
+  </svg></span><div class="num">STEP 2</div><div class="title">Carrot <i>or</i> Bell</div><div class="desc">boost yours, rattle a rival</div></div>
+  <div class="step"><span class="badge"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="4" y="2" width="8" height="6" fill="#D9A638"/>
+    <rect x="2" y="3" width="2" height="3" fill="#B08227"/>
+    <rect x="12" y="3" width="2" height="3" fill="#B08227"/>
+    <rect x="6" y="8" width="4" height="3" fill="#B08227"/>
+    <rect x="4" y="11" width="8" height="2" fill="#8C651B"/>
+    <rect x="3" y="13" width="10" height="1" fill="#1E1B16"/>
+  </svg></span><div class="num">STEP 3</div><div class="title">Watch</div><div class="desc">the race at 00:00 UTC</div></div>
+</div>
+<p class="tag">Long shots pay big <b>·</b> Free to play</p>
+<div class="cta">r/DailyDerby</div>
+</body></html>
