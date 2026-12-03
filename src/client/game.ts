@@ -4126,16 +4126,20 @@ class DerbyApp {
       sharpestNote.classList.toggle('hidden', this.standingsTab !== 'sharpest');
       sharpestNote.textContent = `How often your tip finishes in the top 3. You need ${minSharpRaces} races to be listed.`;
     }
+    // Each tab names its two number columns; the rows use the same column widths (style.css, data-tab).
+    const card = listEl.closest('.standings-page-card') as HTMLElement | null;
+    if (card) card.dataset.tab = this.standingsTab;
     const colHead = document.getElementById('standings-col-head');
     if (colHead) {
-      if (isPlayers) {
-        colHead.innerHTML = '<span>Tipster</span><span>Wins · Points</span>';
-      } else if (this.standingsTab === 'sharpest') {
-        colHead.innerHTML = '<span>Tipster</span><span>Top-3 tips · Hit rate</span>';
-      } else {
-        colHead.innerHTML = '<span>Horse</span><span>Record · Wins</span>';
-      }
+      const [who, sub, main] = isPlayers
+        ? ['Tipster', 'Wins', 'Points']
+        : this.standingsTab === 'sharpest'
+          ? ['Tipster', 'Top-3 tips', 'Hit rate']
+          : ['Horse', 'Record', 'Wins'];
+      colHead.innerHTML = `<span class="col-who">${who}</span><span class="col-sub">${sub}</span><span class="col-main">${main}</span>`;
     }
+    // The flair switch is about tipsters, not horses.
+    document.querySelector('.standings-flair-bar')?.classList.toggle('hidden', this.standingsTab === 'horses');
 
     listEl.innerHTML = '';
 

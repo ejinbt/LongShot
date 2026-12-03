@@ -8447,3 +8447,71 @@ body:has(#local-dev-clear-storage) .app-stage {
     padding: 0 6px;
   }
 }
+
+/* =========================================================
+   LEADERBOARDS POLISH (3 Dec, final touches)
+   Real columns: every row and the header share one rank width and two right-aligned number columns,
+   sized per tab (data-tab on the card), so names and numbers line up down the list.
+   ========================================================= */
+.standings-page-card { --lb-rank: 26px; --lb-sub: 8ch; --lb-main: 8ch; }
+.standings-page-card[data-tab="sharpest"] { --lb-sub: 14ch; --lb-main: 5ch; }
+.standings-page-card[data-tab="horses"] { --lb-sub: 18ch; --lb-main: 7ch; }
+
+.standings-page-card .standings-rank,
+.standings-page-card .standings-rank.is-medal {
+  width: var(--lb-rank);
+  min-width: var(--lb-rank);
+  justify-content: center;
+}
+.standings-page-card .standings-row-right {
+  gap: 10px;
+}
+.standings-page-card .standings-sub,
+.standings-page-card .standings-pts {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.standings-page-card .standings-sub { min-width: var(--lb-sub); }
+.standings-page-card .standings-pts { min-width: var(--lb-main); }
+
+/* The header sits exactly over the columns (row padding 10px + 1px border; rank + gap before the name). */
+.standings-page-card .standings-col-head {
+  display: flex;
+  gap: 10px;
+  padding: 0 11px 0 calc(11px + var(--lb-rank) + 7px);
+}
+.standings-page-card .standings-col-head .col-who { flex: 1; min-width: 0; }
+.standings-page-card .standings-col-head .col-sub { min-width: var(--lb-sub); text-align: right; font-size: 0.95em; }
+.standings-page-card .standings-col-head .col-main { min-width: var(--lb-main); text-align: right; }
+.standings-page-card[data-tab="horses"] .standings-col-head { padding-left: calc(11px + var(--lb-rank) + 7px); }
+
+/* Top-3 accent as an inner stripe, so it doesn't push those rows' names right of the others. */
+.standings-page-card .standings-row.is-top-1,
+.standings-page-card .standings-row.is-top-2,
+.standings-page-card .standings-row.is-top-3 {
+  border-left-width: 1px;
+}
+.standings-page-card .standings-row.is-top-1 { box-shadow: inset 3px 0 0 #D99B1E; }
+.standings-page-card .standings-row.is-top-2 { box-shadow: inset 3px 0 0 #96A2B2; }
+.standings-page-card .standings-row.is-top-3 { box-shadow: inset 3px 0 0 #C2743D; }
+
+/* Narrow posts: tighter columns. */
+@media (max-width: 440px) {
+  .standings-page-card { --lb-rank: 22px; --lb-sub: 7ch; --lb-main: 7ch; }
+  .standings-page-card[data-tab="sharpest"] { --lb-sub: 13ch; --lb-main: 4ch; }
+  .standings-page-card[data-tab="horses"] { --lb-sub: 16ch; --lb-main: 6ch; }
+  .standings-page-card .standings-row-right,
+  .standings-page-card .standings-col-head { gap: 6px; }
+  .standings-page-card .standings-col-head { padding-left: calc(8px + var(--lb-rank) + 7px); padding-right: 8px; }
+}
+/* Top Runners has only six rows: give them room instead of leaving the card half empty. */
+.standings-page-card[data-tab="horses"] .standings-row {
+  min-height: 34px;
+  padding-block: 6px;
+}
+.standings-page-card[data-tab="horses"] .standings-name { font-size: 13px; }
+.standings-page-card[data-tab="horses"] .standings-list { gap: 5px; }
+/* At <= 340px the middle number column is hidden (above), so its header label goes too. */
+@media (max-width: 340px) {
+  .standings-page-card .standings-col-head .col-sub { display: none; }
+}
