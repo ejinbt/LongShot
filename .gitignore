@@ -8,3 +8,8 @@ Thumbs.db
 .env
 .env.local
 daily-derby-plan.html
+
+# Local only: not part of the app (kept out of git and the Devvit source upload)
+.claude/
+prototypes/
+research_notes/
