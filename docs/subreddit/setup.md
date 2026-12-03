@@ -53,7 +53,7 @@ Everything for the community's look and the welcome post. Paste-ready.
 > 5. Come back after the race for the replay, your points and the leaderboards.
 >
 > **Scoring**
-> - Winner: 10 points, plus up to 100 more the fewer people picked it. Underdogs score big.
+> - Winner: 10 points, plus up to 100 more the fewer people picked it.
 > - 2nd: 20 points. 3rd: 10 points.
 >
 > Playing also earns **Hay** for the **Stable Shop**: hats, scarves and ribbons for the horse you picked. Keep a daily **streak** going.
