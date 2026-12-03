@@ -43,13 +43,15 @@ test('why: the crowd line is true (checked against the race without carrots and 
   assert.ok(changed > 0, 'some crowds change the winner');
 });
 
-test('why: "led all the way" means the winner led from the early part to the line', () => {
+test('why: "never caught" means the winner led from the early part to the line', () => {
   for (const seed of SEEDS) {
     const r = simulateRace(HORSES, conditionsFromSeed(seed), NONE, seed);
     const shape = explainRace(r, ctx(seed, NONE))[1];
-    if (!shape.endsWith('led all the way.')) continue;
+    if (!shape.endsWith('was never caught.')) continue;
     const wi = HORSES.findIndex((h) => h.id === r.order[0]);
-    for (let t = r.replay!.phases.order; t <= r.replay!.finishTick; t++) {
+    // In front from the end of the first furlong (of 6) to the line.
+    const firstFurlong = r.frames.findIndex((f) => Math.max(...f) >= 1000 / 6);
+    for (let t = firstFurlong; t <= r.replay!.finishTick; t++) {
       assert.equal(r.frames[t][wi], Math.max(...r.frames[t]), `seed ${seed} tick ${t}`); // level at the line counts as leading
     }
   }
@@ -86,4 +88,27 @@ test('whyMine: true margins and runs, never a near-miss nudge', () => {
     }
   }
   assert.ok(gaps > 20 && runs > 5, `near-miss lines should show up: gaps ${gaps}, runs ${runs}`);
+});
+
+test("why: when the crowd's favourite loses, one true line says so; never when it wins", () => {
+  let upsets = 0;
+  for (const seed of SEEDS) {
+    const r = simulateRace(HORSES, conditionsFromSeed(seed), NONE, seed);
+    const tips = [9, 3, 2, 1, 1, 1]; // horse 1 is the clear favourite
+    const lines = explainRace(r, { ...ctx(seed, NONE), tips });
+    const fav = HORSES[0];
+    const line = lines.find((l) => l.startsWith("The crowd's favourite"));
+    if (r.order[0] === fav.id) {
+      assert.equal(line, undefined, `seed ${seed}: favourite won but "${line}"`);
+      continue;
+    }
+    upsets++;
+    assert.ok(line, `seed ${seed}: favourite lost with no line`);
+    assert.ok(line.includes(`${fav.name}, finished ${['1st', '2nd', '3rd', '4th', '5th', '6th'][r.order.indexOf(fav.id)]}`), line);
+    if (line.includes('hates the')) assert.ok(['mud', 'snow', 'night'].some((k) => fav[k as 'mud'] === 'hates'), line);
+    // No favourite without enough tips, or with a tie at the top.
+    assert.ok(!explainRace(r, { ...ctx(seed, NONE), tips: [1, 1, 0, 0, 0, 0] }).some((l) => l.startsWith("The crowd's favourite")));
+    assert.ok(!explainRace(r, { ...ctx(seed, NONE), tips: [5, 5, 1, 0, 0, 0] }).some((l) => l.startsWith("The crowd's favourite")));
+  }
+  assert.ok(upsets > 20, `upsets ${upsets}`);
 });

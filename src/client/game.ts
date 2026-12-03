@@ -1138,7 +1138,7 @@ class DerbyApp {
     this.todayData.horses.forEach((horse) => {
       const tile = document.createElement('button');
       tile.type = 'button';
-      tile.className = `portrait-tile ${horse.id === this.selectedHorseId ? 'active' : ''}`;
+      tile.className = `portrait-tile ${horse.id === this.selectedHorseId ? 'active' : ''} ${horse.guest ? 'is-guest' : ''}`.trim();
       tile.setAttribute('role', 'tab');
       tile.setAttribute('aria-selected', String(horse.id === this.selectedHorseId));
 
@@ -1159,6 +1159,13 @@ class DerbyApp {
       actionMeta.dataset.crowdActionsHorseId = String(horse.id);
 
       tile.appendChild(canvas);
+      if (horse.guest) {
+        // Guests rotate in for a day: a clear tag so they stand apart from the six regulars.
+        const guestTag = document.createElement('span');
+        guestTag.className = 'tile-guest-tag';
+        guestTag.textContent = 'Guest';
+        tile.appendChild(guestTag);
+      }
       tile.appendChild(label);
       tile.appendChild(pctBadge);
       tile.appendChild(actionMeta);
@@ -1291,7 +1298,7 @@ class DerbyApp {
     const btnLock = document.getElementById('btn-lock-tip');
 
     btnCarrot?.addEventListener('click', () => {
-      if (this.isRaceClosed() || this.isRaceFinished()) return;
+      if (this.isRaceClosed() || this.isRaceFinished() || (!IS_MOCK_MODE && this.lockedTip !== null)) return;
       const activating = this.actionKind !== 'carrot';
       this.actionKind = activating ? 'carrot' : null;
       this.bellTargetId = null;
@@ -1308,7 +1315,7 @@ class DerbyApp {
     });
 
     btnBell?.addEventListener('click', () => {
-      if (this.isRaceClosed() || this.isRaceFinished()) return;
+      if (this.isRaceClosed() || this.isRaceFinished() || (!IS_MOCK_MODE && this.lockedTip !== null)) return;
       const activating = this.actionKind !== 'bell';
       this.actionKind = activating ? 'bell' : null;
       if (activating) {
@@ -1575,7 +1582,18 @@ class DerbyApp {
     const isDefaultHorse =
       !defaultName || horse.name.trim().toLowerCase() === defaultName.trim().toLowerCase();
 
-    if (laneEl) laneEl.textContent = `#${horse.id}`;
+    if (laneEl) {
+      laneEl.textContent = `#${horse.id}`;
+      let guestPill = document.getElementById('hero-guest-tag');
+      if (!guestPill) {
+        guestPill = document.createElement('span');
+        guestPill.id = 'hero-guest-tag';
+        guestPill.className = 'hero-guest-tag';
+        guestPill.textContent = 'Guest runner';
+        laneEl.after(guestPill);
+      }
+      guestPill.classList.toggle('hidden', !horse.guest);
+    }
     if (nameEl) nameEl.textContent = horse.name;
     if (typeEl) {
       if (horse.type && horse.type.trim()) {
@@ -1702,7 +1720,8 @@ class DerbyApp {
 
     const isClosed = this.isRaceClosed();
     const isFinished = this.isRaceFinished();
-    const tippingDisabled = isClosed || isFinished;
+    // Once your tip is locked on the server, the carrot/bell went with it: browsing other horses can't add one.
+    const tippingDisabled = isClosed || isFinished || (!IS_MOCK_MODE && this.lockedTip !== null);
 
     actionToggles?.classList.toggle('hidden', tippingDisabled);
     if (btnCarrot) btnCarrot.disabled = tippingDisabled;

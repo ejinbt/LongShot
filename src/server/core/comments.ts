@@ -121,6 +121,23 @@ export async function shareResult(day: number, userId: string, now: number): Pro
   }
 }
 
+/**
+ * Posts a reply as the player. Until the published app is approved, Reddit quietly posts "as the user"
+ * comments from the app account instead, so the player's name is added to the text when that happens.
+ */
+async function replyAsPlayer(parent: string, text: string) {
+  const comment = await reddit.submitComment({ id: parent as T1, text, runAs: 'USER' });
+  const me = context.username;
+  if (me && comment.authorName && comment.authorName.toLowerCase() !== me.toLowerCase()) {
+    try {
+      await comment.edit({ text: `**${me}:** ${text}` });
+    } catch (error) {
+      console.error('[comments] could not add the player name to an app-posted reply', error);
+    }
+  }
+  return comment;
+}
+
 async function postShare(day: number, userId: string, horseId: number, resultJson: string, now: number): Promise<ShareOutcome> {
   const parent = await ensureResultsComment(day, now);
   if (!parent) {
@@ -135,7 +152,7 @@ async function postShare(day: number, userId: string, horseId: number, resultJso
   // The text is built here from stored data, never taken from the client.
   const horseName = await namesFor(day);
   const text = `I tipped **${horseName(horseId)}** on Race Day ${day}: >!finished ${PLACE[place] ?? '?'}, +${points} points!< 🐎`;
-  const comment = await reddit.submitComment({ id: parent, text, runAs: 'USER' });
+  const comment = await replyAsPlayer(parent, text);
 
   await redis.hSet(keys.shares(day), { [userId]: comment.id });
   console.log(`[share] day ${day}: ${context.username ?? userId} shared ${comment.id}`);
@@ -241,7 +258,7 @@ export async function postTake(day: number, userId: string, note: string, now: n
       ...(tip.action ? { action: { kind: tip.action.kind, horseName: name(tip.action.horseId) } } : {}),
       ...(note ? { note } : {}),
     });
-    const comment = await reddit.submitComment({ id: parent, text, runAs: 'USER' });
+    const comment = await replyAsPlayer(parent, text);
     await redis.hSet(keys.takes(day), { [userId]: comment.id });
     console.log(`[takes] day ${day}: ${context.username ?? userId} posted ${comment.id}`);
     return { ok: true, commentId: comment.id };

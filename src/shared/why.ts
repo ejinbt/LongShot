@@ -16,6 +16,8 @@ export type WhyContext = {
   effects: Effects;
   seed: number;
   tuning?: Tuning;
+  /** Tips per horse (aligned with `horses`). With it, an upset gets a line on why the crowd's favourite lost. */
+  tips?: readonly number[];
 };
 
 const PLACE = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
@@ -48,10 +50,42 @@ export function explainRace(result: RaceResult, ctx: WhyContext): string[] {
   // 2. How it was won: the running shape.
   lines.push(shape(result, idx(w), horses));
 
-  // 3. What the crowd did, measured against the same race without carrots and bells.
+  // 3. An upset: why the crowd's favourite didn't win.
+  const upset = favouriteLine(result, ctx, idx);
+  if (upset) lines.push(upset);
+
+  // 4. What the crowd did, measured against the same race without carrots and bells.
   const crowd = crowdLine(result, ctx, idx, name);
   if (crowd) lines.push(crowd);
   return lines;
+}
+
+/** The crowd's favourite = the most-tipped horse (a clear single one, with at least 3 tippers). */
+const MIN_TIPS_FOR_FAVOURITE = 3;
+
+/** When the favourite lost: the plainest TRUE reason, from its profile and how it actually ran. */
+function favouriteLine(result: RaceResult, ctx: WhyContext, idx: (id: number) => number): string | null {
+  const tips = ctx.tips;
+  if (!tips || tips.reduce((a, b) => a + b, 0) < MIN_TIPS_FOR_FAVOURITE) return null;
+  const top = Math.max(...tips);
+  if (top <= 0 || tips.filter((t) => t === top).length > 1) return null;
+  const fi = tips.indexOf(top);
+  const fav = ctx.horses[fi];
+  if (!fav || result.order[0] === fav.id) return null;
+  const place = result.order.indexOf(fav.id);
+  const lead = `The crowd's favourite, ${fav.name}, finished ${PLACE[place]}`;
+  const { track, dist, crowd } = ctx.conditions;
+  const fit = track === 'dry' ? undefined : FIT_KEY[track];
+  if (fit && fav[fit] === 'hates') return `${lead}: it hates the ${GOING[track as keyof typeof GOING]}.`;
+  if (dist === 'sprint' && fav.speed <= 2) return `${lead}: too slow for a sprint.`;
+  if (dist === 'marathon' && fav.stamina <= 2) return `${lead}: not enough stamina for a marathon.`;
+  if (crowd === 'loud' && fav.nerves === 'nervous') return `${lead}: the loud crowd rattled it.`;
+  const s = result.replay;
+  if (s && s.phases.stretch < s.finishTick) {
+    const was = rankOf(result.frames[s.phases.stretch], fi);
+    if (was <= 2 && place + 1 > was) return `${lead}: it was ${was === 1 ? 'leading' : '2nd'} at the final stretch and faded.`;
+  }
+  return `${lead}. Favourites win about half the time: every race has some luck in it.`;
 }
 
 /**
@@ -103,13 +137,14 @@ function shape(result: RaceResult, wi: number, horses: readonly Horse[]): string
   // The tick the winner took the lead for good.
   let since = end;
   while (since > 0 && leaderOf(frames[since - 1]) === wi) since--;
-  if (since <= s.phases.order) return `${winnerName} led all the way.`;
+  if (since <= s.phases.order) return `${winnerName} went to the front early and was never caught.`;
   const stretchLeader = leaderOf(frames[s.phases.stretch]);
   if (stretchLeader !== wi && s.phases.stretch < end) {
     const rank = rankOf(frames[s.phases.stretch], wi);
     return `${winnerName} was ${PLACE[rank - 1]} at the final stretch and ran down ${horses[stretchLeader].name}.`;
   }
   const furlong = Math.min(FURLONGS, Math.floor((Math.max(...frames[since]) / 1000) * FURLONGS) + 1);
+  if (furlong === 1) return `${winnerName} went to the front early and was never caught.`;
   return `${winnerName} took the lead in furlong ${furlong} of ${FURLONGS} and held it.`;
 }
 

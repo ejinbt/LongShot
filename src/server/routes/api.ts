@@ -92,7 +92,14 @@ api.post('/subscribe', async (c) => {
     await reddit.subscribeToCurrentSubreddit(); // no-op if already subscribed
   } catch (error) {
     console.error('[subscribe] failed:', error);
-    return c.json({ ok: false, error: 'Could not join right now. Try again later.' }, 502);
+    // Reddit allows joining on a player's behalf only once the published app is approved. Until then, point
+    // players at Reddit's own Join button instead of a "try again" that can't succeed.
+    const notAllowed = /permission not granted/i.test(String(error));
+    const sub = context.subredditName ? `r/${context.subredditName}` : 'the subreddit';
+    return c.json(
+      { ok: false, error: notAllowed ? `Tap Join at the top of ${sub} to follow the race.` : 'Could not join right now. Try again later.' },
+      notAllowed ? 403 : 502
+    );
   }
   await redis.hSet(keys.joined, { [userId]: String(Date.now()) });
   const day = await resolveDay(Date.now());

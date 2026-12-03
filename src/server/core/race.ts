@@ -70,7 +70,7 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
       recent: await recentLines(day),
     });
     // "Why it happened": true lines, the crowd's effect measured by re-running the same seed without it.
-    const why = explainRace(sim, { horses: named, conditions: card.conditions, effects: { carrots, bells, players: tips.length }, seed: card.seed, tuning });
+    const why = explainRace(sim, { horses: named, conditions: card.conditions, effects: { carrots, bells, players: tips.length }, seed: card.seed, tuning, tips: counts });
     const result: RaceResult = { ...sim, events: call.events, day, tuning: describeTuning(tuning), ...(why.length ? { why } : {}) };
     await redis.hSet(keys.recentLines, { [String(day)]: JSON.stringify(call.used) });
 
