@@ -53,6 +53,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/stats"
+      },
+      {
+        "label": "Reset horses to original",
+        "description": "Undo all Mod Studio changes (names and looks), from today's race if it hasn't run",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/reset-horses"
       }
     ]
   },

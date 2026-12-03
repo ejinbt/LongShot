@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context, redis, reddit } from '@devvit/web/server';
-import { resolveDay } from '../core/card.ts';
+import { ensureCard, resolveDay, restoreOriginalHorses } from '../core/card.ts';
 import { keys } from '../core/keys.ts';
-import { ensureRacePost, featurePost, getLatestDay } from '../core/post.ts';
+import { ensureRacePost, fallbackText, featurePost, getLatestDay } from '../core/post.ts';
 import { getDayStats, getErrors } from '../core/stats.ts';
 import { getLaunchDate } from '../core/card.ts';
 import { dateForDay } from '../../shared/day.ts';
@@ -30,6 +30,30 @@ menu.post('/post-create', async (c) => {
   } catch (error) {
     console.error('Error creating Daily Derby post:', error);
     return c.json<UiResponse>({ showToast: { text: 'Failed to create the race post.', appearance: 'neutral' } }, 400);
+  }
+});
+
+// In the subreddit menu: "Reset horses to original". Undoes every Mod Studio change (names and looks), from
+// today's race if it hasn't run yet. Today's card keeps its lanes and guests, so tips already made still count.
+menu.post('/reset-horses', async (c) => {
+  try {
+    const now = Date.now();
+    const day = await resolveDay(now);
+    const swaps = await restoreOriginalHorses(day);
+    if (swaps === null) return c.json<UiResponse>({ showToast: { text: `Horses reset. Today's race has run, so they're back from Day ${day + 1}.` } });
+    const postId = await redis.get(keys.postId(day));
+    if (postId) {
+      try {
+        const post = await reddit.getPostById(postId as `t3_${string}`);
+        await post.setTextFallback({ text: fallbackText(await ensureCard(day, now)) });
+      } catch (error) {
+        console.error('[horses] could not update the post text fallback:', error);
+      }
+    }
+    return c.json<UiResponse>({ showToast: { text: `Horses reset to the originals for Day ${day}${swaps.length ? ` (${swaps.length} renamed back)` : ''}.`, appearance: 'success' } });
+  } catch (error) {
+    console.error('Error resetting horses:', error);
+    return c.json<UiResponse>({ showToast: { text: 'Could not reset the horses.', appearance: 'neutral' } }, 400);
   }
 });
 

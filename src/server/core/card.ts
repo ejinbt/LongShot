@@ -10,7 +10,7 @@ import { setUpField } from '../../shared/builds.ts';
 import { GUESTS } from '../../shared/guests.ts';
 import { isOffensive } from '../../shared/profanity.ts';
 import { pickField, RECENT_DAYS } from '../../shared/rotation.ts';
-import { getSetups, startNewHorses } from './horseSetup.ts';
+import { clearAllSetups, getSetups, startNewHorses } from './horseSetup.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 
 /** Card as stored in Redis. `seed` never leaves the server before the race. */
@@ -69,6 +69,45 @@ export async function ensureCard(day: number, now: number): Promise<StoredCard> 
   // Re-read: if another request created the card first, everyone uses that one.
   const stored = await redis.get(keys.card(day));
   return stored ? (JSON.parse(stored) as StoredCard) : card;
+}
+
+/**
+ * Moderator reset: every horse goes back to its original name and looks, from today's race if it hasn't run.
+ * Today's card is fixed in place (same lanes, guests, stats and seed), so tips already made stay valid.
+ * Returns the names that changed on today's card (old -> original), or null if today's race has already run.
+ */
+export async function restoreOriginalHorses(day: number): Promise<[string, string][] | null> {
+  await clearAllSetups();
+  if (await redis.get(keys.result(day))) return null;
+  const raw = await redis.get(keys.card(day));
+  if (!raw) return [];
+  const card = JSON.parse(raw) as StoredCard;
+  const originals = setUpField({});
+  const swaps: [string, string][] = [];
+  const horses = card.horses.map((h) => {
+    if (h.guest) return h;
+    const { startForm, ...look } = originals[h.id - 1];
+    const renamed = h.name !== look.name;
+    if (renamed) swaps.push([h.name, look.name]);
+    const { eyeColor: _e, eyeStyle: _s, bootColor: _b, ...rest } = h;
+    return {
+      ...rest,
+      ...look,
+      // A renamed horse raced as a new horse with no backstory form; the original gets its own back.
+      form: renamed ? [...startForm, ...h.form].slice(-FORM_LENGTH) : h.form,
+      ...(h.mood ? { mood: h.mood } : {}),
+    };
+  });
+  const swap = (text: string) => swaps.reduce((t, [from, to]) => t.split(from).join(to), text);
+  const fixed: StoredCard = {
+    ...card,
+    horses: horses.map((h) => (h.mood ? { ...h, mood: swap(h.mood) } : h)),
+    ...(card.headlines ? { headlines: card.headlines.map(swap) } : {}),
+  };
+  await redis.set(keys.card(day), JSON.stringify(fixed));
+  await redis.expire(keys.card(day), DAY_DATA_TTL_SECONDS);
+  console.log(`[horses] reset to originals; day ${day} card: ${swaps.map(([a, b]) => `${a} -> ${b}`).join(', ') || 'looks only'}`);
+  return swaps;
 }
 
 /**

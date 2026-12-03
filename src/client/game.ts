@@ -263,7 +263,8 @@ class DerbyApp {
   private startLoaderAnimation() {
     const loaderCanvas = document.getElementById('loader-horse-canvas') as HTMLCanvasElement | null;
     if (loaderCanvas) {
-      renderHorsePortraitToCanvas(loaderCanvas, 1, 2);
+      // Shown before the race data arrives, so a random horse each time (not always horse 1).
+      renderHorsePortraitToCanvas(loaderCanvas, 1 + Math.floor(Math.random() * 6), 2);
     }
   }
 

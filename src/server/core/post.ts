@@ -132,7 +132,7 @@ export function postTitle(card: Pick<RaceCard, 'day' | 'conditions'>): string {
 }
 
 /** Shown on old.reddit.com and other clients that can't run the game. */
-function fallbackText(card: RaceCard | Pick<RaceCard, 'day' | 'conditions' | 'horses' | 'headlines'>): string {
+export function fallbackText(card: RaceCard | Pick<RaceCard, 'day' | 'conditions' | 'horses' | 'headlines'>): string {
   const runners = card.horses.map((h) => `${h.id}. ${h.name}`).join(' · ');
   return [
     `**${postTitle(card)}**`,

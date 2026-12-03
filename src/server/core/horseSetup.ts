@@ -47,5 +47,14 @@ export async function startNewHorses(setups: Record<number, HorseSetup | undefin
   return fresh;
 }
 
+/**
+ * Back to the original horses: every slot's setup is removed, and each slot's form history is marked as
+ * belonging to its original horse (so the next card doesn't wipe it as a "new horse").
+ */
+export async function clearAllSetups(): Promise<void> {
+  await redis.del(keys.horseSetup);
+  await redis.hSet(APPLIED, Object.fromEntries(ROSTER.map((h) => [String(h.id), identity(h.id)])));
+}
+
 /** Restart: forget which identities the (deleted) form histories belonged to. The setup itself is kept. */
 export const forgetApplied = () => redis.del(APPLIED);
