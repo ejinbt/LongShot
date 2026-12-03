@@ -199,7 +199,7 @@ export interface Leaderboard {
     sharpRank?: number;
   };
   /**
-   * "Sharpest tipsters": top 15 by top-3 rate (how often their tip finished top 3; ties: points per race),
+   * "Sharpest tipsters": top 10 by top-3 rate (how often their tip finished top 3; ties: points per race),
    * players with at least `sharpMinRaces` races. Rewards steady reading of the race; `season` rewards totals.
    */
   sharpest?: { user: string; hitRate: number; top3: number; races: number; perRace: number }[];

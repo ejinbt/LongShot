@@ -4154,7 +4154,6 @@ class DerbyApp {
           const rank = idx + 1;
           const isMe = entry.user === cleanMe || this.leaderboardData?.me?.rank === rank;
           const topClass = rank <= 3 ? `is-top-${rank}` : '';
-          const winsLabel = `${entry.winners} ${entry.winners === 1 ? 'win' : 'wins'}`;
           const row = document.createElement('div');
           row.className = `standings-row ${topClass} ${isMe ? 'is-me' : ''}`.trim();
           row.innerHTML = `
@@ -4163,8 +4162,8 @@ class DerbyApp {
               <span class="standings-name"></span>
             </div>
             <div class="standings-row-right">
-              <span class="standings-sub">${winsLabel}</span>
-              <span class="standings-pts">${entry.points} pts</span>
+              <span class="standings-sub">${entry.winners}</span>
+              <span class="standings-pts">${entry.points}</span>
             </div>
           `;
           const nameEl = row.querySelector('.standings-name');
@@ -4210,7 +4209,7 @@ class DerbyApp {
               <span class="standings-name"></span>
             </div>
             <div class="standings-row-right">
-              <span class="standings-sub">${entry.top3} of ${entry.races} top 3</span>
+              <span class="standings-sub">${entry.top3} of ${entry.races}</span>
               <span class="standings-pts">${entry.hitRate}%</span>
             </div>
           `;

@@ -9,7 +9,7 @@ import { getSetups } from './horseSetup.ts';
 import { SHARP_MIN_RACES, hitRate, perRace } from '../../shared/sharpest.ts';
 
 /** How many players the standings show. */
-export const LEADERBOARD_SIZE = 15;
+export const LEADERBOARD_SIZE = 10;
 
 export async function getLeaderboard(userId: string | undefined): Promise<Leaderboard> {
   const [top, me, horses, sharpest] = await Promise.all([topPlayers(), myStanding(userId), horseRecords(), sharpestPlayers()]);

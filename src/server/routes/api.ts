@@ -234,7 +234,7 @@ api.get('/result/:day', async (c) => {
   return c.json(result);
 });
 
-// GET /api/leaderboard — season top 15, the caller's rank, and each horse's record.
+// GET /api/leaderboard — season top 10, the caller's rank, and each horse's record.
 api.get('/leaderboard', async (c) => c.json<Leaderboard>(await getLeaderboard(context.userId)));
 
 // POST /api/share — body { day }. Posts the caller's result AS THE USER, replying to the stickied results

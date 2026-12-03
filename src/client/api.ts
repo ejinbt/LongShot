@@ -411,7 +411,7 @@ export async function fetchLeaderboard(): Promise<Leaderboard> {
       { user: 'TurfTempo', points: 51, winners: 0 },
     ];
     for (const item of extraSeason) {
-      if (cloned.season.length >= 15) break;
+      if (cloned.season.length >= 10) break;
       if (!cloned.season.some((entry) => entry.user === item.user)) {
         cloned.season.push(item);
       }
@@ -432,7 +432,7 @@ export async function fetchLeaderboard(): Promise<Leaderboard> {
     ];
     if (!cloned.sharpest) cloned.sharpest = [];
     for (const item of extraSharpest) {
-      if (cloned.sharpest.length >= 15) break;
+      if (cloned.sharpest.length >= 10) break;
       if (!cloned.sharpest.some((entry) => entry.user === item.user)) {
         cloned.sharpest.push(item);
       }

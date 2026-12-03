@@ -8453,8 +8453,8 @@ body:has(#local-dev-clear-storage) .app-stage {
    Real columns: every row and the header share one rank width and two right-aligned number columns,
    sized per tab (data-tab on the card), so names and numbers line up down the list.
    ========================================================= */
-.standings-page-card { --lb-rank: 26px; --lb-sub: 8ch; --lb-main: 8ch; }
-.standings-page-card[data-tab="sharpest"] { --lb-sub: 14ch; --lb-main: 5ch; }
+.standings-page-card { --lb-rank: 26px; --lb-sub: 6ch; --lb-main: 7ch; }
+.standings-page-card[data-tab="sharpest"] { --lb-sub: 10ch; --lb-main: 8ch; }
 .standings-page-card[data-tab="horses"] { --lb-sub: 18ch; --lb-main: 7ch; }
 
 .standings-page-card .standings-rank,
@@ -8497,20 +8497,23 @@ body:has(#local-dev-clear-storage) .app-stage {
 
 /* Narrow posts: tighter columns. */
 @media (max-width: 440px) {
-  .standings-page-card { --lb-rank: 22px; --lb-sub: 7ch; --lb-main: 7ch; }
-  .standings-page-card[data-tab="sharpest"] { --lb-sub: 13ch; --lb-main: 4ch; }
+  .standings-page-card { --lb-rank: 22px; --lb-sub: 5ch; --lb-main: 6ch; }
+  .standings-page-card[data-tab="sharpest"] { --lb-sub: 8ch; --lb-main: 7ch; }
   .standings-page-card[data-tab="horses"] { --lb-sub: 16ch; --lb-main: 6ch; }
   .standings-page-card .standings-row-right,
   .standings-page-card .standings-col-head { gap: 6px; }
   .standings-page-card .standings-col-head { padding-left: calc(8px + var(--lb-rank) + 7px); padding-right: 8px; }
 }
-/* Top Runners has only six rows: give them room instead of leaving the card half empty. */
-.standings-page-card[data-tab="horses"] .standings-row {
+/* Every tab: roomy rows (top 10 tipsters, 6 horses), bigger names, numbers without repeated units
+   (the column header names them). */
+.standings-page-card .standings-row {
   min-height: 34px;
   padding-block: 6px;
 }
-.standings-page-card[data-tab="horses"] .standings-name { font-size: 13px; }
-.standings-page-card[data-tab="horses"] .standings-list { gap: 5px; }
+.standings-page-card .standings-name { font-size: 13px; }
+.standings-page-card .standings-list { gap: 5px; }
+.standings-page-card .standings-pts { font-size: 13px; }
+.standings-page-card .standings-sub { font-size: 12px; }
 /* At <= 340px the middle number column is hidden (above), so its header label goes too. */
 @media (max-width: 340px) {
   .standings-page-card .standings-col-head .col-sub { display: none; }
