@@ -24,6 +24,7 @@ h1{font-family:Fraunces,serif;font-size:48px;text-align:center;margin-top:12px;l
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;padding:26px 40px 0}
 .step{background:var(--card);border:3px solid var(--line);border-radius:20px;box-shadow:0 7px 0 var(--lip);padding:18px 14px 18px;text-align:center}
 .badge{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:76px;min-width:76px;padding:0 14px;border-radius:18px;background:var(--cream);border:3px solid var(--line)}
+.badge canvas{width:84px;height:84px;margin:-6px -8px;image-rendering:pixelated}
 .badge svg{width:48px;height:48px;image-rendering:pixelated}
 .num{font-family:Mono,monospace;font-size:18px;color:var(--crimson);letter-spacing:3px;margin-top:14px}
 .title{font-size:30px;font-weight:700;margin-top:4px}
@@ -39,14 +40,7 @@ h1{font-family:Fraunces,serif;font-size:48px;text-align:center;margin-top:12px;l
 <p class="sub">The whole subreddit picks the winner.</p>
 <canvas id="track" width="440" height="240"></canvas>
 <div class="steps">
-  <div class="step"><span class="badge"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-    <rect x="1" y="4" width="14" height="8" fill="currentColor"/>
-    <rect x="1" y="7" width="2" height="2" fill="#FAF6EC"/>
-    <rect x="13" y="7" width="2" height="2" fill="#FAF6EC"/>
-    <rect x="5" y="5" width="1" height="6" fill="#FAF6EC"/>
-    <rect x="7" y="6" width="5" height="1" fill="#DFB04C"/>
-    <rect x="7" y="9" width="4" height="1" fill="#FAF6EC"/>
-  </svg></span><div class="num">STEP 1</div><div class="title">Tip</div><div class="desc">pick one horse a day</div></div>
+  <div class="step"><span class="badge"><canvas id="pick-horse" width="40" height="40"></canvas></span><div class="num">STEP 1</div><div class="title">Pick</div><div class="desc">your horse for today</div></div>
   <div class="step"><span class="badge"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
     <rect x="10" y="1" width="2" height="3" fill="#3F6B3A"/>
     <rect x="12" y="2" width="3" height="2" fill="#3F6B3A"/>
@@ -72,7 +66,7 @@ h1{font-family:Fraunces,serif;font-size:48px;text-align:center;margin-top:12px;l
     <rect x="3" y="13" width="10" height="1" fill="#1E1B16"/>
   </svg></span><div class="num">STEP 3</div><div class="title">Watch</div><div class="desc">the race at 00:00 UTC</div></div>
 </div>
-<p class="tag">Long shots pay big <b>·</b> Free to play</p>
+<p class="tag">Underdogs score big <b>·</b> Free to play</p>
 <div class="cta">r/DailyDerby</div>
 <script type="module" src="./poster.ts"></script>
 </body></html>

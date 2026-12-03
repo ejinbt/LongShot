@@ -14,15 +14,15 @@ Everything for the community's look and the welcome post. Paste-ready.
 
 ## 2. Description (Mod Tools → General Settings, max 500 chars)
 
-> A new horse race every day. Read the card (track, distance, crowd, form), tip the horse you think will win, then cheer it on with a carrot 🥕 or rattle a rival with the bell 🔔. Races run once a day; come back to see the replay, your points and the leaderboards. Earn Hay to style your horse in the Stable Shop.
+> A new horse race every day. Read the card (track, distance, crowd, form), pick the horse you think will win, then cheer it on with a carrot 🥕 or rattle a rival with the bell 🔔. Races run once a day; come back to see the replay, your points and the leaderboards. Earn Hay to style your horse in the Stable Shop.
 
 ## 3. Rules (Mod Tools → Rules)
 
 1. **Be a good sport.** Banter about horses is welcome; insults about people aren't.
 2. **No spoilers outside spoiler tags.** Others watch the replay later. Hide results with `>!spoiler!<`.
-3. **No real-money betting.** Daily Derby is free points only. No gambling links, odds services or paid tips.
+3. **Points are just for fun.** Daily Derby points can't be bought, sold or traded. No paid services or links selling picks.
 4. **Keep it about Daily Derby.** Race talk, strategy, bugs, ideas and fan art.
-5. **One account per player.** Alt accounts to stack tips or crowd actions get removed.
+5. **One account per player.** Alt accounts used to stack picks or crowd actions get removed.
 
 ## 4. Post flairs (Mod Tools → Post flair)
 
@@ -43,20 +43,20 @@ Everything for the community's look and the welcome post. Paste-ready.
 **Body:**
 
 > 🏇 **What is this?**
-> Every day a new race post goes up here. Six pixel horses, one track, one race. Everyone tips a winner, and at **00:00 UTC** the race runs. Everyone sees the same race.
+> Every day a new race post goes up here. Six pixel horses, one track, one race. Everyone picks a winner, and at **00:00 UTC** the race runs. Everyone sees the same race.
 >
 > **How to play (1 minute a day)**
 > 1. Open today's pinned **Race Day** post.
 > 2. Read the card: track (dry, muddy, snow or night), distance (sprint, mile or marathon), crowd (quiet or loud), and each horse's form and track fit.
-> 3. **Tip one horse.** One tip per race, and it locks in.
+> 3. **Pick one horse.** One pick per race, and it locks in.
 > 4. Optional: give a 🥕 **carrot** (extra stamina) or ring the 🔔 **bell** at a rival (nervous horses may stumble). The more of us who agree, the stronger it gets, so plan it in the comments.
 > 5. Come back after the race for the replay, your points and the leaderboards.
 >
 > **Scoring**
-> - Winner: 10 points, plus up to 100 more the fewer people picked it. Long shots pay big.
+> - Winner: 10 points, plus up to 100 more the fewer people picked it. Underdogs score big.
 > - 2nd: 20 points. 3rd: 10 points.
 >
-> Tipping also earns **Hay** for the **Stable Shop**: hats, scarves and ribbons for the horse you tipped. Keep a daily **streak** going.
+> Playing also earns **Hay** for the **Stable Shop**: hats, scarves and ribbons for the horse you picked. Keep a daily **streak** going.
 >
 > **Found a bug or have an idea?** Post it with the *Bug report* or *Idea* flair, or use **Report a problem** in the game.
 >
