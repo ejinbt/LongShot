@@ -46,6 +46,7 @@ The race engine is deterministic: each day's race is decided by a private seed f
 |---|---|---|
 | Create Daily Derby Post | Subreddit menu | Opens today's race post, or creates it if it's missing (for example after you deleted it). Never creates duplicates. |
 | Daily Derby usage stats | Subreddit menu | Anonymous counts for the last 7 race days: players, tips, carrots, bells, replays watched, shares. |
+| Reset horses to original | Subreddit menu | Undoes every Mod Studio change (names and looks), from today's race if it hasn't run. Tips already made still count. |
 
 **Good to know:**
 - If you delete a race post, its race data is deleted too, and the app won't post that day's race again by itself.
