@@ -8506,9 +8506,11 @@ body:has(#local-dev-clear-storage) .app-stage {
 }
 /* Every tab: roomy rows (top 10 tipsters, 6 horses), bigger names, numbers without repeated units
    (the column header names them). */
+/* Rows start at 36px and shrink together so all 10 always fit the list (it never scrolls). */
 .standings-page-card .standings-row {
-  min-height: 34px;
-  padding-block: 6px;
+  flex: 0 1 36px;
+  min-height: 22px;
+  padding-block: 2px;
 }
 .standings-page-card .standings-name { font-size: 13px; }
 .standings-page-card .standings-list { gap: 5px; }
