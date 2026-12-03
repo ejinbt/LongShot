@@ -1,15 +1,12 @@
 import { Hono } from 'hono';
-import type { MenuItemRequest, UiResponse } from '@devvit/web/shared';
+import type { UiResponse } from '@devvit/web/shared';
 import { context, redis, reddit } from '@devvit/web/server';
 import { resolveDay } from '../core/card.ts';
 import { keys } from '../core/keys.ts';
-import { dayOfPost, ensureRacePost, featurePost, getLatestDay } from '../core/post.ts';
+import { ensureRacePost, featurePost, getLatestDay } from '../core/post.ts';
 import { getDayStats, getErrors } from '../core/stats.ts';
 import { getLaunchDate } from '../core/card.ts';
-import { dateForDay, startOfUtcDate, utcDate } from '../../shared/day.ts';
-import { restartDerby } from '../core/restart.ts';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { dateForDay } from '../../shared/day.ts';
 
 export const menu = new Hono();
 
@@ -76,40 +73,3 @@ menu.post('/stats', async (c) => {
 });
 
 menu.post('/stats-close', (c) => c.json<UiResponse>({}));
-
-// In the subreddit menu: "Restart derby from Day 1 (test)". Asks first; the form submit does the wipe.
-menu.post('/restart', (c) =>
-  c.json<UiResponse>({
-    showForm: {
-      name: 'restartForm',
-      form: {
-        title: 'Restart Daily Derby from Day 1?',
-        description:
-          'Deletes EVERY Daily Derby race post (and their comments) and all game data: tips, results, points, ' +
-          'leaderboard, horse form, Hay, cosmetics, tuning. This cannot be undone. A fresh Race Day 1 opens today.',
-        acceptLabel: 'Delete everything and restart',
-        fields: [{ type: 'string', name: 'confirm', label: 'Type RESTART to confirm', required: true }],
-      },
-    },
-  })
-);
-
-menu.post('/restart-submit', async (c) => {
-  try {
-    const { confirm } = await c.req.json<{ confirm?: string }>();
-    if (String(confirm ?? '').trim().toUpperCase() !== 'RESTART') {
-      return c.json<UiResponse>({ showToast: { text: 'Not restarted: type RESTART to confirm.' } });
-    }
-    const wiped = await restartDerby();
-    const now = Date.now();
-    const post = await ensureRacePost(await resolveDay(now), now);
-    console.log(`[restart] deleted ${wiped.posts} posts, cleared days 1-${wiped.days}, new post ${post?.postId ?? 'pending'}`);
-    return c.json<UiResponse>({
-      showToast: { text: `Restarted: ${wiped.posts} posts deleted. Race Day 1 is open.`, appearance: 'success' },
-      ...(post ? { navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.postId}` } : {}),
-    });
-  } catch (error) {
-    console.error('Error restarting derby:', error);
-    return c.json<UiResponse>({ showToast: { text: 'Restart failed. Check the logs.', appearance: 'neutral' } }, 400);
-  }
-});

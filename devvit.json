@@ -36,8 +36,7 @@
     }
   },
   "forms": {
-    "statsForm": "/internal/menu/stats-close",
-    "restartForm": "/internal/menu/restart-submit"
+    "statsForm": "/internal/menu/stats-close"
   },
   "menu": {
     "items": [
@@ -54,13 +53,6 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/stats"
-      },
-      {
-        "label": "Restart derby from Day 1 (test)",
-        "description": "Delete all race posts and game data, then open a fresh Day 1",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/restart"
       }
     ]
   },
