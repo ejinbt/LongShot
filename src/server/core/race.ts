@@ -1,5 +1,5 @@
 // src/server/core/race.ts — Runs a day's race exactly once: recount tips, simulate, store, award points.
-// Used by the 00:00 UTC scheduler job (step 3) and the moderator "Run this race now (test)" menu item.
+// Used by the 00:00 UTC scheduler job (step 3).
 
 import { redis } from '@devvit/web/server';
 import type { Horse, RaceResult, Tip } from '../../shared/types.ts';
@@ -8,12 +8,11 @@ import { podiumHay } from '../../shared/stable.ts';
 import { callRace } from '../../shared/commentary.ts';
 import { explainRace } from '../../shared/why.ts';
 import { displayNames } from './stable.ts';
-import { awardRaceHay, revokeDayHay } from './stable.ts';
+import { awardRaceHay } from './stable.ts';
 import { parseTip } from '../../shared/tip.ts';
 import { DAY_DATA_TTL_SECONDS, keys } from './keys.ts';
 import { SHARP_MIN_RACES, sharpScore } from '../../shared/sharpest.ts';
 import { ensureCard } from './card.ts';
-import { deleteResultsComment } from './comments.ts';
 import { refreshFlairs } from './flair.ts';
 import { describeTuning, getTuning } from './tuning.ts';
 
@@ -86,57 +85,6 @@ export async function runRace(day: number, now: number): Promise<RaceRun | null>
   } finally {
     await redis.hDel(keys.raceClaims, [String(day)]);
   }
-}
-
-/**
- * TEST TOOL: puts a race day back to "open, nobody has tipped". Reverses everything runRace did
- * (points, season score, horse form) so re-running the day never double-counts. Keeps the card and post.
- */
-export async function resetRace(day: number): Promise<{ hadResult: boolean; tips: number }> {
-  const resultJson = await redis.get(keys.result(day));
-  const tipCount = await redis.hLen(keys.tips(day));
-
-  if (resultJson) {
-    const result = JSON.parse(resultJson) as RaceResult;
-    const tips = parseTips(await redis.hGetAll(keys.tips(day)));
-    const points = await redis.hGetAll(keys.dayPoints(day));
-    for (const { userId, tip } of tips) {
-      const pts = Number(points[userId]) || 0;
-      const races = await redis.hIncrBy(keys.userStats(userId), 'races', -1);
-      if (result.order[0] === tip.horseId) await redis.hIncrBy(keys.userStats(userId), 'winners', -1);
-      if (result.order.indexOf(tip.horseId) <= 2) await redis.hIncrBy(keys.userStats(userId), 'top3', -1);
-      if (pts > 0) await redis.hIncrBy(keys.userStats(userId), 'points', -pts);
-      await redis.zIncrBy(keys.season, userId, -pts);
-      await updateSharpest(userId);
-      // Nobody stays on the standings with zero races after a reset.
-      if (races <= 0) await redis.zRem(keys.season, [userId]);
-    }
-    // Remove this race's entries from the form histories (they were the last ones appended).
-    const card = await ensureCard(day, Date.now());
-    for (const { key, entry } of formEntries(card.horses, result.order)) {
-      const history = parseNumbers(await redis.get(key));
-      if (history.at(-1) === entry) history.pop();
-      await redis.set(key, JSON.stringify(history));
-    }
-  }
-
-  await deleteResultsComment(day);
-  await redis.hDel(keys.recentLines, [String(day)]);
-  await revokeDayHay(day); // tip + podium Hay of this day (re-tipping earns it again)
-  await redis.del(
-    keys.result(day),
-    keys.tips(day),
-    keys.counts(day),
-    keys.carrots(day),
-    keys.bells(day),
-    keys.dayPoints(day),
-    keys.takes(day),
-    keys.watched(day),
-    keys.stats(day), // a reset day starts its usage counts again (re-tips would double count)
-    keys.visitors(day)
-  );
-  await redis.hDel(keys.raceClaims, [String(day)]);
-  return { hadResult: Boolean(resultJson), tips: tipCount };
 }
 
 type StoredTip = { userId: string; tip: Tip; name?: string };

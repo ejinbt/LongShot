@@ -29,11 +29,13 @@
     "reddit": {
       "enable": true,
       "scope": "user",
-      "asUser": ["SUBMIT_COMMENT", "SUBSCRIBE_TO_SUBREDDIT"]
+      "asUser": [
+        "SUBMIT_COMMENT",
+        "SUBSCRIBE_TO_SUBREDDIT"
+      ]
     }
   },
   "forms": {
-    "tuningForm": "/internal/menu/tuning-submit",
     "statsForm": "/internal/menu/stats-close",
     "restartForm": "/internal/menu/restart-submit"
   },
@@ -47,34 +49,6 @@
         "endpoint": "/internal/menu/post-create"
       },
       {
-        "label": "Run this race now (test)",
-        "description": "Close tips and run this post's race immediately",
-        "location": "post",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/run-race"
-      },
-      {
-        "label": "Add 20 test bots (test)",
-        "description": "Fake tipsters with random picks, carrots and bells",
-        "location": "post",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/add-bots"
-      },
-      {
-        "label": "Close tips in 5 minutes (test)",
-        "description": "The scheduled job then runs this race by itself (tests the automatic race)",
-        "location": "post",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/close-soon"
-      },
-      {
-        "label": "Reset this race (test)",
-        "description": "Clear this post's tips and result and undo its points",
-        "location": "post",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/reset-race"
-      },
-      {
         "label": "Daily Derby usage stats",
         "description": "Players, tips, carrots, bells, replays and shares for the last 7 race days",
         "location": "subreddit",
@@ -82,39 +56,11 @@
         "endpoint": "/internal/menu/stats"
       },
       {
-        "label": "Game tuning (test)",
-        "description": "Try carrot, bell and luck settings for the next races",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/tuning"
-      },
-      {
-        "label": "Start next race day (test)",
-        "description": "Skip time: today becomes the next race day (new post, closes at 00:00 UTC)",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/next-day"
-      },
-      {
-        "label": "Run daily job now (test)",
-        "description": "Run the 00:00 UTC job now and show what it saw",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/daily-now"
-      },
-      {
         "label": "Restart derby from Day 1 (test)",
         "description": "Delete all race posts and game data, then open a fresh Day 1",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/restart"
-      },
-      {
-        "label": "Give me 500 Hay (test)",
-        "description": "Free Hay for testing the Stable Shop",
-        "location": ["subreddit", "post"],
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/test-hay"
       }
     ]
   },

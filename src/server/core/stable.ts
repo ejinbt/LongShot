@@ -79,11 +79,6 @@ export async function awardRaceHay(day: number, awards: { userId: string; hay: n
   }
 }
 
-/** TEST TOOL: free Hay for the moderator testing the shop. Not logged per day, so a race reset keeps it. */
-export async function grantTestHay(userId: string, amount: number): Promise<number> {
-  return addHay(userId, amount);
-}
-
 /**
  * One-time welcome chest bonus (100 Hay). Strictly unconditional (never tied to subscribing or external actions)
  * and atomic per userId via hSetNX.
@@ -98,16 +93,6 @@ export async function claimStarterChest(day: number, userId: string): Promise<{ 
     claimed: created === 1,
     state: await getStable(day, userId),
   };
-}
-
-/** TEST TOOL (reset race): takes back the Hay earned on `day`. Spent Hay and cosmetics are left alone. */
-export async function revokeDayHay(day: number): Promise<void> {
-  const log = await redis.hGetAll(keys.hayLog(day));
-  for (const [userId, amount] of Object.entries(log)) {
-    const n = Number(amount) || 0;
-    if (n > 0) await redis.hIncrBy(keys.hay, userId, -n);
-  }
-  await redis.del(keys.hayLog(day));
 }
 
 // ---------- Reading ----------

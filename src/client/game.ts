@@ -5094,21 +5094,10 @@ class DerbyApp {
     const resetBtn = document.getElementById('btn-mod-reset-slot');
     const saveBtn = document.getElementById('btn-mod-save-slot');
 
-    openBtn?.addEventListener('click', (event) => {
+    openBtn?.addEventListener('click', () => {
       if (!IS_MOCK_MODE && this.todayData.isMod !== true) return;
       sound.playButtonTap();
-      if (!IS_MOCK_MODE && this.webViewMode === 'inline' && this.requestExpandedModeFn) {
-        try {
-          window.localStorage.setItem(
-            STORAGE_OPEN_AFTER_EXPAND_KEY,
-            JSON.stringify({ target: 'modstudio', ts: Date.now() })
-          );
-          this.requestExpandedModeFn(event, 'game');
-          return;
-        } catch {
-          // Fall through to open modal directly if expansion fails
-        }
-      }
+      // Opens in place, like the Stable Shop: no jump to full screen.
       this.openModStudio(this.selectedHorseId || 1);
     });
 

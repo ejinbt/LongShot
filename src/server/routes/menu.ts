@@ -4,17 +4,10 @@ import { context, redis, reddit } from '@devvit/web/server';
 import { resolveDay } from '../core/card.ts';
 import { keys } from '../core/keys.ts';
 import { dayOfPost, ensureRacePost, featurePost, getLatestDay } from '../core/post.ts';
-import { resetRace, runRace } from '../core/race.ts';
-import { addTestBots, BOT_POOL } from '../core/bots.ts';
-import { ensureResultsComment } from '../core/comments.ts';
-import { describeTuning, getTuning, isPreset, setTuning } from '../core/tuning.ts';
-import { TUNING_PRESETS } from '../../shared/engine.ts';
 import { getDayStats, getErrors } from '../core/stats.ts';
 import { getLaunchDate } from '../core/card.ts';
 import { dateForDay, startOfUtcDate, utcDate } from '../../shared/day.ts';
-import { dailyTick } from '../core/daily.ts';
 import { restartDerby } from '../core/restart.ts';
-import { grantTestHay } from '../core/stable.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -40,68 +33,6 @@ menu.post('/post-create', async (c) => {
   } catch (error) {
     console.error('Error creating Daily Derby post:', error);
     return c.json<UiResponse>({ showToast: { text: 'Failed to create the race post.', appearance: 'neutral' } }, 400);
-  }
-});
-
-// ---- Moderator test tools: let us test a whole race day without waiting for 00:00 UTC ----
-
-// On a race post: "Run this race now (test)". Closes tips early and runs the real race.
-menu.post('/run-race', async (c) => {
-  try {
-    const { targetId } = await c.req.json<MenuItemRequest>();
-    const day = await findDayOfPost(targetId);
-    if (!day) return c.json<UiResponse>({ showToast: { text: 'This is not a Daily Derby race post.' } });
-
-    const run = await runRace(day, Date.now());
-    if (!run) return c.json<UiResponse>({ showToast: { text: 'This race is already running. Try again in a moment.' } });
-    const winner = run.result.events.at(-1)?.text ?? 'Race finished.';
-    const comment = await ensureResultsComment(day, Date.now()).catch((error) => {
-      console.error(`[run-race] day ${day}: results comment failed`, error);
-      return null;
-    });
-    console.log(`[run-race] day ${day} post ${targetId}: ${run.ran ? 'ran' : 'already ran'} (${run.result.tuning ?? 'default'}), order ${run.result.order.join(',')}, results comment ${comment ?? 'none'}`);
-    return c.json<UiResponse>({
-      showToast: { text: run.ran ? `Race Day ${day} run: ${winner} Reload the post to watch.` : `Race Day ${day} already ran.`, appearance: 'success' },
-    });
-  } catch (error) {
-    console.error('Error running race:', error);
-    return c.json<UiResponse>({ showToast: { text: 'Failed to run the race.', appearance: 'neutral' } }, 400);
-  }
-});
-
-// On a race post: "Reset this race (test)". Back to open with no tips; undoes points and form.
-menu.post('/reset-race', async (c) => {
-  try {
-    const { targetId } = await c.req.json<MenuItemRequest>();
-    const day = await findDayOfPost(targetId);
-    if (!day) return c.json<UiResponse>({ showToast: { text: 'This is not a Daily Derby race post.' } });
-    const reset = await resetRace(day);
-    console.log(`[reset-race] day ${day} post ${targetId}: cleared ${reset.tips} tips, result ${reset.hadResult ? 'removed' : 'none'}`);
-    return c.json<UiResponse>({
-      showToast: { text: `Race Day ${day} reset: ${reset.tips} tips cleared. Reload the post.`, appearance: 'success' },
-    });
-  } catch (error) {
-    console.error('Error resetting race:', error);
-    return c.json<UiResponse>({ showToast: { text: 'Failed to reset the race.', appearance: 'neutral' } }, 400);
-  }
-});
-
-// On a race post: "Add 20 test bots (test)". Fake tipsters so we can see a busy crowd.
-menu.post('/add-bots', async (c) => {
-  try {
-    const { targetId } = await c.req.json<MenuItemRequest>();
-    const day = await findDayOfPost(targetId);
-    if (!day) return c.json<UiResponse>({ showToast: { text: 'This is not a Daily Derby race post.' } });
-    const bots = await addTestBots(day, Date.now());
-    if (bots === 'closed') return c.json<UiResponse>({ showToast: { text: 'Tips are closed for this race. Reset it first.' } });
-    console.log(`[add-bots] day ${day} post ${targetId}: +${bots.added} bots, ${bots.total} tips`);
-    const text = bots.added > 0
-      ? `Added ${bots.added} test bots: ${bots.total} players now. Reload the post.`
-      : `All ${BOT_POOL} test bots have already tipped this race.`;
-    return c.json<UiResponse>({ showToast: { text, appearance: 'success' } });
-  } catch (error) {
-    console.error('Error adding test bots:', error);
-    return c.json<UiResponse>({ showToast: { text: 'Failed to add test bots.', appearance: 'neutral' } }, 400);
   }
 });
 
@@ -146,103 +77,6 @@ menu.post('/stats', async (c) => {
 
 menu.post('/stats-close', (c) => c.json<UiResponse>({}));
 
-// In the subreddit menu: "Game tuning (test)". Pick a preset (or custom numbers) for the NEXT races run.
-menu.post('/tuning', async (c) => {
-  const t = await getTuning();
-  return c.json<UiResponse>({
-    showForm: {
-      name: 'tuningForm',
-      form: {
-        title: 'Game tuning (test)',
-        description: `Now: ${describeTuning(t)}. Applies to races run from now on.`,
-        acceptLabel: 'Apply',
-        fields: [
-          {
-            type: 'select',
-            name: 'preset',
-            label: 'Preset',
-            options: [
-              ...Object.entries(TUNING_PRESETS).map(([name, p]) => ({
-                label: `${name}: luck ${p.luck}, damping ${p.damping}, carrot ${p.carrot}, bell ${p.bell}`,
-                value: name,
-              })),
-              { label: 'custom: use the numbers below', value: 'custom' },
-            ],
-            defaultValue: [t.preset],
-          },
-          // Text, not number: Devvit number fields accept whole numbers only (0.9 / 0.004 are rejected).
-          { type: 'string', name: 'luck', label: 'Luck (day-form swing, default 0.9)', defaultValue: String(t.luck) },
-          { type: 'string', name: 'damping', label: 'Damping (players for half-strength actions, default 10)', defaultValue: String(t.damping) },
-          { type: 'string', name: 'carrot', label: 'Carrot strength (max extra stamina, default 3)', defaultValue: String(t.carrot) },
-          { type: 'string', name: 'bell', label: 'Bell strength (max extra stumble per tick, default 0.008)', defaultValue: String(t.bell) },
-        ],
-      },
-    },
-  });
-});
-
-menu.post('/tuning-submit', async (c) => {
-  try {
-    type Field = string | number | undefined;
-    const values = await c.req.json<{ preset?: string[] | string; luck?: Field; damping?: Field; carrot?: Field; bell?: Field }>();
-    const picked = Array.isArray(values.preset) ? values.preset[0] : values.preset;
-    const preset = isPreset(picked) ? picked : 'custom';
-    // Blank or non-numeric boxes keep the current value (setTuning also clamps to safe ranges).
-    const num = (v: Field) => {
-      const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? '').replace(',', '.'));
-      return Number.isFinite(n) ? n : undefined;
-    };
-    const custom = Object.fromEntries(
-      (['luck', 'damping', 'carrot', 'bell'] as const).map((k) => [k, num(values[k])]).filter(([, v]) => v !== undefined)
-    );
-    const active = await setTuning(preset, custom);
-    console.log(`[tuning] ${describeTuning(active)}`);
-    return c.json<UiResponse>({ showToast: { text: `Tuning set: ${describeTuning(active)}`, appearance: 'success' } });
-  } catch (error) {
-    console.error('Error saving tuning:', error);
-    return c.json<UiResponse>({ showToast: { text: 'Failed to save tuning.', appearance: 'neutral' } }, 400);
-  }
-});
-
-// In the subreddit menu: "Start next race day (test)". Creates the next day's post immediately.
-menu.post('/next-day', async (c) => {
-  try {
-    const now = Date.now();
-    const day = Math.max(await getLatestDay(), await resolveDay(now)) + 1;
-    // Time skip: move the derby's start date back so that TODAY is race day `day` for the whole app
-    // (countdown, daily job, forecast, "Create Daily Derby Post", pinning). Its tips close at the next 00:00 UTC.
-    await redis.set(keys.launchDate, utcDate(startOfUtcDate(utcDate(now)) - (day - 1) * DAY_MS));
-    const post = await ensureRacePost(day, now);
-    if (!post) return c.json<UiResponse>({ showToast: { text: 'That post is being created. Try again in a moment.' } });
-    console.log(`[next-day] day ${day}: post ${post.postId} (${post.created ? 'created' : 'existing'})`);
-    return c.json<UiResponse>({
-      showToast: { text: `Race Day ${day} is open.`, appearance: 'success' },
-      navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.postId}`,
-    });
-  } catch (error) {
-    console.error('Error starting next race day:', error);
-    return c.json<UiResponse>({ showToast: { text: 'Failed to start the next race day.', appearance: 'neutral' } }, 400);
-  }
-});
-
-// In the subreddit menu: "Run daily job now (test)". Runs exactly what the 00:00 UTC cron runs and shows what it saw.
-menu.post('/daily-now', async (c) => {
-  const report = await dailyTick(Date.now());
-  const summary = JSON.stringify(report);
-  console.log(`[daily-now] ${summary}`);
-  return c.json<UiResponse>({
-    showForm: {
-      name: 'statsForm',
-      form: {
-        title: 'Daily job report',
-        description: 'The same work the scheduled job does every 5 minutes.',
-        acceptLabel: 'Close',
-        fields: [{ type: 'paragraph', name: 'stats', label: 'Report', defaultValue: JSON.stringify(report, null, 1), lineHeight: 12 }],
-      },
-    },
-  });
-});
-
 // In the subreddit menu: "Restart derby from Day 1 (test)". Asks first; the form submit does the wipe.
 menu.post('/restart', (c) =>
   c.json<UiResponse>({
@@ -279,48 +113,3 @@ menu.post('/restart-submit', async (c) => {
     return c.json<UiResponse>({ showToast: { text: 'Restart failed. Check the logs.', appearance: 'neutral' } }, 400);
   }
 });
-
-// In the subreddit menu: "Give me 500 Hay (test)". Lets us try the Stable Shop without waiting days.
-menu.post('/test-hay', async (c) => {
-  const userId = context.userId;
-  if (!userId) return c.json<UiResponse>({ showToast: { text: 'Log in first.' } });
-  const balance = await grantTestHay(userId, 500);
-  console.log(`[test-hay] ${context.username ?? userId}: +500, now ${balance}`);
-  return c.json<UiResponse>({ showToast: { text: `+500 Hay: you have ${balance}. Reload the post.`, appearance: 'success' } });
-});
-
-// On a race post: "Close tips in 5 minutes (test)". Moves the closing time forward so the SCHEDULED job
-// (every 5 min) runs the race by itself: tests the automatic race without waiting for 00:00 UTC.
-menu.post('/close-soon', async (c) => {
-  try {
-    const { targetId } = await c.req.json<MenuItemRequest>();
-    const day = await findDayOfPost(targetId);
-    if (!day) return c.json<UiResponse>({ showToast: { text: 'This is not a Daily Derby race post.' } });
-    const raw = await redis.get(keys.card(day));
-    if (!raw) return c.json<UiResponse>({ showToast: { text: 'This race has no card yet.' } });
-    if (await redis.exists(keys.result(day))) return c.json<UiResponse>({ showToast: { text: 'This race already ran.' } });
-    const card = JSON.parse(raw) as { closesAt: number };
-    card.closesAt = Date.now() + 5 * 60_000;
-    await redis.set(keys.card(day), JSON.stringify(card));
-    await redis.expire(keys.card(day), 30 * 24 * 60 * 60);
-    const at = new Date(card.closesAt).toISOString().slice(11, 16);
-    console.log(`[close-soon] day ${day}: tips close at ${at} UTC`);
-    return c.json<UiResponse>({
-      showToast: { text: `Race Day ${day}: tips close at ${at} UTC. The daily job races it within 5 minutes after.`, appearance: 'success' },
-    });
-  } catch (error) {
-    console.error('Error moving close time:', error);
-    return c.json<UiResponse>({ showToast: { text: 'Failed to change the closing time.', appearance: 'neutral' } }, 400);
-  }
-});
-
-/** Day of one of our race posts. Posts created before the reverse lookup existed are found by scanning. */
-async function findDayOfPost(postId: string): Promise<number | null> {
-  const direct = await dayOfPost(postId);
-  if (direct) return direct;
-  const upTo = Math.max(await getLatestDay(), await resolveDay(Date.now())) + 1;
-  for (let d = 1; d <= upTo; d++) {
-    if ((await redis.get(keys.postId(d))) === postId) return d;
-  }
-  return null;
-}
