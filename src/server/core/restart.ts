@@ -48,7 +48,7 @@ export async function restartDerby(): Promise<{ posts: number; days: number }> {
   await forgetApplied(); // the moderator's horse setup itself is kept
   await redis.del(
     keys.latestDay, keys.raceClaims, keys.postClaims, keys.commentClaims, keys.season, keys.sharpest, keys.userNames,
-    keys.pinnedPost, keys.sweepCursor, keys.tuning, keys.flairOptIn, keys.hay, keys.streak, keys.nameDay, keys.recentLines,
+    keys.pinnedPost, keys.sweepCursor, keys.tuning, keys.flairOptIn, keys.hay, keys.starterChest, keys.streak, keys.nameDay, keys.recentLines,
     keys.launchDate
   );
 
