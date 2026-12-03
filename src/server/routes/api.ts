@@ -118,6 +118,11 @@ api.post('/mod/horse-setup', async (c) => {
     const others = setUpField(setups).filter((h) => h.id !== id).map((h) => h.name);
     const named = cleanName(String(body.name ?? base.name), others);
     if ('error' in named) return c.json({ ok: false, error: named.error }, 400);
+    // A player's bought name lasts one race day; never let it become the horse's permanent name by accident.
+    const claimedToday = [...(await displayNames(await resolveDay(Date.now()))).values()];
+    if (claimedToday.some((n) => n.toLowerCase() === named.name.toLowerCase())) {
+      return c.json({ ok: false, error: "That's a player's bought name for today. Enter the horse's own name." }, 400);
+    }
     // Refuse bad values instead of silently dropping them, so the studio never shows a look that wasn't saved.
     const bad =
       (body.coat !== undefined && !isHex(body.coat) && !COATS.some((x) => x.id === body.coat) && 'coat') ||

@@ -1757,12 +1757,15 @@ class DerbyApp {
       } else if (isServerLocked) {
         const backed = this.todayData.horses.find((h) => h.id === this.lockedTip?.horseId);
         btnLock.textContent = `Daily Ticket Locked (#${backed?.id ?? ''}) · Return to Track`;
-      } else if (this.lockedTip && this.lockedTip.horseId === horse.id) {
-        btnLock.textContent = `Return to Track (#${horse.id} ${horse.name})`;
-      } else if (this.lockedTip) {
-        btnLock.textContent = `Switch Ticket to #${horse.id} ${horse.name}`;
       } else {
-        btnLock.textContent = `Lock in #${horse.id} ${horse.name}`;
+        // Long names (a player's bought username, up to 20 chars) shrink to the short label so the button stays one line.
+        const label = horse.name.length > 14 ? `#${horse.id}` : `#${horse.id} ${horse.name}`;
+        btnLock.textContent =
+          this.lockedTip && this.lockedTip.horseId === horse.id
+            ? `Return to Track (${label})`
+            : this.lockedTip
+              ? `Switch Ticket to ${label}`
+              : `Lock in ${label}`;
       }
     }
   }
@@ -5236,7 +5239,8 @@ class DerbyApp {
   private loadModStudioSlot(slotId: number) {
     this.modStudioSlotId = slotId;
     this.modPaletteOpen = false;
-    const horse = this.todayData.pendingHorses?.find((h) => h.id === slotId) ?? this.todayData.horses.find((h) => h.id === slotId) ?? this.todayData.horses[0];
+    const pending = this.todayData.pendingHorses?.find((h) => h.id === slotId);
+    const horse = pending ?? this.todayData.horses.find((h) => h.id === slotId) ?? this.todayData.horses[0];
     const pal = resolveHorsePalette(horse.id);
 
     const extHorse = horse as RaceCard['horses'][number] & {
@@ -5246,7 +5250,8 @@ class DerbyApp {
     };
 
     this.modStudioDraft = {
-      name: horse.name,
+      // The horse's own name, never a player's bought name for today (that's on the card only until tomorrow).
+      name: this.modSlotName(horse.id),
       coat: (horse.coat || pal.coat).toUpperCase(),
       silk: (horse.silk || pal.silk).toUpperCase(),
       eyeColor: (extHorse.eyeColor || (pal.hasGlowingRedEyes ? '#FF2638' : pal.eye)).toUpperCase(),
@@ -5264,6 +5269,16 @@ class DerbyApp {
     this.syncModStudioControls();
   }
 
+  /** A slot's own name in the Mod Studio: the saved (next-day) name, else today's card name before any player claim. */
+  private modSlotName(id: number): string {
+    return (
+      this.todayData.pendingHorses?.find((h) => h.id === id)?.name ??
+      this.baseHorseNames[id] ??
+      this.todayData.horses.find((h) => h.id === id)?.name ??
+      `Horse ${id}`
+    );
+  }
+
   private renderModSlotBar() {
     const bar = document.getElementById('mod-studio-slots');
     if (!bar) return;
@@ -5273,7 +5288,7 @@ class DerbyApp {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `mod-slot-btn ${h.id === this.modStudioSlotId ? 'active' : ''}`;
-      btn.innerHTML = `<span class="mod-slot-dot" style="background:${pal.silk}"></span><span class="mod-slot-name">#${h.id} ${this.getShortHorseLabel(h.name)}</span>`;
+      btn.innerHTML = `<span class="mod-slot-dot" style="background:${pal.silk}"></span><span class="mod-slot-name">#${h.id} ${this.getShortHorseLabel(this.modSlotName(h.id))}</span>`;
       if (this.todayData.pendingHorses?.some((pending) => pending.id === h.id)) {
         const badge = document.createElement('span');
         badge.textContent = 'Tomorrow';

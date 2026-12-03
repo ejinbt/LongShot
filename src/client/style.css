@@ -8525,3 +8525,6 @@ body:has(#local-dev-clear-storage) .app-stage {
   .standings-page-card .standings-list { gap: 3px; margin-bottom: 5px; }
   .standings-page-card .standings-row { min-height: 20px; padding-block: 1px; }
 }
+/* The off-screen slides sit beside the active screen; "clip" (unlike "hidden") stops focus from scrolling the
+   container sideways, which left the results screen shifted left on narrow posts. */
+.screens-viewport { overflow: clip; }
