@@ -38,7 +38,7 @@ Everything for the community's look and the welcome post. Paste-ready.
 
 ## 5. Welcome post (pin it as the second post, next to today's race)
 
-**Title:** Welcome to Daily Derby: one horse race a day, and the whole subreddit picks the winner
+**Title:** Welcome to Daily Derby: a new pixel horse race every day, and the whole subreddit picks the winner
 
 **Body:**
 
@@ -61,6 +61,8 @@ Everything for the community's look and the welcome post. Paste-ready.
 > **Found a bug or have an idea?** Post it with the *Bug report* or *Idea* flair, or use **Report a problem** in the game.
 >
 > See you at the gate. 🏁
+>
+> *Daily Derby is free to play. There's no real money involved: points and Hay are earned by playing and can't be bought, sold or cashed out.*
 
 ## 6. After setup
 
