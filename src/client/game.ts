@@ -5291,7 +5291,9 @@ class DerbyApp {
       btn.innerHTML = `<span class="mod-slot-dot" style="background:${pal.silk}"></span><span class="mod-slot-name">#${h.id} ${this.getShortHorseLabel(this.modSlotName(h.id))}</span>`;
       if (this.todayData.pendingHorses?.some((pending) => pending.id === h.id)) {
         const badge = document.createElement('span');
-        badge.textContent = 'Tomorrow';
+        badge.className = 'mod-slot-pending';
+        badge.textContent = 'Next race';
+        btn.title = 'Saved changes start from the next race day';
         btn.appendChild(badge);
       }
       btn.addEventListener('click', () => {
