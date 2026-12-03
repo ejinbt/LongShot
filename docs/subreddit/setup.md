@@ -14,7 +14,7 @@ Everything for the community's look and the welcome post. Paste-ready.
 
 ## 2. Description (Mod Tools → General Settings, max 500 chars)
 
-> A new horse race every day. Read the card (track, distance, crowd, form), tip the horse you think will win, then cheer it on with a carrot 🥕 or rattle a rival with the bell 🔔. Races run once a day; come back to see the replay, your points and the leaderboards. Earn Hay to style your horse in the Stable Shop. One tip a day, no money involved, just bragging rights.
+> A new horse race every day. Read the card (track, distance, crowd, form), tip the horse you think will win, then cheer it on with a carrot 🥕 or rattle a rival with the bell 🔔. Races run once a day; come back to see the replay, your points and the leaderboards. Earn Hay to style your horse in the Stable Shop.
 
 ## 3. Rules (Mod Tools → Rules)
 
@@ -57,8 +57,6 @@ Everything for the community's look and the welcome post. Paste-ready.
 > - 2nd: 20 points. 3rd: 10 points.
 >
 > Tipping also earns **Hay** for the **Stable Shop**: hats, scarves and ribbons for the horse you tipped. Keep a daily **streak** going.
->
-> **No money, ever.** Points and Hay are earned by playing; nothing is bought or cashed out.
 >
 > **Found a bug or have an idea?** Post it with the *Bug report* or *Idea* flair, or use **Report a problem** in the game.
 >
