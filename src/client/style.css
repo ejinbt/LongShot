@@ -8545,14 +8545,14 @@ body:has(#local-dev-clear-storage) .app-stage {
   line-height: 1.4;
   pointer-events: none;
 }
-.mod-slot-btn:has(.mod-slot-pending) .mod-slot-dot {
-  box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 3px var(--crimson);
-}
 /* Name tab is off for now (NAME_CLAIMS_ENABLED): the three accessory tabs share the row. */
 .stable-tabs { grid-template-columns: repeat(3, 1fr); }
 /* Guest horses: a teal tag on their paddock tile and card, so the two daily guests stand apart from the regulars. */
 .portrait-tile { position: relative; }
-.portrait-tile.is-guest { border-color: #2E8C8A; background-image: linear-gradient(180deg, rgba(46, 140, 138, 0.12), transparent 60%); }
+.portrait-tile.is-guest,
+.portrait-tile.is-guest.active { border-color: #2E8C8A; background-image: linear-gradient(180deg, rgba(46, 140, 138, 0.12), transparent 60%); }
+/* A selected guest keeps the teal (no red): a thicker teal ring marks the selection instead. */
+.portrait-tile.is-guest.active { box-shadow: 0 0 0 2px #2E8C8A; }
 .tile-guest-tag {
   position: absolute;
   top: 3px;
@@ -8585,3 +8585,6 @@ body:has(#local-dev-clear-storage) .app-stage {
   vertical-align: middle;
 }
 .hero-guest-tag.hidden { display: none; }
+
+/* Leaderboard names: room for descenders (g, j, y) when rows shrink to fit 10. */
+.standings-page-card .standings-name { line-height: 1.35; padding-block: 1px; }

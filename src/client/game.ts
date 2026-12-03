@@ -3547,22 +3547,11 @@ class DerbyApp {
     });
 
     // Stable Shop modal trigger, category tabs & claim CTA
-    document.getElementById('btn-open-stable')?.addEventListener('click', (event) => {
+    document.getElementById('btn-open-stable')?.addEventListener('click', () => {
       if (!this.todayData) return;
       if (!this.lockedTip) { this.showToast('Tip a horse to style it'); return; }
       sound.playCardFlip();
-      if (!IS_MOCK_MODE && this.webViewMode === 'inline' && this.requestExpandedModeFn) {
-        try {
-          window.localStorage.setItem(
-            STORAGE_OPEN_AFTER_EXPAND_KEY,
-            JSON.stringify({ target: 'stable', ts: Date.now() })
-          );
-          this.requestExpandedModeFn(event, 'game');
-          return;
-        } catch {
-          // Fall through to open modal directly if expansion fails
-        }
-      }
+      // Opens in place: switching the post to full screen took players out of the feed (Dec 3 test).
       this.openStableShopModal();
     });
 
@@ -4277,9 +4266,9 @@ class DerbyApp {
             </div>
           `;
           const nameEl = row.querySelector('.standings-name');
-          // Guests have no fixed number (they run in whichever lane is free).
+          // Guests have no fixed number (they run in whichever lane is free): just their name.
           if (nameEl) nameEl.textContent = entry.guest
-            ? `${displayHorseName(entry.name ?? pal.name)} · guest`
+            ? displayHorseName(entry.name ?? pal.name)
             : `#${entry.horseId} ${displayHorseName(entry.name ?? pal.name)}`;
           listEl.appendChild(row);
         });
