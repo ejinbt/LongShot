@@ -373,7 +373,8 @@ export function crowdShares(counts: readonly number[]): number[] {
  * picked the same horse. Underdog winners pay more; points are never negative.
  */
 export function pointsFor(place: number, share: number): number {
-  if (place === 0) return 10 + Math.round(100 * (1 - Math.min(1, Math.max(0, share))));
+  // A winner always beats 2nd place (30 vs 20), even when everyone picked it; a lone pick still earns 110.
+  if (place === 0) return 30 + Math.round(80 * (1 - Math.min(1, Math.max(0, share))));
   if (place === 1) return 20;
   if (place === 2) return 10;
   return 0;

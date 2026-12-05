@@ -9,6 +9,7 @@ import {
   getWinnerRosetteSvg,
 } from './sprites/patterns.js';
 import { ICONS } from './sprites/icons.js';
+import { pointsFor } from '../shared/engine.js';
 
 type Stage = 'pick' | 'waiting' | 'finished';
 type ThemeMode = 'light' | 'dark';
@@ -574,7 +575,7 @@ class SpotlightDerby {
     const horse = this.todayData.horses.find((h) => h.id === tip.horseId) || this.todayData.horses[0];
     const idx = this.todayData.horses.findIndex((h) => h.id === horse.id);
     const share = this.crowdData.share[idx] ?? 0.2;
-    const payoff = Math.round(10 + 100 * (1 - share));
+    const payoff = pointsFor(0, share);
 
     let extra = '';
     if (tip.action?.kind === 'carrot') extra = ' + Carrot';
@@ -596,7 +597,7 @@ class SpotlightDerby {
     this.todayData.horses.forEach((horse, idx) => {
       const share = this.crowdData.share[idx] || 0;
       const sharePct = Math.round(share * 100);
-      const payoff = Math.round(10 + 100 * (1 - share));
+      const payoff = pointsFor(0, share);
       const pal = HORSE_PALETTES[horse.id];
 
       const row = document.createElement('div');
@@ -788,7 +789,7 @@ class SpotlightDerby {
     const share = this.crowdData.share[hIdx] ?? 0.2;
     const pts =
       placeIdx === 0
-        ? Math.round(10 + 100 * (1 - share))
+        ? pointsFor(0, share)
         : placeIdx === 1
         ? 20
         : placeIdx === 2
@@ -804,7 +805,7 @@ class SpotlightDerby {
         const sIdx = this.todayData.horses.findIndex((item) => item.id === id);
         const sh = this.crowdData.share[sIdx] ?? 0.2;
         const p =
-          idx === 0 ? `+${Math.round(10 + 100 * (1 - sh))} pts` : idx === 1 ? '+20 pts' : idx === 2 ? '+10 pts' : '0 pts';
+          idx === 0 ? `+${pointsFor(0, sh)} pts` : idx === 1 ? '+20 pts' : idx === 2 ? '+10 pts' : '0 pts';
         return `
           <div class="order-row">
             <span class="order-horse">

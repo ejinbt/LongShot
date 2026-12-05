@@ -141,13 +141,14 @@ test('snow and night use each horse’s fit', () => {
 });
 
 test('points: underdog winners pay more, never negative', () => {
-  assert.equal(pointsFor(0, 0.18), 92);
-  assert.equal(pointsFor(0, 0.6), 50);
-  assert.equal(pointsFor(0, 1), 10);
+  assert.equal(pointsFor(0, 0.18), 96);
+  assert.equal(pointsFor(0, 0.6), 62);
+  assert.equal(pointsFor(0, 1), 30);
+  assert.ok(pointsFor(0, 1) > pointsFor(1, 0), 'a winner always beats 2nd place');
   assert.equal(pointsFor(1, 0.5), 20);
   assert.equal(pointsFor(2, 0.5), 10);
   assert.equal(pointsFor(5, 0.5), 0);
-  assert.equal(pointsFor(0, 7), 10, 'share is clamped');
+  assert.equal(pointsFor(0, 7), 30, 'share is clamped');
 });
 
 test('crowd shares', () => {

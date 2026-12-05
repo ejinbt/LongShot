@@ -19,7 +19,7 @@
 
 | Result | Points |
 |---|---|
-| Your horse wins | 10 + up to 100 more. The fewer players who picked it, the more you get. |
+| Your horse wins | 30 + up to 80 more. The fewer players who picked it, the more you get. A win always beats 2nd place. |
 | Your horse is 2nd | 20 |
 | Your horse is 3rd | 10 |
 

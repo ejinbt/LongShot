@@ -286,3 +286,19 @@ Putting your Reddit username on a horse is off (`NAME_CLAIMS_ENABLED = false` in
 riskiest piece for judging: usernames leaking onto cards, results and comments, long names breaking layouts, and a
 Mod Studio bug that could make a one-day name permanent. The Stable Shop keeps hats, neckwear and hooves. The claim
 code is kept; flip the flag to bring the Name tab back after judging.
+
+## Dec 5: does reading the card pay?
+3000 simulated races (fixed six, 20 players picking roughly by the form guide). Points per race: random pick 18.5
+(wins 17%), the model's favourite 38.1 (wins 47%), best value (chance × payout) 39.2. So a perfect card reader
+scores about twice a random picker. With guest rotation the favourite is weaker (36%, see above), so the gap is a bit
+smaller. The open question is whether a *human* reading the card can find that favourite: that's what Ejin's and
+Alen's daily pick notes are for (handed over Dec 7 morning). Recommended against 5 races a day: the whole game keys off
+the UTC date, and the live demo sub would show judges five "daily" posts a day.
+
+## Dec 5: how much each card factor matters (6000 simulated races each)
+- **Going** is the biggest: Bella Rose wins 2.8% on dry, 42.5% on mud.
+- **Speed/stamina:** +1 speed takes Lady Zoom from 15.5% to 31.9%; +1 stamina to 28.4%.
+- **Nerves** only count with a loud crowd: Sir Biscuit 17.8% → 12.5%, Starlight Prism 22.2% → 14.1% (about a third
+  of their chance gone; roughly a third of one stat point). Quiet crowd: no effect.
+- **Mood** has no effect of its own: it's a one-line summary of going (weight 2), distance and nerves (weight 1 each).
+- **Form** (past finishes) isn't read by the engine; it only hints at stats and going through past results.
