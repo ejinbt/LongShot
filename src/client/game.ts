@@ -11,6 +11,7 @@ import {
   postTake,
   fetchCrowd,
   fetchResult,
+  practiceResult,
   fetchLeaderboard,
   fetchFlairPreference,
   updateFlairPreference,
@@ -163,6 +164,8 @@ class DerbyApp {
   private isRacing = false;
   private isFreezeHold = false;
   private hasWatchedOfficialFinish = false;
+  /** Set while a practice race plays: the official result (or null) to put back afterwards. */
+  private practiceSaved: { result: RaceResult | null } | null = null;
   private hasAwardedLocalDemoPoints = false;
   private lastLeaderId: number | null = null;
   private orderChipEls: Map<number, HTMLSpanElement> = new Map();
@@ -830,6 +833,7 @@ class DerbyApp {
      DIRECTIONAL SCREEN CONTROLLER
      ------------------------------------------------------------------------ */
   private showScreen(screenId: ScreenId, opts: { autoStartRace?: boolean; replayMode?: 'live' | 'replay' } = {}) {
+    this.restoreOfficialResult();
     const prevIdx = SCREEN_ORDER.indexOf(this.currentScreen);
     const nextIdx = SCREEN_ORDER.indexOf(screenId);
     const movingForward = nextIdx >= prevIdx;
@@ -923,12 +927,39 @@ class DerbyApp {
   }
 
   private markWatchedAndShowResults(how: 'replay' | 'skip') {
+    if (this.practiceSaved) {
+      this.endPracticeRace();
+      return;
+    }
     if (!this.hasWatchedOfficialFinish) {
       this.hasWatchedOfficialFinish = true;
       this.todayData.watched = true;
       void markRaceWatched(this.todayData.day, how);
     }
     this.showScreen('results');
+  }
+
+  /** Practice race: today's horses race right now on this device. Nothing is sent or saved. */
+  private startPracticeRace() {
+    if (this.isRacing || !this.todayData) return;
+    sound.playButtonTap();
+    this.practiceSaved = { result: this.resultData };
+    this.resultData = practiceResult(this.todayData, this.crowdData);
+    this.showToast('Practice race: just for fun, nothing is saved');
+    this.startLiveRace('replay');
+  }
+
+  private endPracticeRace() {
+    const winnerId = this.resultData?.order[0];
+    const winner = this.todayData?.horses.find((h) => h.id === winnerId);
+    this.showScreen('race', { autoStartRace: false }); // puts the official result back
+    this.showToast(winner ? `Practice: #${winner.id} ${winner.name} won. The real race is at post time` : 'Practice over');
+  }
+
+  private restoreOfficialResult() {
+    if (!this.practiceSaved) return;
+    this.resultData = this.practiceSaved.result;
+    this.practiceSaved = null;
   }
 
   private setupNavigation() {
@@ -983,6 +1014,10 @@ class DerbyApp {
 
     document.getElementById('btn-start-race-now')?.addEventListener('click', () => {
       this.startLiveRace('live');
+    });
+
+    document.getElementById('btn-practice-race')?.addEventListener('click', () => {
+      this.startPracticeRace();
     });
 
     document.getElementById('btn-watch-race')?.addEventListener('click', () => {
@@ -2042,6 +2077,7 @@ class DerbyApp {
     if (startNowBtn) {
       startNowBtn.classList.toggle('hidden', !IS_MOCK_MODE || isClosed);
     }
+    document.getElementById('btn-practice-race')?.classList.toggle('hidden', isClosed || isUnwatchedFinished);
 
     if (nameEl) nameEl.textContent = `#${horse.id} ${horse.name}`;
 
@@ -2269,7 +2305,8 @@ class DerbyApp {
     const callLineEl = commentary?.closest('.call-line') ?? null;
     callLineEl?.classList.remove('is-crowd-moment', 'is-big-call');
     callBadge?.classList.remove('is-crowd-moment');
-    if (callBadge) callBadge.textContent = 'LIVE CALL';
+    const liveLabel = this.practiceSaved ? 'PRACTICE' : 'LIVE CALL';
+    if (callBadge) callBadge.textContent = liveLabel;
 
     const isCinemaReplay = mode === 'replay';
     const replay = this.resultData.replay;
@@ -2399,11 +2436,11 @@ class DerbyApp {
         this.updateRunningOrderStrip(frames[frames.length - 1], this.resultData?.order);
         this.stopActiveRace();
         sound.settleRaceCrowd();
-        if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO FINISH' : 'OFFICIAL FINISH';
-        if (commentary) commentary.textContent = 'Official finish confirmed at the wire!';
+        if (hudPhase) hudPhase.textContent = replay?.photo ? 'PHOTO FINISH' : this.practiceSaved ? 'PRACTICE FINISH' : 'OFFICIAL FINISH';
+        if (commentary) commentary.textContent = this.practiceSaved ? 'Practice over: the real race runs at post time.' : 'Official finish confirmed at the wire!';
         callLineEl?.classList.remove('is-crowd-moment', 'is-big-call');
         callBadge?.classList.remove('is-crowd-moment');
-        if (callBadge) callBadge.textContent = 'LIVE CALL';
+        if (callBadge) callBadge.textContent = liveLabel;
         this.finishRevealTimer = window.setTimeout(() => {
           this.markWatchedAndShowResults('replay');
         }, 700);
@@ -2500,7 +2537,7 @@ class DerbyApp {
         callLineEl?.classList.toggle('is-big-call', hasBigCall);
         callBadge?.classList.toggle('is-crowd-moment', hasCrowdMoment);
         if (callBadge) {
-          callBadge.textContent = hasCrowdMoment ? 'CROWD CALL' : hasBigCall ? 'STRETCH CALL' : 'LIVE CALL';
+          callBadge.textContent = hasCrowdMoment ? 'CROWD CALL' : hasBigCall ? 'STRETCH CALL' : liveLabel;
           if (hasCrowdMoment || hasHighlight || hasBigCall || playedStumble) {
             this.retriggerClass(callBadge, 'flash');
           }

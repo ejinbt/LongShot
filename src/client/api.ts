@@ -1,7 +1,8 @@
 // Client data adapter - uses mock JSON until backend integration (Nov 30)
 import type { RaceCard, CrowdView, RaceResult, Leaderboard, Tip } from '../shared/types.js';
-import { conditionsFromSeed, crowdShares, mulberry32, simulateRace, type Tuning } from '../shared/engine.js';
+import { conditionsFromSeed, crowdShares, DEFAULT_TUNING, mulberry32, simulateRace, type Tuning } from '../shared/engine.js';
 import { explainRace } from '../shared/why.js';
+import { callRace } from '../shared/commentary.js';
 import { forecastFor } from '../shared/forecast.js';
 import { ROSTER } from '../shared/roster.js';
 import { rotateMockField } from './daily-guest-rotation.js';
@@ -353,6 +354,27 @@ function rewriteResultHorseNames(
     ...(result.why ? { why: result.why.map(swap) } : {}),
     ...(result.whyMine ? { whyMine: swap(result.whyMine) } : {}),
   };
+}
+
+/**
+ * A practice race: today's card and today's crowd actions, run on this device with a fresh random seed.
+ * Never sent anywhere and never saved: the official race (its own private seed, 00:00 UTC) is untouched.
+ */
+export function practiceResult(card: RaceCard, crowd: CrowdView | null): RaceResult {
+  const seed = (Math.random() * 0xffffffff) >>> 0;
+  const zeros = card.horses.map(() => 0);
+  const effects = { carrots: crowd?.carrots ?? zeros, bells: crowd?.bells ?? zeros, players: crowd?.players ?? 0 };
+  const sim = simulateRace(card.horses, card.conditions, effects, seed, DEFAULT_TUNING);
+  const call = callRace(sim, {
+    horses: card.horses,
+    conditions: card.conditions,
+    shares: crowd?.share ?? zeros,
+    bells: effects.bells,
+    players: effects.players,
+    history: card.horses.map(() => []),
+  });
+  const why = explainRace(sim, { horses: card.horses, conditions: card.conditions, effects, seed, tuning: DEFAULT_TUNING });
+  return displayRaceResult({ ...sim, events: call.events, day: card.day, ...(why.length ? { why } : {}) });
 }
 
 export async function fetchResult(day: number, card?: RaceCard, crowd?: CrowdView | null): Promise<RaceResult | null> {

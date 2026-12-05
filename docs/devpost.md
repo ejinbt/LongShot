@@ -19,6 +19,13 @@ A new pixel-art horse race every day on Reddit. The whole subreddit picks a winn
 | Code | _GitHub repo is private: make it public or leave this out_ |
 | Video | _YouTube or Vimeo link, if the form asks for one_ |
 
+## How to test (for judges, about 2 minutes)
+
+1. Open **today's race post** on r/DailyDerby. Read the card, pick a horse and, if you like, give a carrot or ring the bell.
+2. On the track, press **▶ Practice race** to watch today's horses race right now (runs on your device only, nothing is saved).
+3. Open **yesterday's race post** [link] and press **Watch the race** for the official replay, results and the "why" lines.
+4. The real race for today runs at 00:00 UTC; come back after it for your points.
+
 ## Built with
 
 devvit, devvit-web, typescript, vite, hono, redis, html5-canvas, css
