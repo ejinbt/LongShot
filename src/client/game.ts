@@ -12,6 +12,7 @@ import {
   fetchCrowd,
   fetchResult,
   practiceResult,
+  PRACTICE_CROWD,
   fetchLeaderboard,
   fetchFlairPreference,
   updateFlairPreference,
@@ -944,8 +945,14 @@ class DerbyApp {
     if (this.isRacing || !this.todayData) return;
     sound.playButtonTap();
     this.practiceSaved = { result: this.resultData };
-    this.resultData = practiceResult(this.todayData, this.crowdData);
-    this.showToast('Practice race: just for fun, nothing is saved');
+    const action = this.lockedTip?.action;
+    this.resultData = practiceResult(this.todayData, this.crowdData, action);
+    const what = action?.kind === 'carrot' ? 'carrot' : action?.kind === 'bell' ? 'bell' : null;
+    this.showToast(
+      what
+        ? `Practice: your ${what} counts as a full crowd of ${PRACTICE_CROWD}. Nothing is saved`
+        : 'Practice race: just for fun, nothing is saved'
+    );
     this.startLiveRace('replay');
   }
 

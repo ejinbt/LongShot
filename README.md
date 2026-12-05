@@ -12,7 +12,7 @@
 
    The more of the subreddit that agrees, the stronger the effect, so coordinating in the comments works.
 4. **See the crowd.** After you tip, you see how many people backed each horse and where the carrots and bells went.
-5. **Try a practice race (optional).** After you tip, press **▶ Practice race** on the track to watch today's horses race right away, with today's carrots and bells. It runs on your device only, with a random result each time, and nothing is saved: the real race and your points are untouched.
+5. **Try a practice race (optional).** After you tip, press **▶ Practice race** on the track to watch today's horses race right away, with today's carrots and bells. Your own carrot or bell counts as if a full crowd of 20 joined in, so you can see what it does. It runs on your device only, with a random result each time, and nothing is saved: the real race and your points are untouched.
 6. **Watch the race.** Tips close at 00:00 UTC and the race runs. Watch it live at post time, or catch the slow-motion replay later with crowd close-ups and photo finishes. Results stay hidden until you watch, or until you choose to skip.
 7. **Check tomorrow's forecast.** Each post forecasts the next race's track and distance, for example "70% muddy". It's honest, not certain.
 

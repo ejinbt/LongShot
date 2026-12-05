@@ -356,21 +356,30 @@ function rewriteResultHorseNames(
   };
 }
 
+/** In a practice race, your own carrot or bell counts as if this many players all did the same. */
+export const PRACTICE_CROWD = 20;
+
 /**
  * A practice race: today's card and today's crowd actions, run on this device with a fresh random seed.
+ * Your own carrot or bell (if any) counts as a full crowd of PRACTICE_CROWD agreeing, so the effect is easy to see.
  * Never sent anywhere and never saved: the official race (its own private seed, 00:00 UTC) is untouched.
  */
-export function practiceResult(card: RaceCard, crowd: CrowdView | null): RaceResult {
+export function practiceResult(card: RaceCard, crowd: CrowdView | null, action?: Tip['action']): RaceResult {
   const seed = (Math.random() * 0xffffffff) >>> 0;
   const zeros = card.horses.map(() => 0);
-  const effects = { carrots: crowd?.carrots ?? zeros, bells: crowd?.bells ?? zeros, players: crowd?.players ?? 0 };
+  const players = Math.max(crowd?.players ?? 0, action ? PRACTICE_CROWD : 0);
+  const carrots = [...(crowd?.carrots ?? zeros)];
+  const bells = [...(crowd?.bells ?? zeros)];
+  const target = action ? card.horses.findIndex((h) => h.id === action.horseId) : -1;
+  if (action && target >= 0) (action.kind === 'carrot' ? carrots : bells)[target] = players;
+  const effects = { carrots, bells, players };
   const sim = simulateRace(card.horses, card.conditions, effects, seed, DEFAULT_TUNING);
   const call = callRace(sim, {
     horses: card.horses,
     conditions: card.conditions,
     shares: crowd?.share ?? zeros,
-    bells: effects.bells,
-    players: effects.players,
+    bells,
+    players,
     history: card.horses.map(() => []),
   });
   const why = explainRace(sim, { horses: card.horses, conditions: card.conditions, effects, seed, tuning: DEFAULT_TUNING });
