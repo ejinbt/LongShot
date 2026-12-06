@@ -2373,10 +2373,17 @@ class DerbyApp {
       holdMs: number;
     } | null = null;
 
-    const loop = (now: number) => {
+    const loop = () => {
       if (!this.isRacing) return;
-      const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTime) / 1000));
+      // Real elapsed time, not the rAF timestamp: some Reddit webviews hand rAF odd timestamps,
+      // which let the race run up to 3x fast. This can never run faster than the wall clock.
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
+      if (dt === 0) {
+        this.raceRafId = window.requestAnimationFrame(loop);
+        return;
+      }
 
       // Crisp 0.35s starting-gate anticipation beat before gates burst open with dust puff!
       if (gateHoldMs > 0) {
