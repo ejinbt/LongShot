@@ -89,6 +89,15 @@ const STORAGE_SKIP_INTRO_KEY = 'daily_derby_skip_intro_v1';
 const STORAGE_OPEN_AFTER_EXPAND_KEY = 'daily_derby_open_after_expand_v1';
 const STORAGE_PADDOCK_GUIDE_DONE_KEY = 'daily_derby_paddock_guide_v1';
 
+/** A phone (touch screen, short side at most 600px), not a narrow desktop window. */
+function isPhone(): boolean {
+  try {
+    return window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) <= 600;
+  } catch {
+    return false;
+  }
+}
+
 class DerbyApp {
   private todayData!: RaceCard;
   private crowdData: CrowdView | null = null;
@@ -374,6 +383,12 @@ class DerbyApp {
         if (typeof client.getWebViewMode === 'function') {
           try {
             const liveMode = client.getWebViewMode();
+            // Phones: the game is too cramped inside the feed, so show the splash card;
+            // its Open Race Card button opens the game full screen.
+            if (liveMode === 'inline' && isPhone()) {
+              window.location.replace('./splash.html');
+              return;
+            }
             if (liveMode === 'inline' || liveMode === 'expanded') {
               this.applyWebViewMode(liveMode);
             }
