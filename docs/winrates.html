@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Daily Derby: win rate of every horse</title>
+<style>
+  :root { --bg:#faf6ec; --ink:#2b1d14; --muted:#7a6a5a; --line:#e4dccb; --good:#2e7d4f; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1714; --ink:#f1e9dc; --muted:#a89a88; --line:#3a322b; --good:#6fcf97; --bad:#ff8a80; } }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui, sans-serif; }
+  h1 { margin:0 0 4px; font-size:22px; }
+  p.sub { margin:0 0 20px; color:var(--muted); }
+  .wrap { overflow-x:auto; }
+  table { border-collapse:collapse; min-width:980px; }
+  th, td { padding:6px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { font-size:12px; color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--bg); }
+  th.grp { text-align:center; border-bottom:none; }
+  td.name, th.name { text-align:left; font-weight:600; }
+  td.win { font-weight:700; }
+  td.win .bar { display:inline-block; height:8px; border-radius:4px; background:currentColor; opacity:.35; margin-left:6px; vertical-align:middle; }
+  .hot { color:var(--bad); }
+  .na { color:var(--muted); }
+  .sep { border-left:1px solid var(--line); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin:24px 0 0; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .card b { display:block; margin-bottom:4px; }
+  .big { font-size:20px; font-weight:700; }
+</style>
+</head>
+<body>
+<h1>Win rate of every horse</h1>
+<p class="sub">12,000 simulated races · random fields of 6 from all 18 horses · random conditions · no carrots or bells · a fair share is about 17% · engine 1.5 (Dec 8: a loud crowd hurts nervous horses more)</p>
+
+<div class="wrap">
+<table id="t">
+  <thead>
+    <tr>
+      <th class="name"></th><th></th><th></th><th></th><th></th>
+      <th class="grp sep" colspan="3">Track fit</th>
+      <th class="grp sep" colspan="2">Crowd</th>
+      <th class="grp sep" colspan="3">Distance</th>
+    </tr>
+    <tr>
+      <th class="name">Horse</th><th>Spd</th><th>Stm</th><th>Nerves</th><th>Win rate</th>
+      <th class="sep">Loves</th><th>Neutral</th><th>Hates</th>
+      <th class="sep">Quiet</th><th>Loud</th>
+      <th class="sep">Sprint</th><th>Mile</th><th>Marathon</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+</div>
+
+<div class="cards">
+  <div class="card"><b>Track fit decides a lot</b>Loves the track <span class="big">35%</span> · neutral <span class="big">12%</span> · hates <span class="big">1%</span></div>
+  <div class="card"><b>Distance decides a lot</b>Duke Thunder wins <span class="big">31%</span> of sprints, <span class="big">1%</span> of marathons</div>
+  <div class="card"><b>Nerves now matter</b>Nervous horses: quiet crowd <span class="big">15%</span> · loud crowd <span class="big">8%</span> (was 11%)<br>Calm horses: 17% · 21%</div>
+  <div class="card"><b>Too strong</b>Mr. Overtime <span class="big hot">38%</span> overall, 75% in mud. Velvet Relay <span class="hot">26%</span>. Both are speed 3, stamina 5, calm.</div>
+</div>
+
+<script>
+  const rows = [
+    ['Mr. Overtime',3,5,'calm',38,76,23,null,37,41,21,34,61],
+    ['Velvet Relay',3,5,'calm',27,40,19,null,25,29,11,23,47],
+    ['Captain Sidewind',4,4,'calm',21,null,22,2,18,24,17,23,23],
+    ['Duke Thunder',5,2,'calm',18,32,null,2,16,20,31,22,1],
+    ['Lady Zoom',4,3,'calm',17,29,11,null,15,19,23,21,7],
+    ['Sunday Fanfare',4,3,'calm',16,26,13,0,14,18,22,19,6],
+    ['Lucky Persimmon',2,5,'calm',16,43,9,null,14,18,8,11,29],
+    ['Paper Lantern',3,4,'calm',16,36,9,null,15,17,14,16,17],
+    ['Cloud Receipt',2,5,'calm',15,49,6,2,13,16,7,11,26],
+    ['Juniper Jinx',2,4,'calm',14,31,null,0,13,16,13,14,15],
+    ['Starlight Prism',4,4,'nervous',14,null,14,1,19,9,11,15,16],
+    ['Bella Rose',2,4,'calm',14,31,3,null,13,15,12,15,15],
+    ['Kite Runner',5,2,'nervous',13,26,null,1,18,9,22,15,1],
+    ['King Midnight',2,5,'calm',13,22,9,null,11,15,3,9,27],
+    ['Miss Matchstick',5,2,'nervous',12,null,11,0,16,9,22,13,1],
+    ['Sir Biscuit',3,3,'nervous',11,26,null,0,15,7,17,13,5],
+    ['Marble Riot',3,3,'nervous',9,28,2,null,12,7,14,10,4],
+    ['Pocket Rocket',5,1,'nervous',8,null,9,1,11,6,20,5,0],
+  ];
+  // Cell shade: green above a fair share, red below.
+  const shade = (v) => {
+    if (v === null) return '';
+    const d = Math.max(-1, Math.min(1, (v - 17) / 40));
+    return d >= 0 ? `background:rgba(46,125,79,${(d * 0.55).toFixed(2)})` : `background:rgba(179,38,30,${(-d * 0.9).toFixed(2)})`;
+  };
+  const tb = document.querySelector('#t tbody');
+  for (const r of rows) {
+    const [name, spd, stm, nerves, win, ...rest] = r;
+    const sepAt = new Set([0, 3, 5]);
+    const cells = rest.map((v, i) =>
+      `<td class="${sepAt.has(i) ? 'sep' : ''}${v === null ? ' na' : ''}" style="${shade(v)}">${v === null ? '–' : v + '%'}</td>`).join('');
+    tb.insertAdjacentHTML('beforeend',
+      `<tr><td class="name">${name}</td><td>${spd}</td><td>${stm}</td><td>${nerves}</td>` +
+      `<td class="win${win >= 25 ? ' hot' : ''}">${win}%<span class="bar" style="width:${win * 2}px"></span></td>${cells}</tr>`);
+  }
+</script>
+</body>
+</html>

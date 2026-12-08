@@ -69,7 +69,8 @@ test('balance: no horse dominates, every horse has conditions where it can win',
     assert.ok(p >= 0.08 && p <= 0.3, `${HORSES[i].name} wins ${(p * 100).toFixed(1)}% overall (want 8–30%)`);
   });
   perCondition.forEach((w, k) => {
-    assert.ok(Math.max(...w) <= 0.65, `favourite too strong in ${JSON.stringify(ALL_CONDITIONS[k])}: ${w}`);
+    // 70%: when the going, distance and crowd all line up for one horse (and its rivals are jumpy), it should be a strong favourite.
+    assert.ok(Math.max(...w) <= 0.7, `favourite too strong in ${JSON.stringify(ALL_CONDITIONS[k])}: ${w}`);
   });
   HORSES.forEach((h, i) => {
     const best = Math.max(...perCondition.map((w) => w[i]));

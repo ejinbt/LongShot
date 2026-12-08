@@ -302,3 +302,13 @@ the UTC date, and the live demo sub would show judges five "daily" posts a day.
   of their chance gone; roughly a third of one stat point). Quiet crowd: no effect.
 - **Mood** has no effect of its own: it's a one-line summary of going (weight 2), distance and nerves (weight 1 each).
 - **Form** (past finishes) isn't read by the engine; it only hints at stats and going through past results.
+
+## Dec 8: win rate of every horse (12,000 simulated races)
+
+Random fields of 6 from all 18 horses, random conditions, no carrots or bells. A fair share is 17%.
+
+- **Track fit decides a lot:** horses that love the track win 35%, neutral 12%, hate it 1%. Distance too: Duke Thunder wins 29% of sprints and 1% of marathons.
+- **Nerves barely matter:** nervous horses win 15% with a quiet crowd and 11% with a loud one (calm horses: 17% and 19%).
+- **Outliers:** Mr. Overtime (3/5, calm, loves mud) wins 38% overall and 75% in mud; Velvet Relay (3/5, calm) 26%. Weakest: Pocket Rocket 10%, Marble Riot 11%.
+- Starlight Prism wins 16%: average. In the Dec 4–8 real fields it was a long shot (2–13%). A practice carrot (crowd of 20) lifts it to 86% in a snow marathon.
+- **Fixed (engine 1.5):** the loud-crowd stumble chance for nervous horses went 0.0028 → 0.006. Nervous horses now win 15% with a quiet crowd and 8% with a loud one (Starlight Prism 19% → 9%). The balance test's favourite cap went 65% → 70%: King Midnight wins 68% of loud night marathons (loves night, stamina 5, calm, rivals jumpy).

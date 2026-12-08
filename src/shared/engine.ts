@@ -6,7 +6,7 @@ import type { CrowdImpact, Fit, Horse, RaceCard, RaceEvent, RaceResult, Track } 
 import { buildReplay } from './replay.ts';
 
 /** Bump whenever a change could alter the outcome of an existing seed. Stored with every result. */
-export const ENGINE_VERSION = '1.4.0'; // 1.4: closer finishes (differences between horses count half per tick, the going counts in full), stronger carrots/bells; 1.3: bells mostly cause short hesitations, carrot calls from ¼ length; 1.2: medium crowd strength by default; 1.1: snow/night, share-based carrots & bells
+export const ENGINE_VERSION = '1.5.0'; // 1.5: a loud crowd hurts nervous horses about twice as much (win rate 15% -> 8%); 1.4: closer finishes (differences between horses count half per tick, the going counts in full), stronger carrots/bells; 1.3: bells mostly cause short hesitations, carrot calls from ¼ length; 1.2: medium crowd strength by default; 1.1: snow/night, share-based carrots & bells
 
 export const RACE_LENGTH = 1000;
 const MAX_TICKS = 2000; // safety cap; real races finish in ~250–350 ticks
@@ -47,7 +47,7 @@ const STAMINA_CEILING = 5.5;
  * The going (loves/hates today's track) is NOT compressed, so the horse that suits the day really is the one to beat.
  */
 const COMPRESS = 0.5;
-const STUMBLE_BASE = { nervousLoud: 0.0028, normal: 0.00015 } as const;
+const STUMBLE_BASE = { nervousLoud: 0.006, normal: 0.00015 } as const;
 /**
  * Carrots and bells work on a horse's SHARE of the day's players, not raw counts, so a big post
  * can't max out every horse (carrots) or break one (bells). With few players the effect is damped
