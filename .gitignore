@@ -13,3 +13,9 @@ daily-derby-plan.html
 .claude/
 prototypes/
 research_notes/
+
+# Devpost video: recorded clips and renders are big
+video/clips/
+video/out/
+video/public/clips/
+video/public/music.wav

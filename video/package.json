@@ -1,0 +1,21 @@
+{
+  "name": "daily-derby-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node scripts/capture.mjs",
+    "record": "node scripts/record.mjs",
+    "music": "node scripts/music.mjs",
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts DailyDerby out/daily-derby-devpost.mp4 --crf=16"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.549",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.549"
+  }
+}
